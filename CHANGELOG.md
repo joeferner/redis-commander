@@ -1,6 +1,11 @@
 # Redis-Commander CHANGELOG
 
 ## Next Version
+#### Bugfixes
+* update base image to Alpine@3.24 and Node.js@24 (Alpine 3.21 is end-of-life)
+* update express from 4.21.2 to 4.22.3 (fix GHSA for body-parser, path-to-regexp, qs and proxy-addr)
+* update body-parser from 1.20.3 to 1.20.9 (fix qs DoS vulnerabilities)
+* update transitive dependencies via `npm audit fix` (incl. underscore, fix GHSA-qpx9-hpmf-5gmw)
 
 ## Version 0.9.1
 #### Bugfixes
