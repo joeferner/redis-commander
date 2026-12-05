@@ -1,0 +1,66 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches:
+      - master
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: Test (Node.js ${{ matrix.node }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        node: [22, 24]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: ${{ matrix.node }}
+          cache: npm
+      - run: npm ci
+      - run: npm test
+      - name: Check committed browser bundle is up to date
+        run: |
+          npm run build
+          git diff --exit-code -- web/static/scripts/vendor.js \
+            || { echo "::error::web/static/scripts/vendor.js is out of date, run 'npm run build' and commit it"; exit 1; }
+      - name: Audit production dependencies
+        run: npm audit --omit=dev
+
+  smoke:
+    name: Smoke test npm package
+    runs-on: ubuntu-latest
+    services:
+      redis:
+        image: redis
+        ports:
+          - 6379:6379
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+      - name: Pack and install the package as users would
+        run: |
+          npm pack
+          npm install --global ./redis-commander-*.tgz
+      - name: Start redis-commander and check it responds
+        run: |
+          redis-commander --redis-host 127.0.0.1 --redis-port 6379 > app.log 2>&1 &
+          for _ in $(seq 1 30); do
+            curl -sf http://127.0.0.1:8081/healthcheck > /dev/null && break
+            sleep 1
+          done
+          curl -sf http://127.0.0.1:8081/ | grep -q 'scripts/vendor.js'
+          curl -sf http://127.0.0.1:8081/scripts/vendor.js > /dev/null
+          curl -sf http://127.0.0.1:8081/apiv2/server/info | grep -q '"connectionId"'
+      - name: Show app log
+        if: always()
+        run: cat app.log
