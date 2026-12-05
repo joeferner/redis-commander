@@ -8,6 +8,12 @@ version tag is pushed. A release publishes:
 - the npm package `redis-commander`, with
   [trusted publishing](https://docs.npmjs.com/trusted-publishers) and provenance (no npm token is stored)
 - a GitHub Release, with the version's `CHANGELOG.md` section as release notes
+- the Helm chart ([helm-publish.yml](../.github/workflows/helm-publish.yml)), with the release version
+  as chart version and app version, so it deploys the image of the same version:
+  - as OCI artifact `oci://ghcr.io/joeferner/charts/redis-commander`
+  - as `.tgz` attached to the GitHub Release
+  - in the helm repo index `index.yaml` on the `gh-pages` branch (`https://joeferner.github.io/redis-commander/`),
+    whose entries point to the `.tgz` of the GitHub Release
 
 ## Steps
 
@@ -28,7 +34,8 @@ version tag is pushed. A release publishes:
    does not match `package.json`, the tests fail, or `CHANGELOG.md` has no section for the version.
 
 Versions with a suffix, such as `1.0.0-beta.1`, are published as prereleases: npm dist-tag `next`,
-a GitHub prerelease, and no change to the `latest` Docker tag.
+a GitHub prerelease, and no change to the `latest` Docker tag. Helm only installs prerelease charts
+when asked for them with `--devel` or `--version`.
 
 ## One-time setup
 
@@ -46,6 +53,10 @@ Settings → Trusted publishing → GitHub Actions:
 "Allow npm publish" is required: without it the trusted publisher may only run `npm stage publish`,
 and the workflow's `npm publish` fails with `E403 ... OIDC permission denied for this action`.
 
+The Helm chart package on ghcr.io (`charts/redis-commander`) is private when it is first created.
+After the first release that publishes it, set it to public once: on GitHub, Packages →
+`charts/redis-commander` → Package settings → Change visibility.
+
 ### Recovering from a failed release
 
 If a job fails after the Docker images were pushed (for example the npm publish), fix the cause and
@@ -54,6 +65,10 @@ re-run only the failed jobs from the run's page in the Actions tab, or with
 settings above. A re-run uses the code and workflow of the tagged commit, so if the fix needs a
 change in the repository, release it as a new patch version instead of moving the tag: Docker images
 for the tag may already be published.
+
+If only the Helm chart failed, re-run the failed "Helm chart" job, or run the "Publish Helm chart"
+workflow manually with the release tag. All of its steps can be repeated: an already published OCI
+version is kept, the release asset and the index entry are replaced.
 
 After a successful publish, npm may take a few minutes before the new version shows up in
 `npm view redis-commander`.

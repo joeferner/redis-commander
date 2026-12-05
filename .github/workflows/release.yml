@@ -5,6 +5,7 @@ name: Release
 #   2. docker  - build and push multi-arch images to ghcr.io (version, minor, major and latest tags)
 #   3. npm     - publish to npmjs.com with trusted publishing (OIDC, no token) and provenance
 #   4. release - create the GitHub Release with the CHANGELOG section as notes
+#   5. helm    - publish the Helm chart (ghcr.io OCI, release asset, helm repo index on gh-pages)
 # See docs/releasing.md.
 
 on:
@@ -108,3 +109,13 @@ jobs:
             args+=(--prerelease)
           fi
           gh release create "$GITHUB_REF_NAME" "${args[@]}"
+
+  helm:
+    name: Helm chart
+    needs: [verify, release]
+    permissions:
+      contents: write
+      packages: write
+    uses: ./.github/workflows/helm-publish.yml
+    with:
+      tag: ${{ github.ref_name }}
