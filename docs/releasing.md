@@ -35,9 +35,25 @@ a GitHub prerelease, and no change to the `latest` Docker tag.
 npm trusted publishing must be configured by a package owner on npmjs.com, under the package's
 Settings → Trusted publishing → GitHub Actions:
 
-| Field             | Value            |
-|-------------------|------------------|
-| Organization/user | `joeferner`      |
-| Repository        | `redis-commander` |
-| Workflow filename | `release.yml`    |
-| Environment       | (leave empty)    |
+| Field             | Value                         |
+|-------------------|-------------------------------|
+| Organization/user | `joeferner`                   |
+| Repository        | `redis-commander`             |
+| Workflow filename | `release.yml`                 |
+| Environment       | (leave empty)                 |
+| Allowed actions   | check **Allow npm publish**   |
+
+"Allow npm publish" is required: without it the trusted publisher may only run `npm stage publish`,
+and the workflow's `npm publish` fails with `E403 ... OIDC permission denied for this action`.
+
+### Recovering from a failed release
+
+If a job fails after the Docker images were pushed (for example the npm publish), fix the cause and
+re-run only the failed jobs from the run's page in the Actions tab, or with
+`gh run rerun <run-id> --failed`. This works for fixes outside the repository, such as the npm
+settings above. A re-run uses the code and workflow of the tagged commit, so if the fix needs a
+change in the repository, release it as a new patch version instead of moving the tag: Docker images
+for the tag may already be published.
+
+After a successful publish, npm may take a few minutes before the new version shows up in
+`npm view redis-commander`.
