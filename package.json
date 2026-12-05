@@ -57,7 +57,7 @@
     "mocha": "^12.0.3"
   },
   "engines": {
-    "node": ">=12.0"
+    "node": ">=22"
   },
   "bin": {
     "redis-commander": "bin/redis-commander.js"
