@@ -6,6 +6,17 @@
 const path = require('path');
 process.chdir(path.join(__dirname, '..'));
 
+// same check as docker/entrypoint.sh: if the config directory is not writable (read-only root filesystem)
+// the entrypoint runs redis-commander with a copy of the config files inside RUNTIME_CONFIG_DIR
+const fs = require('fs');
+const configDir = process.env.NODE_CONFIG_DIR || path.join(process.cwd(), 'config');
+const runtimeConfigDir = process.env.RUNTIME_CONFIG_DIR || '/tmp/redis-commander/config';
+try {
+  fs.accessSync(configDir, fs.constants.W_OK);
+} catch {
+  if (fs.existsSync(runtimeConfigDir)) process.env.NODE_CONFIG_DIR = runtimeConfigDir;
+}
+
 process.env.ALLOW_CONFIG_MUTATIONS = true;
 const config = require('config');
 const http = require('http');

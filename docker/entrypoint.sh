@@ -8,7 +8,8 @@ umask 0027
 # see https://github.com/lorenwest/node-config/wiki/Configuration-Files
 # this file only contains the connections to load, nothing else
 # to overwrite something else just place additional files beside this one inside config folder (e.g. local.json)
-CONFIG_FILE=${HOME}/config/local-${NODE_ENV}.json
+DEFAULT_CONFIG_DIR=${HOME}/config
+RUNTIME_CONFIG_DIR=${RUNTIME_CONFIG_DIR:-/tmp/redis-commander/config}
 
 # set default instance for node config ("docker") but allow overwriting via docker env vars
 NODE_APP_INSTANCE=${NODE_APP_INSTANCE:-docker}
@@ -21,6 +22,51 @@ K8S_SIGTERM=${K8S_SIGTERM:-0}
 # only used if K8S_SIGTERM=1
 GRACE_PERIOD=6
 NODE=$(command -v node)
+
+# copy all config files from source to destination, overwriting older copies so changes of the
+# image or of mounted files are picked up on every start. Files created by redis-commander itself
+# at runtime (e.g. connections added via web ui) exist only inside the destination and are kept.
+copyConfigFiles() {
+    source_dir="$1"
+    target_dir="$2"
+
+    for conf in "${source_dir}"/*; do
+        [ -f "${conf}" ] || continue
+        if ! cp -f "${conf}" "${target_dir}/"; then
+            echo "ERROR: Failed to copy config file '${conf}' to '${target_dir}'." >> /dev/stderr
+            exit 1
+        fi
+    done
+}
+
+# resolve a writable config directory for runtime.
+# if a read-only root filesystem is used this falls back to RUNTIME_CONFIG_DIR (default /tmp/redis-commander/config).
+# bin/healthcheck.js does the same check to read the same config files.
+resolveRuntimeConfigDir() {
+    source_dir=${NODE_CONFIG_DIR:-${DEFAULT_CONFIG_DIR}}
+
+    # Use a real write probe rather than [ -w ] because permission bits can
+    # show writable even when the underlying filesystem is read-only.
+    _probe="${source_dir}/.write-probe-$$"
+    if touch "${_probe}" 2>/dev/null; then
+        rm -f "${_probe}"
+        NODE_CONFIG_DIR="${source_dir}"
+        return
+    fi
+
+    if ! mkdir -p "${RUNTIME_CONFIG_DIR}"; then
+        echo "ERROR: Config directory '${source_dir}' is not writable and failed to create '${RUNTIME_CONFIG_DIR}'." >> /dev/stderr
+        echo "Hint: Mount '/tmp' as writable tmpfs when using read-only root filesystem, or set RUNTIME_CONFIG_DIR." >> /dev/stderr
+        exit 1
+    fi
+    copyConfigFiles "${source_dir}" "${RUNTIME_CONFIG_DIR}"
+
+    export NODE_CONFIG_DIR="${RUNTIME_CONFIG_DIR}"
+    echo "Config directory '${source_dir}' is not writable, using copy at '${NODE_CONFIG_DIR}'."
+}
+
+resolveRuntimeConfigDir
+CONFIG_FILE=${NODE_CONFIG_DIR}/local-${NODE_ENV}.json
 
 # this function checks all arguments given and outputs them. All parameter pairs where key is ending with "password"
 # are replaced with string "<set>" instead of real password (e.g. "--redis-password XYZ" => "--redis-password <set>")
@@ -351,8 +397,9 @@ if [ -n "$REPLACE_CONFIG_ENV" ]; then
     echo "Going to replace this env vars inside config files: $env_vars_replace"
 
     for env_var in ${env_vars_replace}; do
-        for json_conf in config/*.json; do
-            if [ "$json_conf" != "config/custom-environment-variables.json" ]; then
+        for json_conf in "${NODE_CONFIG_DIR}"/*.json; do
+            [ -e "$json_conf" ] || continue
+            if [ "$json_conf" != "${NODE_CONFIG_DIR}/custom-environment-variables.json" ]; then
               if grep -q "$env_var" "$json_conf"; then
                 jq --arg var_name "$env_var" --arg new_value "$(printenv "$env_var")" -f "$(dirname "$0")/replace-var-filter.jq" "$json_conf" | sponge "$json_conf"
               fi
@@ -363,7 +410,8 @@ fi
 # all other env vars are evaluated by node-config module ...
 
 # syntax check of all config files to help detecting invalid ones early
-for i in config/*.json; do
+for i in "${NODE_CONFIG_DIR}"/*.json; do
+    [ -e "${i}" ] || continue
     if ! jq empty "${i}"; then
         echo "ERROR: config file ${i} has invalid json syntax" >> /dev/stderr
         exit 1
@@ -390,4 +438,3 @@ else
     echo "node ./bin/redis-commander $(safe_print_args "$@")"
     exec "$NODE" ./bin/redis-commander "$@"
 fi
-

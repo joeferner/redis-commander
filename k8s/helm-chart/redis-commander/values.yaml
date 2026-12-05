@@ -70,8 +70,9 @@ podSecurityContext: {}
 # -- Configuration of the linux security context for the docker image. This restricts the
 # rights of the running docker image as far as possible.
 #
-# "readOnlyRootFilesystem" must be set to false to auto-generate a config file with multiple redis hosts or
-# sentinel hosts
+# If "readOnlyRootFilesystem" is true, an emptyDir volume is mounted at /tmp and redis-commander writes
+# its runtime config files (for example from REDIS_HOSTS) to /tmp/redis-commander/config. Connections added
+# via the web ui are lost on pod restart then.
 securityContext:
   runAsNonRoot: true
   readOnlyRootFilesystem: false
