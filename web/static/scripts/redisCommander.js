@@ -1620,25 +1620,28 @@ function selectNewServerDbs() {
   var connectionString = list.data('connstring');
   var selected = list.find('input:checked');
 
-  Promise.all(
-    selected.map(function (item) {
-      new Promise(function (resolve, reject) {
-        var params = deparam(connectionString);
-        params.dbIndex = selected[item].value;
-        params.label = $(selected[item]).closest('tr').find('input[type=text]').val();
-        $.ajax({
-          type: 'POST',
-          url: addServerForm[0].action,
-          data: $.param(params),
-        })
-          .done(function (data) {
-            resolve(selected[item].value);
+  // wait for all logins (failed ones too) before reloading, jQuery 2 objects are not iterable: .get()
+  Promise.allSettled(
+    selected
+      .map(function (item) {
+        return new Promise(function (resolve, reject) {
+          var params = deparam(connectionString);
+          params.dbIndex = selected[item].value;
+          params.label = $(selected[item]).closest('tr').find('input[type=text]').val();
+          $.ajax({
+            type: 'POST',
+            url: addServerForm[0].action,
+            data: $.param(params),
           })
-          .fail(function (err) {
-            reject(selected[item].value);
-          });
-      });
-    }),
+            .done(function (data) {
+              resolve(selected[item].value);
+            })
+            .fail(function (err) {
+              reject(selected[item].value);
+            });
+        });
+      })
+      .get(),
   ).then(function (values) {
     console.log('All database connections requested. Reload now to display then...');
     clearAddServerForm();
