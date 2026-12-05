@@ -39,7 +39,7 @@ It does not allow modification of existing data.
    the browser method `addNewKey()` which in turn post the data to the server, triggering the
    method `saveKey()` from `lib/routes/apiv1.js`. Add new data type to the `switch (type)` part here.
 3. Add new "post", "put" routes to "apiv1.js" file for more explicit datatype support.
-3. Update README and CHANGELOG to mention new support.
+4. Update README and CHANGELOG to mention new support.
 
 ### Delete data for this type
 

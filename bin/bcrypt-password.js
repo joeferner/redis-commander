@@ -37,9 +37,9 @@ let args = yargs
   .options('password', {
     alias: 'p',
     type: 'string',
-    describe: 'The plain text password to hash'
+    describe: 'The plain text password to hash',
   })
-  .check(function(value) {
+  .check(function (value) {
     if (typeof value['password'] === 'undefined' || value['password'].trim() === '') {
       console.error('password parameter missing and must not be empty');
       console.error('usage:   bcrypt-password.js -p <mysecretpass>');
@@ -48,8 +48,7 @@ let args = yargs
     return true;
   })
   .usage('Usage: $0 [options]')
-  .wrap(yargs.terminalWidth())
-  .argv;
+  .wrap(yargs.terminalWidth()).argv;
 
 if (args.help) {
   yargs.help();

@@ -2,9 +2,9 @@
 // Built with `npm run build` into web/static/scripts/vendor.js.
 // Exposes a global `require(name)` limited to these modules, as the former browserify bundle did.
 const modules = {
-  'cmdparser': require('cmdparser'),
+  cmdparser: require('cmdparser'),
   'lossless-json': require('lossless-json'),
-  'readline-browserify': require('readline-browserify')
+  'readline-browserify': require('readline-browserify'),
 };
 
 window.require = function (name) {
