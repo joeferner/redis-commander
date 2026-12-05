@@ -50,6 +50,7 @@
   "devDependencies": {
     "@cyclonedx/bom": "^4.1.0",
     "@eslint/js": "^10.0.1",
+    "@playwright/test": "1.65.2",
     "c8": "^12.0.0",
     "chai": "^5.2.1",
     "esbuild": "^0.28.2",
@@ -89,6 +90,7 @@
     "lint": "eslint .",
     "helm-lint": "docker run -it --workdir=/data --volume \"$(pwd)/k8s/helm-chart/redis-commander:/data\" quay.io/helmpack/chart-testing ct lint --charts . --validate-maintainers=false",
     "test": "mocha",
+    "test:e2e": "playwright test",
     "test-with-lcov": "c8 --reporter=lcov --report-dir ./docs/coverage/nodejs mocha --timeout 10000 --reporter xunit --reporter-option output=./docs/coverage/junit.xml --exit",
     "sbom": "cyclonedx-npm --omit optional --mc-type application --output-format json --output-file ./sbom.json"
   },

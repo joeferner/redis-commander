@@ -8,6 +8,8 @@ export default [
       'node_modules/',
       'docs/coverage/',
       'tmp/',
+      'test-results/',
+      'playwright-report/',
       // vendored third-party code and the generated browser bundle
       'web/static/bootstrap/',
       'web/static/scripts/jquery-*.js',
