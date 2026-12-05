@@ -2,6 +2,7 @@
 
 ## Next Version
 #### Bugfixes
+* http auth: session tokens signed in the same second were equal, so a single use token (used for export downloads and imports) could already count as used if another user or browser tab signed in at the same time; each token now has a unique id
 * add new connection: fix server crash on an invalid database index (e.g. "abc"), it was also saved to the config file; database index and port are now checked and saved as numbers
 * add new connection: a connection added in the UI was disconnected for good on its first error after the login (e.g. Redis restart), now it reconnects like the connections from the config file
 * add new connection: stop reconnecting after a failed login (wrong host, port or password), before the client kept trying every second in the background
