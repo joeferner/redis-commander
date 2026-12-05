@@ -376,9 +376,24 @@ known issues with Kubernetes:
 
 ## Helm chart
 
-You can install the application on any Kubernetes cluster using Helm.
-There is no helm repo available currently, therefore local checkout of helm sources inside
-this repo is needed:
+You can install the application on any Kubernetes cluster using Helm. The chart is published with
+every release and deploys the image of the same version.
+
+From the OCI registry on ghcr.io (Helm 3.8 or newer):
+
+```sh
+helm -n myspace install redis-web-ui oci://ghcr.io/joeferner/charts/redis-commander
+```
+
+Or from the helm repository:
+
+```sh
+helm repo add redis-commander https://joeferner.github.io/redis-commander/
+helm -n myspace install redis-web-ui redis-commander/redis-commander
+```
+
+Add `--version <version>` to install a specific release. To install the chart from a git checkout
+of this repository (deploys the `latest` image):
 
 ```sh
 helm -n myspace install redis-web-ui ./k8s/helm-chart/redis-commander

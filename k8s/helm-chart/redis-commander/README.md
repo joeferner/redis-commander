@@ -2,12 +2,27 @@
 
 A Helm chart for redis-commander
 
-![Version: 0.6.2](https://img.shields.io/badge/Version-0.6.2-informational?style=flat-square) ![Type: application](https://img.shields.io/badge/Type-application-informational?style=flat-square) ![AppVersion: latest](https://img.shields.io/badge/AppVersion-latest-informational?style=flat-square)
+![Version: 0.9.2](https://img.shields.io/badge/Version-0.9.2-informational?style=flat-square) ![Type: application](https://img.shields.io/badge/Type-application-informational?style=flat-square) ![AppVersion: latest](https://img.shields.io/badge/AppVersion-latest-informational?style=flat-square)
 
 ## Install
 
-Install using this repo after local git checkout itself with setting redis server host value
-to `redis`
+The chart is published with every redis-commander release, with chart version and app version set to
+the release version. Install it from the OCI registry on ghcr.io (Helm 3.8 or newer), here with the
+redis server host value set to `redis`:
+
+```sh
+helm -n myspace install redis-web-ui oci://ghcr.io/joeferner/charts/redis-commander --set redis.host=redis
+```
+
+Or from the helm repo hosted at the github pages site:
+
+```sh
+helm repo add redis-commander https://joeferner.github.io/redis-commander/
+helm -n myspace install redis-web-ui redis-commander/redis-commander --set redis.host=redis
+```
+
+Add `--version <version>` to install a specific release. To install from a local git checkout
+(deploys the `latest` image):
 
 ```sh
 cd <git-repo>
@@ -68,12 +83,9 @@ helm -n myspace install redis-web-ui ./k8s/helm-chart/redis-commander --set redi
 
 ## Example
 
-Another alternative is the usage of the helm repo hosted at the github pages site.
+Install with custom values from a values file:
 
 ```sh
-# add repo
-helm repo add redis-commander https://joeferner.github.io/redis-commander/
-
 # custom values
 cat > myvalues.yaml <<EOF
 redis.host: redis-master
@@ -92,7 +104,7 @@ EOF
 # install helm chart with the custom values
 helm install \
   redis-web-ui \
-  redis-commander/redis-commander \
+  oci://ghcr.io/joeferner/charts/redis-commander \
   -f myvalues.yaml
 
 ```

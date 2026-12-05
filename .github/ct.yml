@@ -1,5 +1,6 @@
 helm-extra-args: --timeout 600
-check-version-increment: true
+# chart version is set from the app version at release, see .github/workflows/helm-publish.yml
+check-version-increment: false
 debug: true
 target-branch: master
 validate-maintainers: false
