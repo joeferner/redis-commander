@@ -1,6 +1,8 @@
 # Redis-Commander CHANGELOG
 
 ## Next Version
+#### Enhancements
+* require Node.js 22 or newer (`engines.node`), matching the versions tested in CI; the Docker image uses Node.js 24
 
 ## Version 0.9.2
 #### Bugfixes
