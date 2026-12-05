@@ -8,6 +8,8 @@
 * key tree: an error reading the size of one key no longer stops loading the branch
 * fix error message when removing a connection fails
 * fix config key "sso.subject" overwriting the expected token audience instead of the expected subject
+* fix server crash and lost member when editing a set or sorted set member without a new value; all list, set, sorted set, hash and stream member routes now answer 400 for missing fields
+* editing a sorted set member with an invalid score no longer deletes the member (and likewise for sets: the new member is added before the old one is removed)
 * fix server crash when decoding a key that does not exist (`POST /apiv2/key/...?action=decode`), now returns 404
 * fix server crash when creating a key without `stringValue`, now returns 400
 * key tree: answer with an error if listing the keys fails (e.g. missing SCAN permission), before the request never got an answer
