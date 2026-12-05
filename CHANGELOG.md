@@ -8,6 +8,8 @@
 * key tree: an error reading the size of one key no longer stops loading the branch
 * fix error message when removing a connection fails
 * fix config key "sso.subject" overwriting the expected token audience instead of the expected subject
+* fix XSS via crafted `data-target`/`href` selectors in the bundled Bootstrap alert, carousel, collapse, dropdown, modal and tab plugins, #612
+* Docker healthcheck: wait 30s after container start before failing, checking every 2s during that time, #603
 
 #### Enhancements
 * require Node.js 22 or newer (`engines.node`), matching the versions tested in CI; the Docker image uses Node.js 24
@@ -17,6 +19,7 @@
 * reject HMAC algorithms at startup if a public key is used to validate SSO JWT signatures
 * allow setting the list of allowed SSO JWT algorithms via env var `SSO_JWT_ALGORITHMS`
 * `sso.jwksUri` must use https (http only for localhost or with `sso.jwksAllowInsecureHttp`)
+* add optional Redis username (ACL user, e.g. AWS ElastiCache Valkey) to the web UI form for adding a new connection, #599
 
 ## Version 0.9.2
 #### Bugfixes
