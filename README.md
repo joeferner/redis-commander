@@ -26,12 +26,13 @@ Web-UI to display and edit data within multiple different Redis servers.
 It can connect to Redis standalone server, Sentinel based setups and Redis Cluster.
 
 It has support for the following data types to view, add, update and delete data:
-* Strings
-* Lists
-* Sets
-* Sorted Set
-* Streams (Basic support based on HFXBus project from https://github.com/exocet-engineering/hfx-bus, only view/add/delete data)
-* ReJSON documents (Basic support, only for viewing values of ReJSON type keys)
+
+- Strings
+- Lists
+- Sets
+- Sorted Set
+- Streams (Basic support based on HFXBus project from https://github.com/exocet-engineering/hfx-bus, only view/add/delete data)
+- ReJSON documents (Basic support, only for viewing values of ReJSON type keys)
 
 # Usage
 
@@ -107,7 +108,7 @@ Options:
 ```
 
 The connection can be established either via direct connection to redis server or indirect
-via a sentinel instance. Most of this command line parameters map onto configuration params read from 
+via a sentinel instance. Most of this command line parameters map onto configuration params read from
 the config file - see [docs/configuration.md](docs/configuration.md) and [docs/connections.md](docs/connections.md).
 
 ## Configuration
@@ -148,10 +149,10 @@ in the output. The config test does not check if hostnames or ip addresses can b
 More information can be found in the documentation at [docs/configuration.md](docs/configuration.md)
 and [docs/connections.md](docs/connections.md).
 
-*Remark: Errors on image startup with "permission denied" on config files might be caused due to
+_Remark: Errors on image startup with "permission denied" on config files might be caused due to
 wrong runtime users running the image. "docker compose" in recent versions does not pick up the
 user defined inside the Dockerfile and uses some other user, therefor it should be explicit set inside
-the docker-compose.yml file as shown in the example file.*
+the docker-compose.yml file as shown in the example file._
 
 ## Environment Variables
 
@@ -228,7 +229,8 @@ CLUSTERS
 IS_CLUSTER
 CLUSTER_NO_TLS_VALIDATION
 ```
- A (partial) description for the mapping onto the cli params and into the config files can be found
+
+A (partial) description for the mapping onto the cli params and into the config files can be found
 at the [docs/connections.md](docs/connections.md) file.
 
 The `K8S_SIGTERM` variable (default "0") can be set to "1" to work around kubernetes specifics
@@ -242,18 +244,17 @@ After running the container, `redis-commander` will be available at [localhost:8
 ### Using TLS secured connections
 
 Booth connections to the Redis server itself as well as to the Redis Sentinels (if used)
-can be configured to require TLS encryption. With the simples use case just set 
+can be configured to require TLS encryption. With the simples use case just set
 the environment vars `REDIS_TLS=1` and (if sentinels are used) `SENTINEL_TLS=1`
 to enable TLS without further checks and special configurations.
 
 The corresponding command line parameters (starting Redis Commander locally without docker)
 are
 
-```--redis-tls --sentinel-tls```
+`--redis-tls --sentinel-tls`
 
 More complex use cases are documented in the [docs/connections.md](docs/connections.md) file
 at "Configure TLS Support".
-
 
 ### Valid host strings (used for REDIS_HOSTS)
 
@@ -272,10 +273,10 @@ where each host should follow one of these templates:
 
 Connection strings defined with `REDIS_HOSTS` variable do not support TLS connections.
 If remote redis server needs TLS write all connections into a config file instead
-of using `REDIS_HOSTS` (see [docs/connections.md](docs/connections.md) at the end 
+of using `REDIS_HOSTS` (see [docs/connections.md](docs/connections.md) at the end
 within the more complex examples).
 
-This environment variable `REDIS_HOSTS` does not support IPv6 addresses. It supports IPv4 or hostnames only due to ':' 
+This environment variable `REDIS_HOSTS` does not support IPv6 addresses. It supports IPv4 or hostnames only due to ':'
 used as separator within IPv6 addresses and this fields here.
 
 ### With docker-compose
@@ -294,13 +295,13 @@ services:
     image: ghcr.io/joeferner/redis-commander:latest
     restart: always
     environment:
-    - REDIS_HOSTS=local:redis:6379
+      - REDIS_HOSTS=local:redis:6379
     ports:
-    - "8081:8081"
+      - '8081:8081'
     user: redis
 ```
 
-Attention - later version of compose do not honor the "USER" directive from the Dockerfile anymore, 
+Attention - later version of compose do not honor the "USER" directive from the Dockerfile anymore,
 user must be set explicit. Otherwise, "permission denied" errors are shown on startup.
 
 ### Without docker-compose
@@ -352,16 +353,15 @@ containers:
 
 known issues with Kubernetes:
 
-* using REDIS_HOSTS works only with a password-less redis db. You must specify REDIS_HOST on a password
+- using REDIS_HOSTS works only with a password-less redis db. You must specify REDIS_HOST on a password
   protected redis db
-* using REDIS_HOSTS does not work with IPv6 addresses. For connections to IPv6 addresses either use `REDIS_HOST` and `REDIS_PORT`
+- using REDIS_HOSTS does not work with IPv6 addresses. For connections to IPv6 addresses either use `REDIS_HOST` and `REDIS_PORT`
   env var or a custom `config/local.json` configuration file mounted into the redis container.
-
 
 ## Helm chart
 
 You can install the application on any Kubernetes cluster using Helm.
-There is no helm repo available currently, therefore local checkout of helm sources inside 
+There is no helm repo available currently, therefore local checkout of helm sources inside
 this repo is needed:
 
 ```sh
@@ -376,17 +376,17 @@ To use the stock Node.js image builder do the following.
 
 1. Open Catalog and select the Node.js template
 1. Specify the name of the application and the URL to the [redis-command github repository](https://github.com/joeferner/redis-commander.git)
-1. Click the ```advanced options``` link
+1. Click the `advanced options` link
 1. (optional) specify the hostname for the route - _if one is not specified it will be generated_
 1. In the Deployment Configuration section
-   * Add ```REDIS_HOST``` environment variable whose value is the name of the redis service - e.g., ```redis```
-   * Add ```REDIS_PORT``` environment variable whose value is the port exposed of the redis service - e.g., ```6379```
-   * Add value from secret generated by the [redis template](https://github.com/sclorg/redis-container/blob/master/examples/redis-persistent-template.json):
-     * name: ```REDIS_PASSWORD```
-     * resource: ```redis```
-     * key: ```database-password```
-1. (optional) specify a label such as ```appl=redis-commander-dev1```
-   * _this label will be applied on all objects created allowing for easy deletion later via:_
+   - Add `REDIS_HOST` environment variable whose value is the name of the redis service - e.g., `redis`
+   - Add `REDIS_PORT` environment variable whose value is the port exposed of the redis service - e.g., `6379`
+   - Add value from secret generated by the [redis template](https://github.com/sclorg/redis-container/blob/master/examples/redis-persistent-template.json):
+     - name: `REDIS_PASSWORD`
+     - resource: `redis`
+     - key: `database-password`
+1. (optional) specify a label such as `appl=redis-commander-dev1`
+   - _this label will be applied on all objects created allowing for easy deletion later via:_
    ```bash
    oc delete all --selector appl=redis-commander-dev1
    ```
@@ -413,14 +413,20 @@ Frontend files (`web/static/`) and server views (`web/views/`) are read from dis
 so a browser refresh is enough to pick up changes there. Run `npm run build` only if the
 browserified client dependencies (`readline-browserify`, `cmdparser`, `lossless-json`) change.
 
+Before committing, run `npm run lint` and `npm run format` (Prettier); CI checks both. The dev
+container formats files on save. To hide the bulk reformatting commit from `git blame`, run
+`git config blame.ignoreRevsFile .git-blame-ignore-revs` once.
+
 ## Helper Scripts
+
 ### Generate BCrypted password hash
 
-Redis commander allows setting either a plain text password for http authentication or a "bcrypt" 
+Redis commander allows setting either a plain text password for http authentication or a "bcrypt"
 password hash.
-To generate a hashed password the script `bin/bcrypt-password.js` can be used. The parameter "-p" to set password should be given. 
+To generate a hashed password the script `bin/bcrypt-password.js` can be used. The parameter "-p" to set password should be given.
 
 Usage example:
+
 ```shell script
 $ git clone https://github.com/joeferner/redis-commander.git
 $ cd redis-commander/bin
@@ -430,7 +436,7 @@ $2b$10BQPbC8dlxeEqB/nXOkyjr.tlafGZ28J3ug8sWIMRoeq5LSVOXpl3W
 
 This generated hash can be set inside the config file as "server.httpAuth.passwordHash", as env var "HTTP_PASSWORD_HASH"
 or on the command line as `--http-auth-password-hash`.
-Running inside docker image a file containing this password hash can be set via env var 
+Running inside docker image a file containing this password hash can be set via env var
 `HTTP_PASSWORD_HASH_FILE`
 
 ## Build images based on this one

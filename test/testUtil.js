@@ -1,20 +1,19 @@
 const chai = require('chai');
-const myUtil = require("../lib/util");
-const	expect = chai.expect;
+const myUtil = require('../lib/util');
+const expect = chai.expect;
 
-describe('Test util.js helpers', function() {
+describe('Test util.js helpers', function () {
   const myUtil = require('../lib/util');
 
-  describe('Test command split function', function() {
-
+  describe('Test command split function', function () {
     it('test standard split', function () {
-      const result = myUtil.split("set key value");
+      const result = myUtil.split('set key value');
       expect(result).to.deep.equal(['set', 'key', 'value']);
     });
 
     it('test empty quotes', function () {
-      const result = myUtil.split("get \"\"");
-      expect(result).to.deep.equal(['get', ""]);
+      const result = myUtil.split('get ""');
+      expect(result).to.deep.equal(['get', '']);
     });
 
     it('test quoted key', function () {
@@ -47,60 +46,41 @@ describe('Test util.js helpers', function() {
     });
   });
 
-  describe('Test distinct function', function() {
-  });
+  describe('Test distinct function', function () {});
 
-  describe('Test decodeHTMLEntities function', function() {
-  });
+  describe('Test decodeHTMLEntities function', function () {});
 
-  describe('Test encodeHTMLEntities function', function() {
-  });
+  describe('Test encodeHTMLEntities function', function () {});
 
-  describe('Test createRedisClient function', function() {
-  });
+  describe('Test createRedisClient function', function () {});
 
-  describe('Test hasDeprecatedConfig function', function() {
-  });
+  describe('Test hasDeprecatedConfig function', function () {});
 
-  describe('Test getDeprecatedConfig function', function() {
-  });
+  describe('Test getDeprecatedConfig function', function () {});
 
-  describe('Test getDeprecatedConfigPath function', function() {
-  });
+  describe('Test getDeprecatedConfigPath function', function () {});
 
-  describe('Test deleteDeprecatedConfig function', function() {
-  });
+  describe('Test deleteDeprecatedConfig function', function () {});
 
-  describe('Test migrateDeprecatedConfig function', function() {
-  });
+  describe('Test migrateDeprecatedConfig function', function () {});
 
-  describe('Test containsConnection function', function() {
-  });
+  describe('Test containsConnection function', function () {});
 
-  describe('Test findConnection function', function() {
-  });
+  describe('Test findConnection function', function () {});
 
-  describe('Test replaceConnection function', function() {
-  });
+  describe('Test replaceConnection function', function () {});
 
-  describe('Test saveConnections function', function() {
-  });
+  describe('Test saveConnections function', function () {});
 
-  describe('Test convertConnectionInfoForUI function', function() {
-  });
+  describe('Test convertConnectionInfoForUI function', function () {});
 
-  describe('Test saveLocalConfig function', function() {
-  });
+  describe('Test saveLocalConfig function', function () {});
 
-  describe('Test deleteConfig function', function() {
-  });
+  describe('Test deleteConfig function', function () {});
 
-  describe('Test validateConfig function', function() {
-  });
+  describe('Test validateConfig function', function () {});
 
-  describe('Test getRedisSentinelGroupName function', function() {
-  });
+  describe('Test getRedisSentinelGroupName function', function () {});
 
-  describe('Test parseRedisSentinel function', function() {
-  });
+  describe('Test parseRedisSentinel function', function () {});
 });

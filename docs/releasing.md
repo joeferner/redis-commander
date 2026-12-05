@@ -35,13 +35,13 @@ a GitHub prerelease, and no change to the `latest` Docker tag.
 npm trusted publishing must be configured by a package owner on npmjs.com, under the package's
 Settings → Trusted publishing → GitHub Actions:
 
-| Field             | Value                         |
-|-------------------|-------------------------------|
-| Organization/user | `joeferner`                   |
-| Repository        | `redis-commander`             |
-| Workflow filename | `release.yml`                 |
-| Environment       | (leave empty)                 |
-| Allowed actions   | check **Allow npm publish**   |
+| Field             | Value                       |
+| ----------------- | --------------------------- |
+| Organization/user | `joeferner`                 |
+| Repository        | `redis-commander`           |
+| Workflow filename | `release.yml`               |
+| Environment       | (leave empty)               |
+| Allowed actions   | check **Allow npm publish** |
 
 "Allow npm publish" is required: without it the trusted publisher may only run `npm stage publish`,
 and the workflow's `npm publish` fails with `E403 ... OIDC permission denied for this action`.

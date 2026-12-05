@@ -25,6 +25,8 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run lint
+      - name: Check formatting
+        run: npm run format:check
       - run: npm test
       - name: Check committed browser bundle is up to date
         run: |
