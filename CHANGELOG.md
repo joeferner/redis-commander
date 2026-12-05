@@ -24,6 +24,8 @@
 * Docker image supports a read-only root filesystem: config files are copied to `/tmp/redis-commander/config`
   (or `RUNTIME_CONFIG_DIR`) if the config directory is not writable, #599
 * helm chart: mount an emptyDir at `/tmp` if `securityContext.readOnlyRootFilesystem` is true
+* helm chart is published with every release, versioned like the app and deploying the image of the same version:
+  `oci://ghcr.io/joeferner/charts/redis-commander` and helm repo `https://joeferner.github.io/redis-commander/`, #447 #573
 
 ## Version 0.9.2
 #### Bugfixes

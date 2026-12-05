@@ -1,0 +1,112 @@
+name: Publish Helm chart
+
+# Publishes the Helm chart with the version of the app release, pinned to the matching image:
+#   1. OCI artifact on ghcr.io:  helm install rc oci://ghcr.io/<owner>/charts/redis-commander
+#   2. chart .tgz attached to the GitHub Release of the tag
+#   3. index.yaml on the gh-pages branch:  helm repo add redis-commander https://<owner>.github.io/<repo>/
+# Every step can be rerun: an existing OCI version is kept, the release asset and index entry are replaced.
+# Called by release.yml; run it manually to republish the chart of an existing release tag.
+
+on:
+  workflow_call:
+    inputs:
+      tag:
+        description: 'Release tag, e.g. v0.9.3'
+        type: string
+        required: true
+      oci-registry:
+        description: 'OCI registry path for the chart (default: ghcr.io/<owner>/charts)'
+        type: string
+        default: ''
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Existing release tag, e.g. v0.9.3'
+        type: string
+        required: true
+      oci-registry:
+        description: 'OCI registry path for the chart (default: ghcr.io/<owner>/charts)'
+        type: string
+        default: ''
+
+permissions:
+  contents: read
+
+env:
+  HELM_VERSION: v3.22.1
+  CHART_DIR: k8s/helm-chart/redis-commander
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write # release asset and gh-pages commit
+      packages: write # OCI push to ghcr.io
+    env:
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      TAG: ${{ inputs.tag }}
+      OCI_REGISTRY: ${{ inputs.oci-registry || format('ghcr.io/{0}/charts', github.repository_owner) }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ inputs.tag }}
+
+      - uses: azure/setup-helm@v5
+        with:
+          version: ${{ env.HELM_VERSION }}
+
+      - name: Package chart
+        id: package
+        run: |
+          VERSION="${TAG#v}"
+          helm package "$CHART_DIR" --version "$VERSION" --app-version "$VERSION" --destination dist-chart
+          CHART_NAME="$(helm show chart "$CHART_DIR" | sed -n 's/^name: //p')"
+          {
+            echo "version=${VERSION}"
+            echo "file=dist-chart/${CHART_NAME}-${VERSION}.tgz"
+            echo "name=${CHART_NAME}"
+          } >> "$GITHUB_OUTPUT"
+
+      - name: Push chart to ${{ env.OCI_REGISTRY }}
+        env:
+          VERSION: ${{ steps.package.outputs.version }}
+          FILE: ${{ steps.package.outputs.file }}
+          CHART_NAME: ${{ steps.package.outputs.name }}
+        run: |
+          echo "$GH_TOKEN" | helm registry login ghcr.io --username "$GITHUB_ACTOR" --password-stdin
+          if helm show chart "oci://${OCI_REGISTRY}/${CHART_NAME}" --version "$VERSION" > /dev/null 2>&1; then
+            echo "Chart ${CHART_NAME} ${VERSION} already published to ${OCI_REGISTRY}, keeping it."
+          else
+            helm push "$FILE" "oci://${OCI_REGISTRY}"
+          fi
+
+      - name: Attach chart to GitHub Release ${{ inputs.tag }}
+        env:
+          FILE: ${{ steps.package.outputs.file }}
+        run: gh release upload "$TAG" "$FILE" --clobber
+
+      - name: Update helm repo index on gh-pages
+        env:
+          FILE: ${{ steps.package.outputs.file }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git fetch --depth 1 origin gh-pages
+          git worktree add --detach gh-pages FETCH_HEAD
+
+          # index entries point to the chart attached to the GitHub Release, no chart files on gh-pages
+          mkdir index-work
+          cp "$FILE" index-work/
+          merge=()
+          if [[ -f gh-pages/index.yaml ]]; then merge=(--merge gh-pages/index.yaml); fi
+          helm repo index index-work --url "${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/releases/download/${TAG}" "${merge[@]}"
+          cp index-work/index.yaml gh-pages/index.yaml
+
+          cd gh-pages
+          git add index.yaml
+          if git diff --cached --quiet; then
+            echo "index.yaml unchanged"
+          else
+            git commit -m "helm repo index: add chart for ${TAG}"
+            git push origin HEAD:gh-pages
+          fi

@@ -8,14 +8,12 @@ description: A Helm chart for redis-commander
 # to be deployed.
 type: application
 
-# This is the chart version. This version number should be incremented each time you make changes
-# to the chart and its templates, including the app version.
-# Versions are expected to follow Semantic Versioning (https://semver.org/)
-version: 0.6.2
+# Chart version and app version are replaced with the version of the app release when the chart is
+# published (.github/workflows/helm-publish.yml), so a published chart always deploys the image of the
+# same version. No need to bump them for chart changes.
+version: 0.9.2
 
-# This is the version number of the application being deployed. This version number should be
-# incremented each time you make changes to the application. Versions are not expected to
-# follow Semantic Versioning. They should reflect the version the application is using.
+# "latest" is only used when installing from a git checkout.
 appVersion: latest
 
 keywords:
