@@ -450,6 +450,12 @@ In the dev container run `REDIS_TEST_HOST=172.17.0.1 npm test`. Set `REDIS_TEST_
 `REDIS_TEST_PORT` and `REDIS_TEST_DB` to use another server or database; the tests refuse to flush
 a database that contains keys they did not create.
 
+The end-to-end tests in `e2e/` drive the web UI in Chromium with [Playwright](https://playwright.dev),
+against the same Redis database. Install the browser once with
+`npx playwright install --with-deps chromium`, then run `npm run test:e2e` (in the dev container
+`REDIS_TEST_HOST=172.17.0.1 npm run test:e2e`). Failed tests keep a trace in `test-results/`, open it
+with `npx playwright show-trace <path to trace.zip>`; in CI the report is attached to the workflow run.
+
 Before committing, run `npm run lint` and `npm run format` (Prettier); CI checks both. The dev
 container formats files on save. To hide the bulk reformatting commit from `git blame`, run
 `git config blame.ignoreRevsFile .git-blame-ignore-revs` once.

@@ -15,3 +15,7 @@ tmp/
 helm-docs
 .github/kubeval
 k8s/helm-chart/redis-commander/example.values.yaml
+
+# Playwright e2e test output
+/test-results/
+/playwright-report/

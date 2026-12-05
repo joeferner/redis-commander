@@ -4,6 +4,8 @@ tmp/
 dist/
 package-lock.json
 sbom.json
+test-results/
+playwright-report/
 CHANGELOG.md
 # Helm chart: templates are Go templates, not YAML, and the README is generated from values.yaml;
 # changes in the chart also need a chart version bump
