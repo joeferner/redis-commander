@@ -394,9 +394,24 @@ To use the stock Node.js image builder do the following.
 ## Dev Container
 
 1. Open project in VSCode dev container
-1. Run `redis-server` in one terminal
-1. Run `npm ci` then `node bin/redis-commander.js` in another terminal
-1. Clock on http://127.0.0.1:8081 in the terminal
+1. Start Redis with Docker Compose (only the `redis` service, with port 6379 published):
+   ```bash
+   docker compose run -d --rm --name redis-dev -p 6379:6379 redis
+   ```
+1. Run `npm ci`, then start the app in dev mode:
+   ```bash
+   npm run dev -- --redis-host 172.17.0.1
+   ```
+   The dev container uses the host's Docker daemon, so Redis is not on `localhost` inside the
+   container; `172.17.0.1` is the default Docker bridge gateway. When running outside the dev
+   container, use `npm run dev` (defaults to `localhost:6379`).
+1. Click on http://127.0.0.1:8081 in the terminal
+1. Stop Redis when done with `docker stop redis-dev`
+
+In dev mode the server restarts automatically when files in `lib/`, `bin/` or `config/` change.
+Frontend files (`web/static/`) and server views (`web/views/`) are read from disk on each request,
+so a browser refresh is enough to pick up changes there. Run `npm run build` only if the
+browserified client dependencies (`readline-browserify`, `cmdparser`, `lossless-json`) change.
 
 ## Helper Scripts
 ### Generate BCrypted password hash

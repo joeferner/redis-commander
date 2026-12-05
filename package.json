@@ -66,6 +66,7 @@
   "preferGlobal": true,
   "scripts": {
     "build": "browserify -r readline-browserify -r cmdparser -r lossless-json | uglifyjs -cm -o web/static/scripts/browserify.js",
+    "dev": "node --watch-path=lib --watch-path=bin --watch-path=config bin/redis-commander.js",
     "healthcheck": "./bin/healthcheck.js",
     "postinstall": "echo '==> INFO: Errors with module \"bcrypt\" can be ignored'",
     "snyk-protect": "snyk protect",
