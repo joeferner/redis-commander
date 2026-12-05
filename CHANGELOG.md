@@ -6,6 +6,9 @@
 * update express from 4.21.2 to 4.22.3 (fix GHSA for body-parser, path-to-regexp, qs and proxy-addr)
 * update body-parser from 1.20.3 to 1.20.9 (fix qs DoS vulnerabilities)
 * update transitive dependencies via `npm audit fix` (incl. underscore, fix GHSA-qpx9-hpmf-5gmw)
+* replace browserify and uglify-js with esbuild to build the browser bundle, now `web/static/scripts/vendor.js` (removes vulnerable crypto-browserify/elliptic dev dependencies)
+* update dev-dependency mocha from 11 to 12 (fix diff and serialize-javascript advisories)
+* replace dev-dependency nyc with c8 and mocha-junit-reporter with mocha's built-in xunit reporter
 
 ## Version 0.9.1
 #### Bugfixes
