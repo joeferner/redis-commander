@@ -2,6 +2,12 @@
 
 ## Next Version
 #### Bugfixes
+* add new connection: fix server crash on an invalid database index (e.g. "abc"), it was also saved to the config file; database index and port are now checked and saved as numbers
+* add new connection: a connection added in the UI was disconnected for good on its first error after the login (e.g. Redis restart), now it reconnects like the connections from the config file
+* add new connection: stop reconnecting after a failed login (wrong host, port or password), before the client kept trying every second in the background
+* add new connection: fix TLS server name (SNI) taken from the sentinel field instead of the Redis field
+* add new connection: when adding several databases found by "detect databases", wait for all logins before reloading the page
+* remove connection: return 404 instead of 500 with an HTML stack trace for an unknown connection
 * import: fix server crash on lines that could not be parsed, e.g. a value containing a command name like `SET k "RESET me"`; import errors are now reported per line and the other lines are still imported
 * import: fix import of `dump-base64` exports (`RESTOREB64` lines), nothing was imported before
 * export as redis commands: lists were written as one element joined with commas, quotes and backslashes in keys and values were not escaped, and a stream key made the whole export fail; binary keys and values are written as `\xHH` escapes
