@@ -50,11 +50,16 @@
   },
   "devDependencies": {
     "@cyclonedx/bom": "^4.1.0",
+    "@eslint/js": "^10.0.1",
     "c8": "^12.0.0",
     "chai": "^5.2.1",
     "esbuild": "^0.28.2",
+    "eslint": "^10.16.0",
+    "eslint-config-prettier": "^10.1.9",
     "events": "^3.3.0",
-    "mocha": "^12.0.3"
+    "globals": "^17.15.0",
+    "mocha": "^12.0.3",
+    "prettier": "^3.10.2"
   },
   "engines": {
     "node": ">=22"
@@ -75,11 +80,14 @@
   "scripts": {
     "build": "esbuild web/client/vendor.js --bundle --minify --target=es2017 --alias:util=./web/client/shims/util.js --outfile=web/static/scripts/vendor.js",
     "dev": "node --watch-path=lib --watch-path=bin --watch-path=config bin/redis-commander.js",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
     "healthcheck": "./bin/healthcheck.js",
     "postinstall": "echo '==> INFO: Errors with module \"bcrypt\" can be ignored'",
     "snyk-protect": "snyk protect",
     "helm-doc": "helm-docs -c k8s/helm-chart",
     "helm-test": "helm template redis-commander -f k8s/helm-chart/redis-commander/values.yaml k8s/helm-chart/redis-commander -n redis | kubeval",
+    "lint": "eslint .",
     "helm-lint": "docker run -it --workdir=/data --volume \"$(pwd)/k8s/helm-chart/redis-commander:/data\" quay.io/helmpack/chart-testing ct lint --charts . --validate-maintainers=false",
     "test": "mocha",
     "test-with-lcov": "c8 --reporter=lcov --report-dir ./docs/coverage/nodejs mocha --timeout 10000 --reporter xunit --reporter-option output=./docs/coverage/junit.xml --exit",

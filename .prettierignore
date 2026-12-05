@@ -1,0 +1,15 @@
+node_modules/
+docs/coverage/
+tmp/
+dist/
+package-lock.json
+sbom.json
+CHANGELOG.md
+# Helm chart: templates are Go templates, not YAML, and the README is generated from values.yaml;
+# changes in the chart also need a chart version bump
+k8s/helm-chart/
+# vendored third-party code and the generated browser bundle
+web/static/bootstrap/
+web/static/scripts/jquery-*.js
+web/static/scripts/jquery.*.js
+web/static/scripts/vendor.js
