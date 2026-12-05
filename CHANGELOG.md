@@ -4,6 +4,9 @@
 #### Bugfixes
 * `/apiv2/exec` and `/apiv1/exec` return 400 instead of 500 if the command is missing or empty
 * web CLI: pressing Enter on an empty line no longer leaves the console without a prompt
+* reading cluster nodes from a server that is not a cluster crashed the server process, now returns an error message
+* key tree: an error reading the size of one key no longer stops loading the branch
+* fix error message when removing a connection fails
 
 #### Enhancements
 * require Node.js 22 or newer (`engines.node`), matching the versions tested in CI; the Docker image uses Node.js 24
