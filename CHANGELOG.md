@@ -2,6 +2,11 @@
 
 ## Next Version
 #### Bugfixes
+* import: fix server crash on lines that could not be parsed, e.g. a value containing a command name like `SET k "RESET me"`; import errors are now reported per line and the other lines are still imported
+* import: fix import of `dump-base64` exports (`RESTOREB64` lines), nothing was imported before
+* export as redis commands: lists were written as one element joined with commas, quotes and backslashes in keys and values were not escaped, and a stream key made the whole export fail; binary keys and values are written as `\xHH` escapes
+* export and import no longer open a new Redis connection each time that was never closed
+* export `dump-base64`: write the TTL in milliseconds as `RESTORE` expects, before seconds were written (keys of older exports expire 1000 times earlier)
 * `/apiv2/exec` and `/apiv1/exec` return 400 instead of 500 if the command is missing or empty
 * web CLI: pressing Enter on an empty line no longer leaves the console without a prompt
 * reading cluster nodes from a server that is not a cluster crashed the server process, now returns an error message
@@ -19,6 +24,8 @@
 * Docker healthcheck: wait 30s after container start before failing, checking every 2s during that time, #603
 
 #### Enhancements
+* export and import: replace the library node-redis-dump2 with an own implementation; the export as redis commands also writes streams (`XADD`), ReJSON keys (`JSON.SET`), TTLs (`PEXPIRE`) and keys of other module types (`RESTOREB64`); the import reads the arguments like redis-cli and accepts `SET`, `RPUSH`, `RPUSHX`, `LPUSH`, `LPUSHX`, `LSET`, `LTRIM`, `SADD`, `ZADD`, `HSET`, `XADD`, `JSON.SET`, `EXPIRE`, `PEXPIRE`, `RESTORE` and `RESTOREB64`
+* export: the key prefix is a plain prefix, glob characters like `*` and `?` are no longer patterns; the JSON export also writes streams and ReJSON keys and is named `.json`
 * document reverse proxy setup for nginx that keeps keys with special characters in the URL intact, #393
 * require Node.js 22 or newer (`engines.node`), matching the versions tested in CI; the Docker image uses Node.js 24
 * validate SSO JWT signed with a private key (RS256, PS256, ES256, ...), the public key is either
