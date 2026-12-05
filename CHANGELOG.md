@@ -7,9 +7,16 @@
 * reading cluster nodes from a server that is not a cluster crashed the server process, now returns an error message
 * key tree: an error reading the size of one key no longer stops loading the branch
 * fix error message when removing a connection fails
+* fix config key "sso.subject" overwriting the expected token audience instead of the expected subject
 
 #### Enhancements
 * require Node.js 22 or newer (`engines.node`), matching the versions tested in CI; the Docker image uses Node.js 24
+* validate SSO JWT signed with a private key (RS256, PS256, ES256, ...), the public key is either
+  configured directly (`sso.jwtPublicKey`) or downloaded from the JWKS endpoint of the identity
+  provider (`sso.jwksUri`)
+* reject HMAC algorithms at startup if a public key is used to validate SSO JWT signatures
+* allow setting the list of allowed SSO JWT algorithms via env var `SSO_JWT_ALGORITHMS`
+* `sso.jwksUri` must use https (http only for localhost or with `sso.jwksAllowInsecureHttp`)
 
 ## Version 0.9.2
 #### Bugfixes
