@@ -705,7 +705,12 @@ function startAllConnections() {
     }
   } else if (config.connections.length === 0) {
     // fallback to localhost if nothing else configured
-    client = myUtils.createRedisClient({ label: config.get('redis.defaultLabel') });
+    client = myUtils.createRedisClient({
+      label: config.get('redis.defaultLabel'),
+      host: 'localhost',
+      port: 6379,
+      dbIndex: 0,
+    });
     redisConnections.push(client);
     redisConnections.setUpConnection(client);
   }
