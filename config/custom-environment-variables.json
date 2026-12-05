@@ -36,6 +36,7 @@
     "jwtPublicKey": "SSO_JWT_PUBLIC_KEY",
     "jwksUri": "SSO_JWKS_URI",
     "jwksCacheMaxAge": "SSO_JWKS_CACHE_MAX_AGE",
+    "jwksAllowInsecureHttp": "SSO_JWKS_ALLOW_INSECURE_HTTP",
     "jwtAlgorithms": "SSO_JWT_ALGORITHMS",
     "allowedIssuer": "SSO_ISSUER",
     "audience": "SSO_AUDIENCE",

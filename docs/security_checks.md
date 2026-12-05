@@ -47,14 +47,18 @@ identity provider. Exactly one of these three key sources must be configured:
 - `sso.jwksUri` - url of the JWKS endpoint the public keys are downloaded from
 
 Alternative configuration can be done via environment variables: `SSO_ENABLED`,
-`SSO_JWT_SECRET`, `SSO_JWT_PUBLIC_KEY`, `SSO_JWKS_URI`, `SSO_JWKS_CACHE_MAX_AGE`,
+`SSO_JWT_SECRET`, `SSO_JWT_PUBLIC_KEY`, `SSO_JWKS_URI`, `SSO_JWKS_CACHE_MAX_AGE`, `SSO_JWKS_ALLOW_INSECURE_HTTP`,
 `SSO_JWT_ALGORITHMS`, `SSO_ISSUER`, `SSO_AUDIENCE`, `SSO_SUBJECT`.
 
-Using a public key or a JWKS endpoint the list of allowed signature algorithms
+**Important:** using a public key or a JWKS endpoint the list of allowed signature algorithms
 (`sso.jwtAlgorithms`, default `HS256, HS384, HS512`) must be set to the asymmetric algorithms
 used by the identity provider - e.g. `SSO_JWT_ALGORITHMS=RS256`. HMAC algorithms are rejected
 on startup in this case as the public key is known to everybody and could be used as shared
 secret to sign own tokens otherwise.
+
+The JWKS endpoint must be reached via https, plain http is only accepted for `localhost` or with
+`SSO_JWKS_ALLOW_INSECURE_HTTP=true` - otherwise the keys could be replaced on the network path
+to sign forged tokens.
 
 The public key may be mounted into the container as a file (with restrictive permissions on it)
 and referenced by name, e.g. `SSO_JWT_PUBLIC_KEY=/run/secrets/sso-public-key.pem`.

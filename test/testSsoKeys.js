@@ -63,7 +63,14 @@ describe('Test ssoKeys.js', function () {
     jwksRequests = 0;
     jwksStatus = 200;
     jwksDocument = { keys: [publicJwk] };
-    setSsoConfig({ enabled: true, jwtSharedSecret: '', jwtPublicKey: '', jwksUri: '', jwksCacheMaxAge: 600 });
+    setSsoConfig({
+      enabled: true,
+      jwtSharedSecret: '',
+      jwtPublicKey: '',
+      jwksUri: '',
+      jwksCacheMaxAge: 600,
+      jwksAllowInsecureHttp: false,
+    });
   });
 
   describe('Test loadPublicKey function', function () {
@@ -176,6 +183,21 @@ describe('Test ssoKeys.js', function () {
         });
     });
 
+    it('test no new download on every login while endpoint is unreachable', function () {
+      const client = new ssoKeys.JwksClient(jwksUri, 0);
+      return client
+        .getSigningKey('key-1')
+        .then(function () {
+          jwksStatus = 503;
+          return client.getSigningKey('key-1');
+        })
+        .then(() => client.getSigningKey('key-1'))
+        .then(function (key) {
+          expect(key.type).to.equal('public');
+          expect(jwksRequests, 'failed download not repeated within the rate limit').to.equal(2);
+        });
+    });
+
     it('test error status of endpoint', function () {
       jwksStatus = 404;
       const client = new ssoKeys.JwksClient(jwksUri, 600);
@@ -213,6 +235,31 @@ describe('Test ssoKeys.js', function () {
     });
   });
 
+  describe('Test checkJwksUri function', function () {
+    it('test https url allowed', function () {
+      expect(ssoKeys.checkJwksUri('https://idp.example.com/jwks.json', false)).to.equal(null);
+    });
+
+    it('test http url allowed for local hosts', function () {
+      ['http://localhost:8080/jwks', 'http://127.0.0.1/jwks', 'http://[::1]:9000/jwks'].forEach((uri) =>
+        expect(ssoKeys.checkJwksUri(uri, false), uri).to.equal(null),
+      );
+    });
+
+    it('test http url rejected for other hosts', function () {
+      expect(ssoKeys.checkJwksUri('http://idp.example.com/jwks.json', false)).to.contain('unencrypted http');
+    });
+
+    it('test http url allowed for other hosts if insecure http is enabled', function () {
+      expect(ssoKeys.checkJwksUri('http://idp.example.com/jwks.json', true)).to.equal(null);
+    });
+
+    it('test other protocols and invalid urls rejected', function () {
+      expect(ssoKeys.checkJwksUri('ftp://idp.example.com/jwks.json', true)).to.contain('must be an https url');
+      expect(ssoKeys.checkJwksUri('not-an-url', true)).to.contain('is not a valid url');
+    });
+  });
+
   describe('Test ssoKeyResolver function', function () {
     it('test resolve shared secret', function () {
       setSsoConfig({ jwtSharedSecret: 'my-secret' });
@@ -222,6 +269,14 @@ describe('Test ssoKeys.js', function () {
     it('test resolve static public key', function () {
       setSsoConfig({ jwtPublicKey: publicKeyPem });
       return resolveKey({ alg: 'RS256' }).then((key) => expect(key.type).to.equal('public'));
+    });
+
+    it('test no keys downloaded via unencrypted http from other hosts', function () {
+      setSsoConfig({ jwksUri: 'http://idp.example.com/jwks.json' });
+      return resolveKey({ alg: 'RS256', kid: 'key-1' }).then(
+        () => expect.fail('key resolution should not succeed'),
+        (err) => expect(err.message).to.contain('unencrypted http'),
+      );
     });
 
     it('test resolve key from jwks endpoint', function () {
@@ -289,6 +344,7 @@ describe('Test SSO configuration validation', function () {
       jwtSharedSecret: '',
       jwtPublicKey: '',
       jwksUri: '',
+      jwksAllowInsecureHttp: false,
       jwtAlgorithms: ['HS256', 'HS384', 'HS512'],
     });
   });
@@ -316,6 +372,37 @@ describe('Test SSO configuration validation', function () {
   it('test invalid jwks url', function () {
     setSsoConfig({ enabled: true, jwksUri: 'not-an-url', jwtAlgorithms: ['RS256'] });
     expect(validateConfig()).to.contain('is not a valid url');
+  });
+
+  it('test unencrypted http jwks url rejected', function () {
+    setSsoConfig({ enabled: true, jwksUri: 'http://idp.example.com/jwks.json', jwtAlgorithms: ['RS256'] });
+    expect(validateConfig()).to.contain('uses unencrypted http');
+  });
+
+  it('test unencrypted http jwks url allowed for local host', function () {
+    setSsoConfig({ enabled: true, jwksUri: 'http://localhost:8080/jwks.json', jwtAlgorithms: ['RS256'] });
+    expect(validateConfig()).to.equal('');
+  });
+
+  it('test unencrypted http jwks url allowed if insecure http is enabled', function () {
+    setSsoConfig({
+      enabled: true,
+      jwksUri: 'http://idp.example.com/jwks.json',
+      jwksAllowInsecureHttp: true,
+      jwtAlgorithms: ['RS256'],
+    });
+    expect(validateConfig()).to.equal('');
+  });
+
+  it('test insecure http setting accepts env var strings', function () {
+    setSsoConfig({
+      enabled: true,
+      jwksUri: 'http://idp.example.com/jwks.json',
+      jwksAllowInsecureHttp: 'true',
+      jwtAlgorithms: ['RS256'],
+    });
+    expect(validateConfig()).to.equal('');
+    expect(config.get('sso.jwksAllowInsecureHttp')).to.equal(true);
   });
 
   it('test invalid public key', function () {

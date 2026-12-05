@@ -45,6 +45,7 @@
     "jwtPublicKey": "",
     "jwksUri": "",
     "jwksCacheMaxAge": 600,
+    "jwksAllowInsecureHttp": false,
     "jwtAlgorithms": ["HS256", "HS384", "HS512"],
     "allowedIssuer": "",
     "audience": "",

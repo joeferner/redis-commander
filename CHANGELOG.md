@@ -16,6 +16,7 @@
   provider (`sso.jwksUri`)
 * reject HMAC algorithms at startup if a public key is used to validate SSO JWT signatures
 * allow setting the list of allowed SSO JWT algorithms via env var `SSO_JWT_ALGORITHMS`
+* `sso.jwksUri` must use https (http only for localhost or with `sso.jwksAllowInsecureHttp`)
 
 ## Version 0.9.2
 #### Bugfixes
