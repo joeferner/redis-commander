@@ -176,6 +176,36 @@ HTTP connection and no more communication allowed.
 To work around Istio cutting in the line the name of the authorization header can be changed to something else ignored by Istio.
 (config value "server.httpAuthHeaderName" or environment variable NAUGHTY_ISTIO_WORKAROUND_HEADER)
 
+#### 4.2 Running behind a reverse proxy
+
+Redis Commander puts the names of Redis keys URL-encoded into the request path
+(e.g. `/apiv2/key/<connection>/a%3Ab%2F%2Fc`). The reverse proxy must forward this path exactly as
+received. If it decodes and normalizes the path, keys containing characters like `/`, `//` or `%`
+cannot be opened, renamed or deleted: the server receives a different key name and shows the key as
+not existing (see [#393](https://github.com/joeferner/redis-commander/issues/393)).
+
+With nginx, `proxy_pass` must not contain a path, not even a trailing `/`. Then nginx passes the
+original request path unchanged:
+
+```nginx
+# Redis Commander at the root path
+location / {
+    proxy_pass http://redis-commander:8081;
+}
+
+# Redis Commander at a sub path, with server.urlPrefix (URL_PREFIX) set to the same path "/rc"
+location /rc/ {
+    proxy_pass http://redis-commander:8081;
+}
+```
+
+Do not use `proxy_pass http://redis-commander:8081/;` (with a path). nginx then replaces the
+matched location with a decoded and normalized path, e.g. `//` becomes `/`. To serve Redis Commander
+at a sub path, set `server.urlPrefix` to that path instead of letting the proxy rewrite it.
+
+Set `server.trustProxy` (`TRUST_PROXY`) to `true` to log the real client IP from the
+`X-Forwarded-For` header.
+
 ### 5. Redis Connections
 
 All Connections use be redis commander are defined as

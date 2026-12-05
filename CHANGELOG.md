@@ -13,6 +13,7 @@
 * Docker healthcheck: wait 30s after container start before failing, checking every 2s during that time, #603
 
 #### Enhancements
+* document reverse proxy setup for nginx that keeps keys with special characters in the URL intact, #393
 * require Node.js 22 or newer (`engines.node`), matching the versions tested in CI; the Docker image uses Node.js 24
 * validate SSO JWT signed with a private key (RS256, PS256, ES256, ...), the public key is either
   configured directly (`sso.jwtPublicKey`) or downloaded from the JWKS endpoint of the identity
