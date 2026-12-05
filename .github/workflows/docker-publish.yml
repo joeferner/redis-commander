@@ -1,47 +1,39 @@
----
 name: Docker publish
+
+# Publishes images to ghcr.io:
+# - push to master: "latest"
+# - called from release.yml for a version tag: "<version>", "<major.minor>", "<major>" and "latest"
+#   (prerelease versions such as 1.0.0-beta.1 only get the "<version>" tag)
 
 on:
   push:
-    # Publish `master` as Docker `latest` image, version tags as respective version too
     branches:
       - master
-      - main
-    tags:
-      - v[0-9]*
     paths-ignore:
       - '.github/**'
       - '.s2i/**'
       - 'dist/**'
       - 'docs/**'
       - 'k8s/**'
-      - 'test/'
+      - 'test/**'
       - '.*'
       - 'docker-compose.yml'
       - 'ecosystem.config.js'
       - 'CHANGELOG.md'
       - 'README.md'
       - 'SECURITY.md'
+  workflow_call:
 
 env:
-  GITHUB_REG: ghcr.io
-  GITHUB_REPO: ${{ github.repository }}
-  DOCKERHUB_IMAGE: rediscommander/redis-commander
+  IMAGE: ghcr.io/${{ github.repository }}
+
+permissions:
+  contents: read
+  packages: write
 
 defaults:
   run:
     shell: bash
-
-permissions:
-  actions: read
-  checks: read
-  contents: read
-  deployments: read
-  packages: write
-  pull-requests: read
-  repository-projects: read
-  security-events: read
-  statuses: read
 
 jobs:
   build_publish:
@@ -51,75 +43,51 @@ jobs:
 
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Set up QEMU for Buildx
-        id: qemu
-        uses: docker/setup-qemu-action@v3
+        uses: docker/setup-qemu-action@v4
         with:
           platforms: all
 
-      - name: Install Buildx
+      - name: Set up Buildx
         id: buildx
-        uses: docker/setup-buildx-action@v3
+        uses: docker/setup-buildx-action@v4
         with:
           version: latest
-          install: true
 
-      # log into github container registry as named registry
-      # and dockerhub without explicit name
-      # =============
-      #- name: Log in to Dockerhub
-      #  uses: docker/login-action@v3
-      #  with:
-      #    username: "${{secrets.DOCKER_USERNAME}}"
-      #    password: "${{secrets.DOCKER_PASSWORD}}"
-
-      - name: Log in to Github Container registry
-        uses: docker/login-action@v3
+      - name: Log in to GitHub Container Registry
+        uses: docker/login-action@v4
         with:
-          registry: "${{ env.GITHUB_REG }}"
-          username: "${{ github.actor }}"
-          password: "${{ secrets.GITHUB_TOKEN }}"
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
 
-
-      - name: Prepare Tags
+      - name: Prepare tags
         id: prep
-        env:
-          GITHUB_IMAGE: ${{ env.GITHUB_REG }}/${{ env.GITHUB_REPO }}
         run: |
-          VERSION=latest
-          # first ghcr.io, second dockerhub
-          TAGS="${GITHUB_IMAGE}:${VERSION}"
-          #TAGS="$TAGS,${DOCKERHUB_IMAGE}:${VERSION}"
-
-          # If this is git tag, use the tag name as a docker tag too
           if [[ $GITHUB_REF == refs/tags/v* ]]; then
             VERSION=${GITHUB_REF#refs/tags/v}
-            VERSION_MINOR=${VERSION%.*}
-            VERSION_MAJOR=${VERSION%%.*}
-            # also tag with version numbers additionally to "latest"
-            TAGS="$TAGS,${GITHUB_IMAGE}:${VERSION},${GITHUB_IMAGE}:${VERSION_MINOR},${GITHUB_IMAGE}:${VERSION_MAJOR}"
-            #TAGS="$TAGS,${DOCKERHUB_IMAGE}:${VERSION},${DOCKERHUB_IMAGE}:${VERSION_MINOR},${DOCKERHUB_IMAGE}:${VERSION_MAJOR}"
+            if [[ $VERSION == *-* ]]; then
+              # prerelease: do not move latest, minor or major tags
+              TAGS="${IMAGE}:${VERSION}"
+            else
+              VERSION_MINOR=${VERSION%.*}
+              VERSION_MAJOR=${VERSION%%.*}
+              TAGS="${IMAGE}:latest,${IMAGE}:${VERSION},${IMAGE}:${VERSION_MINOR},${IMAGE}:${VERSION_MAJOR}"
+            fi
+          else
+            TAGS="${IMAGE}:latest"
           fi
+          echo "Image tags: ${TAGS}"
+          echo "tags=${TAGS}" >> "$GITHUB_OUTPUT"
 
-          # Set output parameters.
-          echo "tags=${TAGS}" >> $GITHUB_OUTPUT
-          echo "docker_image=${DOCKERHUB_IMAGE}" >> $GITHUB_OUTPUT
-
-
-      - name: Show docker image tags to build
-        run: |
-          echo "Docker image: ${{ steps.prep.outputs.docker_image }}"
-          echo "Image tags:  ${{ steps.prep.outputs.tags }}"
-
-      - name: Docker build and push to GHCR and Dockerhub for prepared tags
-        uses: docker/build-push-action@v6
+      - name: Build and push
+        uses: docker/build-push-action@v7
         with:
           builder: ${{ steps.buildx.outputs.name }}
           context: .
+          # platform linux/riscv64 is not available for the alpine base image
           platforms: linux/amd64,linux/arm/v7,linux/arm64
           push: true
           tags: ${{ steps.prep.outputs.tags }}
-        # platform linux/riscv64 starts with alpine:edge, not available on 3.15 by now
-        # see "docker manifest inspect alpine:3.15 | alpine:edge

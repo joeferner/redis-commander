@@ -10,6 +10,12 @@
 * update dev-dependency mocha from 11 to 12 (fix diff and serialize-javascript advisories)
 * replace dev-dependency nyc with c8 and mocha-junit-reporter with mocha's built-in xunit reporter
 
+#### Enhancements
+* releases are published by GitHub Actions: Docker images on ghcr.io, npm package with provenance, and GitHub Releases (see docs/releasing.md)
+* Docker images are published to ghcr.io only, the Docker Hub image `rediscommander/redis-commander` is no longer updated
+* npm package only contains the files needed at runtime (231 kB instead of 444 kB)
+* add `npm run dev` to restart the server on code changes during development
+
 ## Version 0.9.1
 #### Bugfixes
 * fix bug with docker variables used by REPLACE_CONFIG_ENV containing some special characters

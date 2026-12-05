@@ -13,7 +13,7 @@
   "license": "MIT",
   "repository": {
     "type": "git",
-    "url": "git://github.com/joeferner/redis-commander.git"
+    "url": "git+https://github.com/joeferner/redis-commander.git"
   },
   "keywords": [
     "redis",
@@ -60,8 +60,17 @@
     "node": ">=12.0"
   },
   "bin": {
-    "redis-commander": "./bin/redis-commander.js"
+    "redis-commander": "bin/redis-commander.js"
   },
+  "files": [
+    "bin/",
+    "config/custom-environment-variables.json",
+    "config/default.json",
+    "dist/",
+    "lib/",
+    "web/static/",
+    "web/views/"
+  ],
   "preferGlobal": true,
   "scripts": {
     "build": "esbuild web/client/vendor.js --bundle --minify --target=es2017 --alias:util=./web/client/shims/util.js --outfile=web/static/scripts/vendor.js",
