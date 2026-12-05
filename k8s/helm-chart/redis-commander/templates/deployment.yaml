@@ -82,6 +82,10 @@ spec:
               mountPath: /redis-commander/config/local-production-docker.json # This should be your final destination
               subPath: local-production-docker.json
             {{- end }}
+            {{- if .Values.securityContext.readOnlyRootFilesystem }}
+            - name: tmp
+              mountPath: /tmp
+            {{- end }}
             {{- with .Values.volumeMounts }}
             {{- toYaml . | default "" | nindent 12 }}
             {{- end }}
@@ -101,6 +105,10 @@ spec:
             items:
               - key: local-production-docker.json
                 path: local-production-docker.json
+        {{- end }}
+        {{- if .Values.securityContext.readOnlyRootFilesystem }}
+        - name: tmp
+          emptyDir: {}
         {{- end }}
         {{- with .Values.volumes }}
         {{- toYaml . | default "" | nindent 8 }}

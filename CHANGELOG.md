@@ -20,6 +20,9 @@
 * allow setting the list of allowed SSO JWT algorithms via env var `SSO_JWT_ALGORITHMS`
 * `sso.jwksUri` must use https (http only for localhost or with `sso.jwksAllowInsecureHttp`)
 * add optional Redis username (ACL user, e.g. AWS ElastiCache Valkey) to the web UI form for adding a new connection, #599
+* Docker image supports a read-only root filesystem: config files are copied to `/tmp/redis-commander/config`
+  (or `RUNTIME_CONFIG_DIR`) if the config directory is not writable, #599
+* helm chart: mount an emptyDir at `/tmp` if `securityContext.readOnlyRootFilesystem` is true
 
 ## Version 0.9.2
 #### Bugfixes

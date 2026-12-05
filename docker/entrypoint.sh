@@ -23,59 +23,46 @@ K8S_SIGTERM=${K8S_SIGTERM:-0}
 GRACE_PERIOD=6
 NODE=$(command -v node)
 
-# copy json config files from source to destination if destination does not already have them
+# copy all config files from source to destination, overwriting older copies so changes of the
+# image or of mounted files are picked up on every start. Files created by redis-commander itself
+# at runtime (e.g. connections added via web ui) exist only inside the destination and are kept.
 copyConfigFiles() {
     source_dir="$1"
     target_dir="$2"
 
-    if [ ! -d "${source_dir}" ]; then
-      return
-    fi
-
-    for json_conf in "${source_dir}"/*.json; do
-        [ -e "${json_conf}" ] || continue
-        target_conf="${target_dir}/$(basename "${json_conf}")"
-        if [ ! -e "${target_conf}" ]; then
-            cp "${json_conf}" "${target_conf}"
+    for conf in "${source_dir}"/*; do
+        [ -f "${conf}" ] || continue
+        if ! cp -f "${conf}" "${target_dir}/"; then
+            echo "ERROR: Failed to copy config file '${conf}' to '${target_dir}'." >> /dev/stderr
+            exit 1
         fi
     done
 }
 
-
 # resolve a writable config directory for runtime.
-# if read-only root filesystem is used this falls back to /tmp.
+# if a read-only root filesystem is used this falls back to RUNTIME_CONFIG_DIR (default /tmp/redis-commander/config).
+# bin/healthcheck.js does the same check to read the same config files.
 resolveRuntimeConfigDir() {
-    # node-config supports a list here; writing needs one deterministic path.
     source_dir=${NODE_CONFIG_DIR:-${DEFAULT_CONFIG_DIR}}
-    source_dir="$(echo "${source_dir}" | cut -d: -f1)"
-    target_dir="${source_dir}"
 
     # Use a real write probe rather than [ -w ] because permission bits can
     # show writable even when the underlying filesystem is read-only.
-    _probe="${target_dir}/.write-probe-$$"
-    if ! touch "${_probe}" 2>/dev/null; then
-        target_dir="${RUNTIME_CONFIG_DIR}"
-    else
+    _probe="${source_dir}/.write-probe-$$"
+    if touch "${_probe}" 2>/dev/null; then
         rm -f "${_probe}"
+        NODE_CONFIG_DIR="${source_dir}"
+        return
     fi
 
-    if [ ! -d "${target_dir}" ]; then
-        if ! mkdir -p "${target_dir}"; then
-            echo "ERROR: Failed to create writable config directory '${target_dir}'." >> /dev/stderr
-            echo "Hint: Mount '/tmp' as writable tmpfs when using read-only root filesystem." >> /dev/stderr
-            exit 1
-        fi
+    if ! mkdir -p "${RUNTIME_CONFIG_DIR}"; then
+        echo "ERROR: Config directory '${source_dir}' is not writable and failed to create '${RUNTIME_CONFIG_DIR}'." >> /dev/stderr
+        echo "Hint: Mount '/tmp' as writable tmpfs when using read-only root filesystem, or set RUNTIME_CONFIG_DIR." >> /dev/stderr
+        exit 1
     fi
+    copyConfigFiles "${source_dir}" "${RUNTIME_CONFIG_DIR}"
 
-    if [ "${target_dir}" != "${source_dir}" ]; then
-        copyConfigFiles "${source_dir}" "${target_dir}"
-    fi
-    if [ "${target_dir}" != "${DEFAULT_CONFIG_DIR}" ] && [ "${source_dir}" != "${DEFAULT_CONFIG_DIR}" ]; then
-        copyConfigFiles "${DEFAULT_CONFIG_DIR}" "${target_dir}"
-    fi
-
-    export NODE_CONFIG_DIR="${target_dir}"
-    echo "Using redis-commander config directory '${NODE_CONFIG_DIR}'."
+    export NODE_CONFIG_DIR="${RUNTIME_CONFIG_DIR}"
+    echo "Config directory '${source_dir}' is not writable, using copy at '${NODE_CONFIG_DIR}'."
 }
 
 resolveRuntimeConfigDir
