@@ -1,6 +1,10 @@
 # Redis-Commander CHANGELOG
 
 ## Next Version
+#### Bugfixes
+* `/apiv2/exec` and `/apiv1/exec` return 400 instead of 500 if the command is missing or empty
+* web CLI: pressing Enter on an empty line no longer leaves the console without a prompt
+
 #### Enhancements
 * require Node.js 22 or newer (`engines.node`), matching the versions tested in CI; the Docker image uses Node.js 24
 

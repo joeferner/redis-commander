@@ -1206,7 +1206,10 @@ var redisCli = {
 
       line = line.trim();
 
-      if (line.toLowerCase() === 'refresh') {
+      if (line === '') {
+        rl.prompt();
+      }
+      else if (line.toLowerCase() === 'refresh') {
         rl.prompt();
         refreshTree();
         rl.write('OK');
