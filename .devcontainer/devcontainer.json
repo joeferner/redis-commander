@@ -1,16 +1,48 @@
 {
+  "name": "redis-commander",
   "build": {
     "dockerfile": "Dockerfile"
   },
-  "runArgs": [],
+  "features": {
+    "ghcr.io/devcontainers/features/github-cli:1": {},
+    "ghcr.io/devcontainers/features/docker-outside-of-docker:1": {
+      // the typescript-node base image has no Moby packages; use Docker CE CLI
+      "moby": false
+    }
+  },
+  // Mount the project at the same path as on the host so Claude Code
+  // conversation history (keyed by project path) is shared with the host.
+  "workspaceMount": "source=${localWorkspaceFolder},target=${localWorkspaceFolder},type=bind",
+  "workspaceFolder": "${localWorkspaceFolder}",
+  // Share host credentials/state: SSH keys (git), gh login, Claude Code.
+  "mounts": [
+    "source=${localEnv:HOME}/.ssh,target=/home/node/.ssh,readonly,type=bind",
+    "source=${localEnv:HOME}/.config/gh,target=/home/node/.config/gh,type=bind",
+    "source=${localEnv:HOME}/.claude,target=/home/node/.claude,type=bind",
+    "source=${localEnv:HOME}/.claude.json,target=/home/node/.claude.json,type=bind"
+  ],
+  "remoteEnv": {
+    "SSH_AUTH_SOCK": "${localEnv:SSH_AUTH_SOCK}"
+  },
+  "forwardPorts": [8081],
   "customizations": {
     "vscode": {
       "extensions": [
-        "streetsidesoftware.code-spell-checker",
+        "dbaeumer.vscode-eslint",
+        "esbenp.prettier-vscode",
         "bierner.markdown-emoji",
         "smulyono.reveal",
+        "streetsidesoftware.code-spell-checker",
+        "anthropic.claude-code",
         "ms-azuretools.vscode-docker"
-      ]
+      ],
+      "settings": {
+        "editor.formatOnSave": true,
+        "editor.defaultFormatter": "esbenp.prettier-vscode",
+        "typescript.tsdk": "node_modules/typescript/lib"
+      }
     }
-  }
+  },
+  "postCreateCommand": "npm install",
+  "remoteUser": "node"
 }
