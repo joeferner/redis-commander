@@ -101,7 +101,8 @@
       selector = selector && selector.replace(/.*(?=#[^\s]*$)/, '') //strip for ie7
     }
 
-    $parent = $(selector)
+    // '#' (e.g. href="#") is not a valid selector for find(); $('#') used to return an empty set
+    $parent = (selector && selector !== '#') ? $(document).find(selector) : $()
 
     e && e.preventDefault()
 
@@ -452,8 +453,15 @@
   * ================= */
 
   $(document).on('click.carousel.data-api', '[data-slide], [data-slide-to]', function (e) {
-    var $this = $(this), href
-      , $target = $($this.attr('data-target') || (href = $this.attr('href')) && href.replace(/.*(?=#[^\s]+$)/, '')) //strip for ie7
+    var $this = $(this)
+    var href    = $this.attr('href')
+    if (href) {
+      href = href.replace(/.*(?=#[^\s]+$)/, '') // strip for ie7
+    }
+
+    var target  = $this.attr('data-target') || href
+    // '#' (e.g. href="#") is not a valid selector for find(); $('#') used to return an empty set
+    var $target = (target && target !== '#') ? $(document).find(target) : $()
       , options = $.extend({}, $target.data(), $this.data())
       , slideIndex
 
@@ -499,7 +507,7 @@
     this.options = $.extend({}, $.fn.collapse.defaults, options)
 
     if (this.options.parent) {
-      this.$parent = $(this.options.parent)
+      this.$parent = $(document).find(this.options.parent)
     }
 
     this.options.toggle && this.toggle()
@@ -627,9 +635,11 @@
       , target = $this.attr('data-target')
         || e.preventDefault()
         || (href = $this.attr('href')) && href.replace(/.*(?=#[^\s]+$)/, '') //strip for ie7
-      , option = $(target).data('collapse') ? 'toggle' : $this.data()
-    $this[$(target).hasClass('in') ? 'addClass' : 'removeClass']('collapsed')
-    $(target).collapse(option)
+    // '#' (e.g. href="#") is not a valid selector for find(); $('#') used to return an empty set
+    var $target = (target && target !== '#') ? $(document).find(target) : $()
+      , option = $target.data('collapse') ? 'toggle' : $this.data()
+    $this[$target.hasClass('in') ? 'addClass' : 'removeClass']('collapsed')
+    $target.collapse(option)
   })
 
 }(window.jQuery);/* ============================================================
@@ -757,7 +767,8 @@
       selector = selector && /#/.test(selector) && selector.replace(/.*(?=#[^\s]*$)/, '') //strip for ie7
     }
 
-    $parent = selector && $(selector)
+    // '#' (e.g. href="#") is not a valid selector for find(); $('#') used to return an empty set
+    $parent = (selector && selector !== '#') ? $(document).find(selector) : $()
 
     if (!$parent || !$parent.length) $parent = $this.parent()
 
@@ -1035,7 +1046,11 @@
   $(document).on('click.modal.data-api', '[data-toggle="modal"]', function (e) {
     var $this = $(this)
       , href = $this.attr('href')
-      , $target = $($this.attr('data-target') || (href && href.replace(/.*(?=#[^\s]+$)/, ''))) //strip for ie7
+    var target  = $this.attr('data-target') ||
+      (href && href.replace(/.*(?=#[^\s]+$)/, '')) // strip for ie7
+
+    // '#' (e.g. href="#") is not a valid selector for find(); $('#') used to return an empty set
+    var $target = (target && target !== '#') ? $(document).find(target) : $()
       , option = $target.data('modal') ? 'toggle' : $.extend({ remote:!/#/.test(href) && href }, $target.data(), $this.data())
 
     e.preventDefault()
@@ -1745,7 +1760,8 @@
 
       if (e.isDefaultPrevented()) return
 
-      $target = $(selector)
+      // '#' (e.g. href="#") is not a valid selector for find(); $('#') used to return an empty set
+      $target = (selector && selector !== '#') ? $(document).find(selector) : $()
 
       this.activate($this.parent('li'), $ul)
       this.activate($target, $target.parent(), function () {
