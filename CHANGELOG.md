@@ -8,6 +8,7 @@
 * key tree: an error reading the size of one key no longer stops loading the branch
 * fix error message when removing a connection fails
 * fix config key "sso.subject" overwriting the expected token audience instead of the expected subject
+* sentinel and cluster connections: resolve host names to IPv6 addresses too (e.g. on IPv6-only networks like Fly.io), before only plain connections did, #532
 * fix XSS via crafted `data-target`/`href` selectors in the bundled Bootstrap alert, carousel, collapse, dropdown, modal and tab plugins, #612
 * Docker healthcheck: wait 30s after container start before failing, checking every 2s during that time, #603
 
