@@ -20,10 +20,7 @@
     "connectionName": "redis-commander",
     "defaultLabel": "local",
     "defaultSentinelGroup": "mymaster",
-    "extraAllowedReadOnlyCommands": [
-      "select",
-      "info"
-    ]
+    "extraAllowedReadOnlyCommands": ["select", "info"]
   },
   "server": {
     "address": "0.0.0.0",

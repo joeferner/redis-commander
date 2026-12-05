@@ -1,0 +1,7 @@
+# Commits listed here are skipped by `git blame` (with blame.ignoreRevsFile set, see below)
+# and by the blame view on GitHub. Only add purely mechanical changes such as reformatting.
+#
+# Local setup: git config blame.ignoreRevsFile .git-blame-ignore-revs
+
+# Format the code with Prettier
+57ebdcb19a460e883e900d21171bae0da5ca4dda

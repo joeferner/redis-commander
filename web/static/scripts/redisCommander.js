@@ -20,56 +20,55 @@ const connections = {
   /** list of all JSTree root tree objects, one per connection */
   treeObjects: [],
   /** find one connection by their connectionId */
-  findById: function(id) {
+  findById: function (id) {
     if (Array.isArray(this.list)) {
-      return this.list.find((c) => c.conId === id)
+      return this.list.find((c) => c.conId === id);
     }
     return null;
-  }
-}
+  },
+};
 
-const  fullMenu = {
-  'renameKey': {
+const fullMenu = {
+  renameKey: {
     icon: './images/icon-edit.png',
     label: 'Rename Key',
-    action: renameKey
+    action: renameKey,
   },
-  'addKey': {
+  addKey: {
     icon: './images/icon-plus.png',
     label: 'Add Key',
-    action: addKey
+    action: addKey,
   },
-  'custerNodes': {
+  custerNodes: {
     icon: './images/icon-info.png',
     label: 'Cluster Nodes',
-    action: clusterNodes
+    action: clusterNodes,
   },
-  'refresh': {
+  refresh: {
     icon: './images/icon-refresh.png',
     label: 'Refresh',
     action: function (obj) {
       jQuery.jstree.reference('#keyTree').refresh(obj);
-    }
+    },
   },
-  'export': {
+  export: {
     icon: './images/icon-download.png',
     label: 'Export Keys',
-    action: exportKey
+    action: exportKey,
   },
-  'remKey': {
+  remKey: {
     icon: './images/icon-trash.png',
     label: 'Remove Key',
-    action: deleteKey
+    action: deleteKey,
   },
-  'remConnection': {
+  remConnection: {
     icon: './images/icon-trash.png',
     label: 'Disconnect',
-    action: removeServer
-  }
+    action: removeServer,
+  },
 };
 
-
-function loadTree () {
+function loadTree() {
   $.get('apiv2/connection', function (isConnected) {
     if (isConnected) {
       $('#keyTree').on('loaded.jstree', function () {
@@ -86,15 +85,23 @@ function loadTree () {
             // build root objects for jstree view on left side
             var treeObj = {
               id: instance.conId,
-              text: instance.label + ' (' + instance.options.host + ':' + instance.options.port + ':' + instance.options.db + ')',
-              state: {opened: false},
+              text:
+                instance.label +
+                ' (' +
+                instance.options.host +
+                ':' +
+                instance.options.port +
+                ':' +
+                instance.options.db +
+                ')',
+              state: { opened: false },
               icon: getIconForType('root'),
               children: true,
-              rel: 'root'
+              rel: 'root',
             };
             connections.treeObjects.push(treeObj);
             return true;
-         });
+          });
         }
         return onJSTreeDataComplete();
 
@@ -103,160 +110,173 @@ function loadTree () {
 
           var dataUrl;
           if (node.parent === '#') {
-              dataUrl = 'apiv2/keystree/' + encodeURIComponent(node.id) + '/';
-          }
-          else {
-              var root = getRootConnection(node);
-              var path = getFullKeyPath(node);
-              dataUrl = 'apiv2/keystree/' + encodeURIComponent(root) + '/' + encodeURIComponent(path) + '?absolute=false';
+            dataUrl = 'apiv2/keystree/' + encodeURIComponent(node.id) + '/';
+          } else {
+            var root = getRootConnection(node);
+            var path = getFullKeyPath(node);
+            dataUrl = 'apiv2/keystree/' + encodeURIComponent(root) + '/' + encodeURIComponent(path) + '?absolute=false';
           }
           $.get({
-              url: dataUrl,
-              dataType: 'json'
-          }).done(function(nodeData) {
-            if (Array.isArray(nodeData.data)) {
-              nodeData.data.forEach(function(elem) {
-                 if (elem.rel) elem.icon = getIconForType(elem.rel);
-              });
-            }
-            cb(nodeData.data)
-          }).fail(function(error) {
-            console.log('Error fetching data for node ' + node.id + ': ' + JSON.stringify(error));
-            if (error.responseJSON && error.responseJSON.connectionClosed) {
-              setRootConnectionNetworkError(true, node)
-            }
-            cb('Error fetching data');
-          });
+            url: dataUrl,
+            dataType: 'json',
+          })
+            .done(function (nodeData) {
+              if (Array.isArray(nodeData.data)) {
+                nodeData.data.forEach(function (elem) {
+                  if (elem.rel) elem.icon = getIconForType(elem.rel);
+                });
+              }
+              cb(nodeData.data);
+            })
+            .fail(function (error) {
+              console.log('Error fetching data for node ' + node.id + ': ' + JSON.stringify(error));
+              if (error.responseJSON && error.responseJSON.connectionClosed) {
+                setRootConnectionNetworkError(true, node);
+              }
+              cb('Error fetching data');
+            });
         }
 
         function getIconForType(type) {
           switch (type) {
-              case 'root': return 'images/treeRoot.png';
-              case 'string': return 'images/treeString.png';
-              case 'hash': return 'images/treeHash.png';
-              case 'set': return 'images/treeSet.png';
-              case 'list': return 'images/treeList.png';
-              case 'zset': return 'images/treeZSet.png';
-              case 'stream': return 'images/treeStream.png';
-              case 'binary': return 'images/treeBinary.png';
-              case 'ReJSON-RL': return 'images/treeJson.png';
-              default: return null;
+            case 'root':
+              return 'images/treeRoot.png';
+            case 'string':
+              return 'images/treeString.png';
+            case 'hash':
+              return 'images/treeHash.png';
+            case 'set':
+              return 'images/treeSet.png';
+            case 'list':
+              return 'images/treeList.png';
+            case 'zset':
+              return 'images/treeZSet.png';
+            case 'stream':
+              return 'images/treeStream.png';
+            case 'binary':
+              return 'images/treeBinary.png';
+            case 'ReJSON-RL':
+              return 'images/treeJson.png';
+            default:
+              return null;
           }
         }
 
-        function onJSTreeDataComplete () {
-          $('#keyTree').jstree({
+        function onJSTreeDataComplete() {
+          $('#keyTree')
+            .jstree({
               core: {
-                  data: getJsTreeData,
-                  multiple : false,
-                  check_callback : true,
-                  //themes: {
-                  //    responsive: true
-                  //}
+                data: getJsTreeData,
+                multiple: false,
+                check_callback: true,
+                //themes: {
+                //    responsive: true
+                //}
               },
               contextmenu: {
-                  items: function (node) {
-                      var menu;
-                      var rel = node.original.rel;
-                      if (typeof rel === 'undefined' ) {    // folder
-                        menu = {
-                          'addKey': fullMenu['addKey'],
-                          'refresh': fullMenu['refresh'],
-                          'export': fullMenu['export'],
-                          'remKey': fullMenu['remKey']
-                        }
-                      }
-                      else if (rel === 'root') {     // root connection object (first level in tree-view)
-                        menu = {
-                          'addKey': fullMenu['addKey'],
-                          'refresh': fullMenu['refresh'],
-                          'export': fullMenu['export'],
-                          'remConnection': fullMenu['remConnection']
-                        }
-                        if (node.id.startsWith('C:')) {
-                          menu['custerNodes'] = fullMenu['custerNodes'];
-                        }
-                      }
-                      else {  // some redis key
-                        menu = {
-                          'renameKey': fullMenu['renameKey'],
-                          'refresh': fullMenu['refresh'],
-                          'export': fullMenu['export'],
-                          'remKey': fullMenu['remKey']
-                        }
-                      }
-                      if (redisReadOnly) {
-                        delete menu['renameKey'];
-                        delete menu['addKey'];
-                        delete menu['remKey'];
-                      }
-                      return menu;
+                items: function (node) {
+                  var menu;
+                  var rel = node.original.rel;
+                  if (typeof rel === 'undefined') {
+                    // folder
+                    menu = {
+                      addKey: fullMenu['addKey'],
+                      refresh: fullMenu['refresh'],
+                      export: fullMenu['export'],
+                      remKey: fullMenu['remKey'],
+                    };
+                  } else if (rel === 'root') {
+                    // root connection object (first level in tree-view)
+                    menu = {
+                      addKey: fullMenu['addKey'],
+                      refresh: fullMenu['refresh'],
+                      export: fullMenu['export'],
+                      remConnection: fullMenu['remConnection'],
+                    };
+                    if (node.id.startsWith('C:')) {
+                      menu['custerNodes'] = fullMenu['custerNodes'];
+                    }
+                  } else {
+                    // some redis key
+                    menu = {
+                      renameKey: fullMenu['renameKey'],
+                      refresh: fullMenu['refresh'],
+                      export: fullMenu['export'],
+                      remKey: fullMenu['remKey'],
+                    };
                   }
+                  if (redisReadOnly) {
+                    delete menu['renameKey'];
+                    delete menu['addKey'];
+                    delete menu['remKey'];
+                  }
+                  return menu;
+                },
               },
-              plugins: [ 'themes', 'contextmenu' ]
-          })
-          .on('select_node.jstree', treeNodeSelected)
-          .delegate('a', 'click', function (event, data2) {
-            event.preventDefault();
-          })
-          .on('keyup', function (e) {
+              plugins: ['themes', 'contextmenu'],
+            })
+            .on('select_node.jstree', treeNodeSelected)
+            .delegate('a', 'click', function (event, data2) {
+              event.preventDefault();
+            })
+            .on('keyup', function (e) {
               var key = e.which;
               // delete
               if (key === 46) {
-                  var node = getKeyTree().get_selected(true)[0];
-                  // do not allow deletion of entire server, only keys within
-                  if (node.parent !== '#') {
-                    var connId = node.parents[node.parents.length-2];
-                    deleteKey(connId, getFullKeyPath(node));
-                  }
+                var node = getKeyTree().get_selected(true)[0];
+                // do not allow deletion of entire server, only keys within
+                if (node.parent !== '#') {
+                  var connId = node.parents[node.parents.length - 2];
+                  deleteKey(connId, getFullKeyPath(node));
+                }
               }
-          });
-
+            });
         }
       });
     }
   });
 }
 
-function treeNodeSelected (event, data) {
+function treeNodeSelected(event, data) {
   $('#body').html('Loading...');
   var connectionId;
   if (data.node.parent === '#') {
     connectionId = data.node.id;
     $.get('apiv2/server/' + connectionId + '/info')
-        .done(function (infoData, status) {
-          if (status !== 'success') {
-            return alert('Could not load server info');
+      .done(function (infoData, status) {
+        if (status !== 'success') {
+          return alert('Could not load server info');
+        }
+        if (typeof infoData === 'string') infoData = JSON.parse(infoData);
+        infoData.data.some(function (instance) {
+          if (instance.connectionId === connectionId) {
+            if (!instance.disabled) {
+              setRootConnectionNetworkError(false, data.node);
+              renderEjs('templates/serverInfo.ejs', instance, $('#body'), setupAddKeyButton);
+            } else {
+              setRootConnectionNetworkError(true, data.node);
+              var html =
+                '<h5>ERROR: ' +
+                (instance.error ? instance.error : 'Server not available - cannot query status information.') +
+                '</h5>';
+              $('#body').html(html);
+              setupAddKeyButton();
+            }
+            return true;
           }
-          if (typeof infoData === 'string') infoData = JSON.parse(infoData);
-          infoData.data.some(function (instance) {
-            if (instance.connectionId === connectionId) {
-              if (!instance.disabled) {
-                setRootConnectionNetworkError(false, data.node);
-                renderEjs('templates/serverInfo.ejs', instance, $('#body'), setupAddKeyButton);
-              }
-              else {
-                setRootConnectionNetworkError(true, data.node);
-                var html = '<h5>ERROR: ' + (instance.error ? instance.error : 'Server not available - cannot query status information.') + '</h5>';
-                $('#body').html(html);
-                setupAddKeyButton();
-              }
-              return true;
-            }
-            return false;
-          });
-        })
-        .fail(function (error) {
-          if (error.responseJSON) {
-            if (error.responseJSON.message) {
-              $('#body').html('<h5>Got ERROR: ' + error.responseJSON + '</h5>');
-            }
-            else {
-              $('#body').html('<h5>Network ERROR calling server...</h5>');
-            }
-            if (error.responseJSON.connectionClosed) setRootConnectionNetworkError(true, data.node);
-          }
+          return false;
         });
+      })
+      .fail(function (error) {
+        if (error.responseJSON) {
+          if (error.responseJSON.message) {
+            $('#body').html('<h5>Got ERROR: ' + error.responseJSON + '</h5>');
+          } else {
+            $('#body').html('<h5>Network ERROR calling server...</h5>');
+          }
+          if (error.responseJSON.connectionClosed) setRootConnectionNetworkError(true, data.node);
+        }
+      });
   } else {
     connectionId = getRootConnection(data.node);
     var path = getFullKeyPath(data.node);
@@ -269,7 +289,7 @@ function treeNodeSelected (event, data) {
  *  @param hasError flag to indicate a connection problem on a tree node
  *  @param node JSTree node the error occurred to get first sibling from tree root
  */
-function setRootConnectionNetworkError (hasError, node) {
+function setRootConnectionNetworkError(hasError, node) {
   var tree = getKeyTree();
   var root = getRootConnection(node);
   var rootNode = tree.get_node(root);
@@ -280,33 +300,32 @@ function setRootConnectionNetworkError (hasError, node) {
   }
 }
 
-
-function getFullKeyPath (node) {
+function getFullKeyPath(node) {
   if (node.parent === '#') {
-      return '';
+    return '';
   }
   return node.id.substr(getRootConnection(node).length + 1);
 }
 
-function getRootConnection (node) {
+function getRootConnection(node) {
   if (node.parent === '#') {
-      return node.id;
+    return node.id;
   }
-  return node.parents[node.parents.length-2];
+  return node.parents[node.parents.length - 2];
 }
 
-function loadKey (connectionId, key, index) {
+function loadKey(connectionId, key, index) {
   if (index) {
     $.get('apiv2/key/' + encodeURIComponent(connectionId) + '/' + encodeURIComponent(key) + '?index=' + index)
-        .done(processData)
-        .fail(errorHandler);
+      .done(processData)
+      .fail(errorHandler);
   } else {
     $.get('apiv2/key/' + encodeURIComponent(connectionId) + '/' + encodeURIComponent(key))
-        .done(processData)
-        .fail(errorHandler)
+      .done(processData)
+      .fail(errorHandler);
   }
 
-  function processData (keyData, status) {
+  function processData(keyData, status) {
     if (status !== 'success') {
       return alert('Could not load key data');
     }
@@ -356,8 +375,7 @@ function loadKey (connectionId, key, index) {
     if (error.responseJSON) {
       if (error.responseJSON.message) {
         $('#body').html('<h5>Got ERROR: ' + error.responseJSON.message + '</h5>');
-      }
-      else {
+      } else {
         $('#body').html('<h5>Network ERROR calling server...</h5>');
       }
       if (error.responseJSON.connectionClosed) setRootConnectionNetworkError(true, getKeyTree().get_selected(true)[0]);
@@ -365,53 +383,55 @@ function loadKey (connectionId, key, index) {
   }
 }
 
-function selectTreeNodeBranch (data) {
+function selectTreeNodeBranch(data) {
   renderEjs('templates/editBranch.ejs', data, $('#body'));
 }
 
 function setupEditDataModals(idForm, idSaveBtn) {
-  $('#' + idForm).off('submit').on('submit', function(event) {
-    console.log('saving');
-    event.preventDefault();
-    var editForm = $(event.target);
-    var editModal = editForm.closest('.modal');
-    editModal.find('#' + idSaveBtn).button('loading');
+  $('#' + idForm)
+    .off('submit')
+    .on('submit', function (event) {
+      console.log('saving');
+      event.preventDefault();
+      var editForm = $(event.target);
+      var editModal = editForm.closest('.modal');
+      editModal.find('#' + idSaveBtn).button('loading');
 
-    $.post(editForm.attr('action'), editForm.serialize()
-    ).done(function (data, status) {
-      console.log('saved', arguments);
-    })
-    .fail(function (err) {
-      console.log('save error', arguments);
-      alert('Could not save "' + err.statusText + '"');
-    })
-    .always(function () {
-      setTimeout(function () {
-        refreshTree();
-        getKeyTree().select_node(0);
-        editModal.find('#' + idSaveBtn).button('reset');
-        editModal.modal('hide');
-      }, 500);
+      $.post(editForm.attr('action'), editForm.serialize())
+        .done(function (data, status) {
+          console.log('saved', arguments);
+        })
+        .fail(function (err) {
+          console.log('save error', arguments);
+          alert('Could not save "' + err.statusText + '"');
+        })
+        .always(function () {
+          setTimeout(function () {
+            refreshTree();
+            getKeyTree().select_node(0);
+            editModal.find('#' + idSaveBtn).button('reset');
+            editModal.modal('hide');
+          }, 500);
+        });
     });
-  });
 }
 
 function setupJsonInputValidator(idJsonCheckbox, idInput) {
   var chkBox = $('#' + idJsonCheckbox);
-  chkBox.on('change', function(element) {
+  chkBox.on('change', function (element) {
     if (element.target.checked) addInputValidator(idInput, 'json');
     else removeInputValidator(idInput);
   });
-  chkBox.closest('.modal').on('hidden', function() {
+  chkBox.closest('.modal').on('hidden', function () {
     removeInputValidator(idInput);
     chkBox.prop('checked', false);
-  })
+  });
 }
 
 function registerModalFocus(idModal, idInput) {
   var modal = $('#' + idModal);
   modal.on('shown', function () {
-    modal.find('#' + idInput).trigger('focus')
+    modal.find('#' + idInput).trigger('focus');
   });
 }
 
@@ -419,21 +439,22 @@ function setupAddServerForm() {
   var serverModal = $('#addServerModal');
 
   // register add server form as ajax form to send bearer token too
-  $('#addServerForm').off('submit').on('submit', function (event) {
-    console.log('try connection to new redis server');
-    event.preventDefault();
-    $('#addServerBtn').prop('disabled', true).html('<i class="icon-refresh"></i> Saving');
-    var form = $(event.target);
-    $.post(form.attr('action'), form.serialize())
+  $('#addServerForm')
+    .off('submit')
+    .on('submit', function (event) {
+      console.log('try connection to new redis server');
+      event.preventDefault();
+      $('#addServerBtn').prop('disabled', true).html('<i class="icon-refresh"></i> Saving');
+      var form = $(event.target);
+      $.post(form.attr('action'), form.serialize())
         .done(function () {
           if (arguments[0] && arguments[0].ok) {
             console.log('Connect successful');
-            setTimeout(function() {
+            setTimeout(function () {
               $(window).off('beforeunload', 'clearStorage');
               location.reload();
             }, 500);
-          }
-          else {
+          } else {
             addServerError(arguments[0] ? arguments[0].message : 'Server error processing request');
           }
         })
@@ -441,10 +462,10 @@ function setupAddServerForm() {
           console.log('connect error: ', arguments);
           addServerError(err.statusText);
         })
-        .always(function() {
+        .always(function () {
           $('#addServerBtn').prop('disabled', false).text('Connect...');
-        })
-  });
+        });
+    });
 
   function addServerError(errMsg) {
     alert('Could not connect to redis server "' + errMsg + '"');
@@ -472,74 +493,49 @@ function setupAddServerForm() {
         serverModal.find('#addServerGroupCluster').hide();
     }
   });
-  serverModal.find('input:radio[name=sentinelPWType]').on('change', function() {
+  serverModal.find('input:radio[name=sentinelPWType]').on('change', function () {
     if ($(this).val() === 'sentinel') {
-      serverModal.find('#sentinelPassword').prop('disabled', false)
-        .prev('label').removeClass('muted');
-    }
-    else {
-      serverModal.find('#sentinelPassword').prop('disabled', true)
-        .prev('label').addClass('muted');
+      serverModal.find('#sentinelPassword').prop('disabled', false).prev('label').removeClass('muted');
+    } else {
+      serverModal.find('#sentinelPassword').prop('disabled', true).prev('label').addClass('muted');
     }
   });
-  serverModal.find('input:radio[name=sentinelTLS]').on('change', function() {
+  serverModal.find('input:radio[name=sentinelTLS]').on('change', function () {
     if ($(this).val() === 'custom') {
-      serverModal.find('#sentinelTLSCA').prop('disabled', false)
-        .prev('label').removeClass('muted');
-      serverModal.find('#sentinelTLSPublicKey').prop('disabled', false)
-        .prev('label').removeClass('muted');
-      serverModal.find('#sentinelTLSPrivateKey').prop('disabled', false)
-        .prev('label').removeClass('muted');
-      serverModal.find('#sentinelTLSServerName').prop('disabled', false)
-        .prev('label').removeClass('muted');
-    }
-    else {
-      serverModal.find('#sentinelTLSCA').val('').prop('disabled', true)
-        .prev('label').addClass('muted');
-      serverModal.find('#sentinelTLSPublicKey').val('').prop('disabled', true)
-        .prev('label').addClass('muted');
-      serverModal.find('#sentinelTLSPrivateKey').val('').prop('disabled', true)
-        .prev('label').addClass('muted');
-      serverModal.find('#sentinelTLSServerName').val('').prop('disabled', true)
-        .prev('label').addClass('muted');
+      serverModal.find('#sentinelTLSCA').prop('disabled', false).prev('label').removeClass('muted');
+      serverModal.find('#sentinelTLSPublicKey').prop('disabled', false).prev('label').removeClass('muted');
+      serverModal.find('#sentinelTLSPrivateKey').prop('disabled', false).prev('label').removeClass('muted');
+      serverModal.find('#sentinelTLSServerName').prop('disabled', false).prev('label').removeClass('muted');
+    } else {
+      serverModal.find('#sentinelTLSCA').val('').prop('disabled', true).prev('label').addClass('muted');
+      serverModal.find('#sentinelTLSPublicKey').val('').prop('disabled', true).prev('label').addClass('muted');
+      serverModal.find('#sentinelTLSPrivateKey').val('').prop('disabled', true).prev('label').addClass('muted');
+      serverModal.find('#sentinelTLSServerName').val('').prop('disabled', true).prev('label').addClass('muted');
     }
   });
-  serverModal.find('input:radio[name=redisTLS]').on('change', function() {
+  serverModal.find('input:radio[name=redisTLS]').on('change', function () {
     if ($(this).val() === 'custom') {
-      serverModal.find('#redisTLSCA').prop('disabled', false)
-        .prev('label').removeClass('muted');
-      serverModal.find('#redisTLSPublicKey').prop('disabled', false)
-        .prev('label').removeClass('muted');
-      serverModal.find('#redisTLSPrivateKey').prop('disabled', false)
-        .prev('label').removeClass('muted');
-      serverModal.find('#redisTLSServerName').prop('disabled', false)
-        .prev('label').removeClass('muted');
-    }
-    else {
-      serverModal.find('#redisTLSCA').val('').prop('disabled', true)
-        .prev('label').addClass('muted');
-      serverModal.find('#redisTLSPublicKey').val('').prop('disabled', true)
-        .prev('label').addClass('muted');
-      serverModal.find('#redisTLSPrivateKey').val('').prop('disabled', true)
-        .prev('label').addClass('muted');
-      serverModal.find('#redisTLSServerName').val('').prop('disabled', true)
-        .prev('label').addClass('muted');
+      serverModal.find('#redisTLSCA').prop('disabled', false).prev('label').removeClass('muted');
+      serverModal.find('#redisTLSPublicKey').prop('disabled', false).prev('label').removeClass('muted');
+      serverModal.find('#redisTLSPrivateKey').prop('disabled', false).prev('label').removeClass('muted');
+      serverModal.find('#redisTLSServerName').prop('disabled', false).prev('label').removeClass('muted');
+    } else {
+      serverModal.find('#redisTLSCA').val('').prop('disabled', true).prev('label').addClass('muted');
+      serverModal.find('#redisTLSPublicKey').val('').prop('disabled', true).prev('label').addClass('muted');
+      serverModal.find('#redisTLSPrivateKey').val('').prop('disabled', true).prev('label').addClass('muted');
+      serverModal.find('#redisTLSServerName').val('').prop('disabled', true).prev('label').addClass('muted');
     }
     // disable following only for no tls, other setting allow this one
     if ($(this).val() === 'no') {
-      serverModal.find('#clusterNoTlsValidation').prop('disabled', true)
-        .parent('label').addClass('muted');
+      serverModal.find('#clusterNoTlsValidation').prop('disabled', true).parent('label').addClass('muted');
+    } else {
+      serverModal.find('#clusterNoTlsValidation').prop('disabled', false).parent('label').removeClass('muted');
     }
-    else {
-      serverModal.find('#clusterNoTlsValidation').prop('disabled', false)
-        .parent('label').removeClass('muted');
-    }
-
   });
   serverModal.find('#label').trigger('focus');
 }
 
-function setupAddKeyButton (connectionId) {
+function setupAddKeyButton(connectionId) {
   var newKeyModal = $('#addKeyModal');
   newKeyModal.find('#newStringValue').val('');
   newKeyModal.find('#newFieldName').val('');
@@ -583,21 +579,23 @@ function addNewKey() {
   $.ajax({
     url: action,
     method: 'POST',
-    data: newKeyModal.find('#addKeyForm').serialize()
-  }).done(function() {
-    console.log('saved new key ' + newKey + ' at ' + connectionId);
-  }).fail(function(jqXHR, textStatus, errorThrown) {
-    console.log('save error for key ' + newKey + ': ' + textStatus);
-    alert('Could not save "' + errorThrown.statusText + '"');
-  }).always(function() {
-    setTimeout(function () {
-      newKeyModal.find('#saveKeyButton').prop('disabled', false).html('Save');
-      refreshTree();
-      newKeyModal.modal('hide');
-    }, 500);
-  });
+    data: newKeyModal.find('#addKeyForm').serialize(),
+  })
+    .done(function () {
+      console.log('saved new key ' + newKey + ' at ' + connectionId);
+    })
+    .fail(function (jqXHR, textStatus, errorThrown) {
+      console.log('save error for key ' + newKey + ': ' + textStatus);
+      alert('Could not save "' + errorThrown.statusText + '"');
+    })
+    .always(function () {
+      setTimeout(function () {
+        newKeyModal.find('#saveKeyButton').prop('disabled', false).html('Save');
+        refreshTree();
+        newKeyModal.modal('hide');
+      }, 500);
+    });
 }
-
 
 function renameExistingKey() {
   var modal = $('#renameKeyModal');
@@ -611,32 +609,36 @@ function renameExistingKey() {
   $.ajax({
     url: action,
     method: 'POST',
-    data: {key: newKey, force: modal.find('#forceRenameKey').is(':checked'), action: 'patch'}
-  }).done(function() {
-    console.log('renamed old key ' + newKey + ' at ' + connectionId);
-  }).fail(function(jqXHR, textStatus, errorThrown) {
-    console.log('rename error for key ' + oldKey + ': ' + textStatus);
-    alert('Could not rename "' + errorThrown + '" (HTTP ' + jqXHR.status + ')');
-  }).always(function(data, textStatus) {
-    // close modal for most return values incl. success
-    // but stay open if error message returned (key exists without overwrite)
-    if (textStatus === 'success' && data.error && data.error.code === 'ERR_KEY_EXISTS') {
-      modal.find('#renamedKeyName').after('<span class="text-error">' + data.error.title + '</span>')
-        .closest('.control-group').addClass('error');
-    }
-    else {
-      setTimeout(function() {
-        refreshTree();
-        modal.modal('hide');
-      }, 500);
-    }
-    modal.find('#renameKeyButton').prop('disabled', false).html('Save');
-  });
+    data: { key: newKey, force: modal.find('#forceRenameKey').is(':checked'), action: 'patch' },
+  })
+    .done(function () {
+      console.log('renamed old key ' + newKey + ' at ' + connectionId);
+    })
+    .fail(function (jqXHR, textStatus, errorThrown) {
+      console.log('rename error for key ' + oldKey + ': ' + textStatus);
+      alert('Could not rename "' + errorThrown + '" (HTTP ' + jqXHR.status + ')');
+    })
+    .always(function (data, textStatus) {
+      // close modal for most return values incl. success
+      // but stay open if error message returned (key exists without overwrite)
+      if (textStatus === 'success' && data.error && data.error.code === 'ERR_KEY_EXISTS') {
+        modal
+          .find('#renamedKeyName')
+          .after('<span class="text-error">' + data.error.title + '</span>')
+          .closest('.control-group')
+          .addClass('error');
+      } else {
+        setTimeout(function () {
+          refreshTree();
+          modal.modal('hide');
+        }, 500);
+      }
+      modal.find('#renameKeyButton').prop('disabled', false).html('Save');
+    });
 }
 
-
-function selectTreeNodeString (data) {
-  renderEjs('templates/editString.ejs', data, $('#body'), function() {
+function selectTreeNodeString(data) {
+  renderEjs('templates/editString.ejs', data, $('#body'), function () {
     var isJsonParsed = false;
     try {
       var jsonObject = data.value;
@@ -644,8 +646,9 @@ function selectTreeNodeString (data) {
         jsonObject = losslessJSON.parse(data.value);
         isJsonParsed = true;
       }
-      $('#jqtree_string_div').jsonViewer(jsonObject, {withQuotes: true, withLinks: false, bigNumbers: true});
-      if ((uiConfig.jsonViewAsDefault & uiConfig.const.jsonViewString) > 0) dataUIFuncs.onModeJsonButtonClick('#editStringForm')
+      $('#jqtree_string_div').jsonViewer(jsonObject, { withQuotes: true, withLinks: false, bigNumbers: true });
+      if ((uiConfig.jsonViewAsDefault & uiConfig.const.jsonViewString) > 0)
+        dataUIFuncs.onModeJsonButtonClick('#editStringForm');
     } catch (ex) {
       $('#isJson').prop('checked', false);
       $('#jqtree_string_div').text('Text is no valid JSON: ' + ex.message);
@@ -658,33 +661,35 @@ function selectTreeNodeString (data) {
     }
 
     if (!redisReadOnly) {
-      $('#editStringForm').off('submit').on('submit', function(event) {
-        console.log('saving');
-        event.preventDefault();
-        var editForm = $(event.target);
-        $('#saveKeyButton').attr('disabled', 'disabled').html('<i class="icon-refresh"></i> Saving');
+      $('#editStringForm')
+        .off('submit')
+        .on('submit', function (event) {
+          console.log('saving');
+          event.preventDefault();
+          var editForm = $(event.target);
+          $('#saveKeyButton').attr('disabled', 'disabled').html('<i class="icon-refresh"></i> Saving');
 
-        $.post(editForm.attr('action'), editForm.serialize()
-        ).done(function(data2, status) {
-          console.log('saved', arguments);
-          refreshTree();
-          getKeyTree().select_node(0);
-        })
-        .fail(function(err) {
-          console.log('save error', arguments);
-          alert('Could not save "' + err.statusText + '"');
-        })
-        .always(function() {
-          setTimeout(function() {
-            $('#saveKeyButton').prop('disabled', false).html('Save');
-          }, 500);
+          $.post(editForm.attr('action'), editForm.serialize())
+            .done(function (data2, status) {
+              console.log('saved', arguments);
+              refreshTree();
+              getKeyTree().select_node(0);
+            })
+            .fail(function (err) {
+              console.log('save error', arguments);
+              alert('Could not save "' + err.statusText + '"');
+            })
+            .always(function () {
+              setTimeout(function () {
+                $('#saveKeyButton').prop('disabled', false).html('Save');
+              }, 500);
+            });
         });
-      });
     }
   });
 }
 
-function selectTreeNodeBinary (data) {
+function selectTreeNodeBinary(data) {
   // switch image from 'string' to 'binary', do not know this before really querying the value...
   var tree = getKeyTree();
   tree.set_icon(tree.get_selected(true)[0], 'images/treeBinary.png');
@@ -694,115 +699,118 @@ function selectTreeNodeBinary (data) {
   // TODO handle window resize
   var idBody = $('#body');
   data.offset = 0;
-  data.columns = Math.floor( (idBody.width() - 70 - 2*20) / 34 / 8 ) * 8;
+  data.columns = Math.floor((idBody.width() - 70 - 2 * 20) / 34 / 8) * 8;
   data.value = BinaryView.base64DecToArr(data.value);
   data.positions = [];
   for (var i = 0; i < Math.ceil(data.value.length / data.columns); i += 1) {
-    data.positions.push( BinaryView.toHex(data.offset + i * data.columns, 8) );
+    data.positions.push(BinaryView.toHex(data.offset + i * data.columns, 8));
   }
 
-  renderEjs('templates/editBinary.ejs', data, idBody, function() {
+  renderEjs('templates/editBinary.ejs', data, idBody, function () {
     console.log('edit binary template rendered');
     idBody.find('.binaryView-hex').width(22 * data.columns);
     idBody.find('.binaryView-char').width(12 * data.columns);
   });
 }
 
-function selectTreeNodeHash (data) {
-  renderEjs('templates/editHash.ejs', data, $('#body'), function() {
+function selectTreeNodeHash(data) {
+  renderEjs('templates/editHash.ejs', data, $('#body'), function () {
     console.log('edit hash template rendered');
-    if ((uiConfig.jsonViewAsDefault & uiConfig.const.jsonViewHash) > 0) dataUIFuncs.onModeJsonButtonClick()
+    if ((uiConfig.jsonViewAsDefault & uiConfig.const.jsonViewHash) > 0) dataUIFuncs.onModeJsonButtonClick();
   });
 }
 
-function selectTreeNodeSet (data) {
-  renderEjs('templates/editSet.ejs', data, $('#body'), function() {
+function selectTreeNodeSet(data) {
+  renderEjs('templates/editSet.ejs', data, $('#body'), function () {
     console.debug('edit set template rendered');
-    if ((uiConfig.jsonViewAsDefault & uiConfig.const.jsonViewSet) > 0) dataUIFuncs.onModeJsonButtonClick()
+    if ((uiConfig.jsonViewAsDefault & uiConfig.const.jsonViewSet) > 0) dataUIFuncs.onModeJsonButtonClick();
   });
 }
 
-function selectTreeNodeList (data) {
+function selectTreeNodeList(data) {
   if (data.items.length > 0) {
-    renderEjs('templates/editList.ejs', data, $('#body'), function() {
+    renderEjs('templates/editList.ejs', data, $('#body'), function () {
       console.log('edit list template rendered');
-      if ((uiConfig.jsonViewAsDefault & uiConfig.const.jsonViewList) > 0) dataUIFuncs.onModeJsonButtonClick()
+      if ((uiConfig.jsonViewAsDefault & uiConfig.const.jsonViewList) > 0) dataUIFuncs.onModeJsonButtonClick();
     });
   } else {
     alert('Index out of bounds');
   }
 }
 
-function selectTreeNodeZSet (data) {
+function selectTreeNodeZSet(data) {
   if (data.items.length > 0) {
-    renderEjs('templates/editZSet.ejs', data, $('#body'), function() {
+    renderEjs('templates/editZSet.ejs', data, $('#body'), function () {
       console.log('rendered zset template');
-      if ((uiConfig.jsonViewAsDefault & uiConfig.const.jsonViewZSet) > 0) dataUIFuncs.onModeJsonButtonClick()
+      if ((uiConfig.jsonViewAsDefault & uiConfig.const.jsonViewZSet) > 0) dataUIFuncs.onModeJsonButtonClick();
     });
   } else {
     alert('Index out of bounds');
   }
 }
 
-function selectTreeNodeStream (data) {
-  renderEjs('templates/editStream.ejs', data, $('#body'), function() {
+function selectTreeNodeStream(data) {
+  renderEjs('templates/editStream.ejs', data, $('#body'), function () {
     console.log('rendered stream template');
   });
 }
 
 function selectTreeNodeReJSON(data) {
-  renderEjs('templates/editReJSON.ejs', data, $('#body'), function() {
-    console.log('rendered ReJSON template')
+  renderEjs('templates/editReJSON.ejs', data, $('#body'), function () {
+    console.log('rendered ReJSON template');
     // do not check if it is valid json - assume it is as its stored server-side as ReJSON
     // simplifies handling here compared to pure string data
     const jsonObject = losslessJSON.parse(data.value);
-    $('#jqtree_json_div').jsonViewer(jsonObject, {withQuotes: true, withLinks: false, bigNumbers: true});
-    if ((uiConfig.jsonViewAsDefault & uiConfig.const.jsonViewString) > 0) dataUIFuncs.onModeJsonButtonClick('#editJsonForm')
+    $('#jqtree_json_div').jsonViewer(jsonObject, { withQuotes: true, withLinks: false, bigNumbers: true });
+    if ((uiConfig.jsonViewAsDefault & uiConfig.const.jsonViewString) > 0)
+      dataUIFuncs.onModeJsonButtonClick('#editJsonForm');
 
     $('#stringValue').val(data.value);
     addInputValidator('stringValue', 'json');
 
     if (!redisReadOnly) {
-      $('#editJsonForm').off('submit').on('submit', function(event) {
-        console.log('saving');
-        event.preventDefault();
-        var editForm = $(event.target);
-        $('#saveKeyButton').attr('disabled', 'disabled').html('<i class="icon-refresh"></i> Saving');
+      $('#editJsonForm')
+        .off('submit')
+        .on('submit', function (event) {
+          console.log('saving');
+          event.preventDefault();
+          var editForm = $(event.target);
+          $('#saveKeyButton').attr('disabled', 'disabled').html('<i class="icon-refresh"></i> Saving');
 
-        $.post(editForm.attr('action'), editForm.serialize()
-        ).done(function(data2, status) {
-          console.log('saved', arguments);
-          refreshTree();
-          getKeyTree().select_node(0);
-        })
-        .fail(function(err) {
-          console.log('save error', arguments);
-          alert('Could not save "' + err.statusText + '"');
-        })
-        .always(function() {
-          setTimeout(function() {
-            $('#saveKeyButton').prop('disabled', false).html('Save');
-          }, 500);
+          $.post(editForm.attr('action'), editForm.serialize())
+            .done(function (data2, status) {
+              console.log('saved', arguments);
+              refreshTree();
+              getKeyTree().select_node(0);
+            })
+            .fail(function (err) {
+              console.log('save error', arguments);
+              alert('Could not save "' + err.statusText + '"');
+            })
+            .always(function () {
+              setTimeout(function () {
+                $('#saveKeyButton').prop('disabled', false).html('Save');
+              }, 500);
+            });
         });
-      });
     }
   });
 }
 
-function getKeyTree () {
+function getKeyTree() {
   return $.jstree.reference('#keyTree');
 }
 
-function refreshTree () {
+function refreshTree() {
   getKeyTree().refresh();
 }
 
-function addKey (connectionId, key) {
-  if (typeof(connectionId) === 'object') {
+function addKey(connectionId, key) {
+  if (typeof connectionId === 'object') {
     // context menu click
     const node = getKeyTree().get_node(connectionId.reference[0]);
     connectionId = getRootConnection(node);
-    const foldingChar = connections.findById(connectionId).foldingChar
+    const foldingChar = connections.findById(connectionId).foldingChar;
     key = getFullKeyPath(node);
     if (key.length > 0 && !key.endsWith(foldingChar)) {
       key = key + foldingChar;
@@ -813,8 +821,8 @@ function addKey (connectionId, key) {
   setupAddKeyButton(connectionId);
 }
 
-function renameKey (connectionId, key) {
-  if (typeof(connectionId) === 'object') {
+function renameKey(connectionId, key) {
+  if (typeof connectionId === 'object') {
     // context menu click
     var node = getKeyTree().get_node(connectionId.reference[0]);
     key = getFullKeyPath(node);
@@ -831,9 +839,9 @@ function renameKey (connectionId, key) {
   modal.modal('show');
 }
 
-function exportKey (connectionId, key) {
+function exportKey(connectionId, key) {
   var node = null;
-  if (typeof (connectionId) === 'object') {
+  if (typeof connectionId === 'object') {
     // context menu click
     node = getKeyTree().get_node(connectionId.reference[0]);
     key = getFullKeyPath(node);
@@ -843,24 +851,24 @@ function exportKey (connectionId, key) {
     method: 'GET',
     url: 'tools/forms/export',
     success: function (res) {
-      var body = $('#body')
+      var body = $('#body');
       body.html(res);
       body.find('#connectionExportField option[value="' + connectionId + '"]').attr('selected', true);
       body.find('#exportKeyPrefix').val(key);
-    }
+    },
   });
 }
 
-function deleteKey (connectionId, key) {
+function deleteKey(connectionId, key) {
   var node = null;
-  if (typeof(connectionId) === 'object') {
-      // context menu click
-      node = getKeyTree().get_node(connectionId.reference[0]);
-      key = getFullKeyPath(node);
-      connectionId = getRootConnection(node);
+  if (typeof connectionId === 'object') {
+    // context menu click
+    node = getKeyTree().get_node(connectionId.reference[0]);
+    key = getFullKeyPath(node);
+    connectionId = getRootConnection(node);
   }
   node = getKeyTree().get_node(connectionId);
-  const foldingChar = connections.findById(connectionId).foldingChar
+  const foldingChar = connections.findById(connectionId).foldingChar;
 
   // context menu or DEL key pressed on folder item
   if (key.endsWith(foldingChar)) {
@@ -870,111 +878,127 @@ function deleteKey (connectionId, key) {
   // delete this specific key only, no wildcard here
   var result = confirm('Are you sure you want to delete "' + key + '" from "' + node.text + '"?');
   if (result) {
-    $.post('apiv2/key/' + encodeURIComponent(connectionId) + '/' + encodeURIComponent(key) + '?action=delete', function (data, status) {
+    $.post(
+      'apiv2/key/' + encodeURIComponent(connectionId) + '/' + encodeURIComponent(key) + '?action=delete',
+      function (data, status) {
+        if (status !== 'success') {
+          return alert('Could not delete key');
+        }
+
+        refreshTree();
+        getKeyTree().select_node(-1);
+        $('#body').html('');
+      },
+    );
+  }
+}
+
+function decodeKey(connectionId, key) {
+  if (typeof connectionId === 'object') {
+    // context menu click
+    var node = getKeyTree().get_node(connectionId.reference[0]);
+    key = getFullKeyPath(node);
+    connectionId = getRootConnection(node);
+  }
+
+  $.post(
+    'apiv2/key/' + encodeURIComponent(connectionId) + '/' + encodeURIComponent(key) + '?action=decode',
+    function (data, status) {
       if (status !== 'success') {
-        return alert('Could not delete key');
+        return alert('Could not decode key');
       }
 
-      refreshTree();
-      getKeyTree().select_node(-1);
-      $('#body').html('');
-    });
-  }
+      $('#base64Button')
+        .html('Encode <small>base64</small>')
+        .off('click')
+        .on('click', function () {
+          encodeString(connectionId, key);
+        });
+      $('#stringValue').val(data);
+    },
+  );
 }
 
-function decodeKey (connectionId, key) {
-  if (typeof(connectionId) === 'object') {
-      // context menu click
-      var node = getKeyTree().get_node(connectionId.reference[0]);
-      key = getFullKeyPath(node);
-      connectionId = getRootConnection(node);
-  }
-
-  $.post('apiv2/key/' + encodeURIComponent(connectionId) + '/' + encodeURIComponent(key) + '?action=decode', function (data, status) {
-    if (status !== 'success') {
-      return alert('Could not decode key');
-    }
-
-    $('#base64Button').html('Encode <small>base64</small>')
-      .off('click')
-      .on('click', function() {
-        encodeString(connectionId, key)
-      });
-    $('#stringValue').val(data);
-  });
-}
-
-function clusterNodes (connectionId) {
-  if (typeof(connectionId) === 'object') {
+function clusterNodes(connectionId) {
+  if (typeof connectionId === 'object') {
     // context menu click
     const node = getKeyTree().get_node(connectionId.reference[0]);
     connectionId = getRootConnection(node);
-    const foldingChar = connections.findById(connectionId).foldingChar
+    const foldingChar = connections.findById(connectionId).foldingChar;
   }
   $.get('apiv2/server/' + encodeURIComponent(connectionId) + '/cluster/nodes', function (data) {
     if (data.error) {
-      alert("Error fetching cluster nodes:\n" + data.error);
-    }
-    else {
+      alert('Error fetching cluster nodes:\n' + data.error);
+    } else {
       const modal = $('#clusterNodesModal');
       const tab = modal.find('#clusterNodesTab');
       tab.empty();
-      tab.append('<tr><th>ID</th><th>Node</th><th>Flags</th><th>Current Master Node</th>' +
-        '<th>Link-State</th></th><th>Ping</th><th>Last Pong Received</th><th>Config-Epoch</th><th>Slots</th></tr>');
+      tab.append(
+        '<tr><th>ID</th><th>Node</th><th>Flags</th><th>Current Master Node</th>' +
+          '<th>Link-State</th></th><th>Ping</th><th>Last Pong Received</th><th>Config-Epoch</th><th>Slots</th></tr>',
+      );
       data.data.forEach(function (n) {
-        tab.append(`<tr><td>${n.id}</td> <td>${n.node}</td> <td class="text-center">${n.flags}</td>` +
-          `<td>${n.primaryMaster}</td> <td class="text-center">${n.linkState}</td>` +
-          `<td class="text-center">${n.pingSent}</td><td class="text-center">${n.pongReceived}</td>` +
-          `<td class="text-center">${n.configEpoch}</td><td>${n.slots}</td></tr>`);
+        tab.append(
+          `<tr><td>${n.id}</td> <td>${n.node}</td> <td class="text-center">${n.flags}</td>` +
+            `<td>${n.primaryMaster}</td> <td class="text-center">${n.linkState}</td>` +
+            `<td class="text-center">${n.pingSent}</td><td class="text-center">${n.pongReceived}</td>` +
+            `<td class="text-center">${n.configEpoch}</td><td>${n.slots}</td></tr>`,
+        );
       });
       modal.modal('show');
     }
   });
 }
 
-function encodeString (connectionId, key) {
+function encodeString(connectionId, key) {
   $.post('apiv2/encodeString/' + encodeURIComponent($('#stringValue').val()), function (data, status) {
     if (status !== 'success') {
       return alert('Could not encode key');
     }
 
     // needed to debounce
-    setTimeout(function() {
-      $('#base64Button').html('Decode <small>base64</small>')
+    setTimeout(function () {
+      $('#base64Button')
+        .html('Decode <small>base64</small>')
         .off('click')
-        .on('click', function() {
-          decodeKey(connectionId,key)
+        .on('click', function () {
+          decodeKey(connectionId, key);
         });
       $('#stringValue').val(data);
     }, 100);
   });
 }
 
-function deleteBranch (connectionId, branchPrefix) {
+function deleteBranch(connectionId, branchPrefix) {
   const node = getKeyTree().get_node(connectionId);
-  const foldingChar = connections.findById(connectionId).foldingChar
+  const foldingChar = connections.findById(connectionId).foldingChar;
   const query = (branchPrefix.endsWith(foldingChar) ? branchPrefix : branchPrefix + foldingChar) + '*';
-  const result = confirm('Are you sure you want to delete "' + query + '" from "' + node.text + '"? This will delete all children as well!');
+  const result = confirm(
+    'Are you sure you want to delete "' + query + '" from "' + node.text + '"? This will delete all children as well!',
+  );
   if (result) {
-    $.post('apiv2/keys/' + encodeURIComponent(connectionId) + '/' + encodeURIComponent(query) + '?action=delete', function (data, status) {
-      if (status !== 'success') {
-        return alert('Could not delete branch');
-      }
+    $.post(
+      'apiv2/keys/' + encodeURIComponent(connectionId) + '/' + encodeURIComponent(query) + '?action=delete',
+      function (data, status) {
+        if (status !== 'success') {
+          return alert('Could not delete branch');
+        }
 
-      refreshTree();
-      getKeyTree().select_node(-1);
-      $('#body').html('');
-    });
+        refreshTree();
+        getKeyTree().select_node(-1);
+        $('#body').html('');
+      },
+    );
   }
 }
-function addListValue (connectionId, key) {
+function addListValue(connectionId, key) {
   $('#key').val(key);
   $('#addListValue').val('');
   $('#addListConnectionId').val(connectionId);
   $('#addListValueModal').modal('show');
 }
 
-function editListValue (connectionId, key, index, value) {
+function editListValue(connectionId, key, index, value) {
   $('#editListConnectionId').val(connectionId);
   $('#listKey').val(key);
   $('#listIndex').val(index);
@@ -984,14 +1008,14 @@ function editListValue (connectionId, key, index, value) {
   enableJsonValidationCheck(value, '#listValueIsJson');
 }
 
-function addSetMember (connectionId, key) {
+function addSetMember(connectionId, key) {
   $('#addSetKey').val(key);
   $('#addSetMemberName').val('');
   $('#addSetConnectionId').val(connectionId);
   $('#addSetMemberModal').modal('show');
 }
 
-function editSetMember (connectionId, key, member) {
+function editSetMember(connectionId, key, member) {
   $('#setConnectionId').val(connectionId);
   $('#setKey').val(key);
   $('#setMember').val(member);
@@ -1001,15 +1025,15 @@ function editSetMember (connectionId, key, member) {
   enableJsonValidationCheck(member, '#setMemberIsJson');
 }
 
-function addZSetMember (connectionId, key) {
-    $('#addZSetKey').val(key);
-    $('#addZSetScore').val('');
-    $('#addZSetMemberName').val('');
-    $('#addZSetConnectionId').val(connectionId);
-    $('#addZSetMemberModal').modal('show');
+function addZSetMember(connectionId, key) {
+  $('#addZSetKey').val(key);
+  $('#addZSetScore').val('');
+  $('#addZSetMemberName').val('');
+  $('#addZSetConnectionId').val(connectionId);
+  $('#addZSetMemberModal').modal('show');
 }
 
-function editZSetMember (connectionId, key, score, value) {
+function editZSetMember(connectionId, key, score, value) {
   $('#zSetConnectionId').val(connectionId);
   $('#zSetKey').val(key);
   $('#zSetScore').val(score);
@@ -1020,24 +1044,24 @@ function editZSetMember (connectionId, key, score, value) {
   enableJsonValidationCheck(value, '#zSetValueIsJson');
 }
 
-function addXSetMember (connectionId, key) {
+function addXSetMember(connectionId, key) {
   $('#addXSetKey').val(key);
-  $('#addXSetTimestamp').val(Date.now()+'-0');
+  $('#addXSetTimestamp').val(Date.now() + '-0');
   $('#addXSetField').val('');
   $('#addXSetValue').val('');
   $('#addXSetConnectionId').val(connectionId);
   $('#addXSetMemberModal').modal('show');
 }
 
-function addHashField (connectionId, key) {
-    $('#addHashKey').val(key);
-    $('#addHashFieldName').val('');
-    $('#addHashFieldValue').val('');
-    $('#addHashConnectionId').val(connectionId);
-    $('#addHashFieldModal').modal('show');
+function addHashField(connectionId, key) {
+  $('#addHashKey').val(key);
+  $('#addHashFieldName').val('');
+  $('#addHashFieldValue').val('');
+  $('#addHashConnectionId').val(connectionId);
+  $('#addHashFieldModal').modal('show');
 }
 
-function editHashField (connectionId, key, field, value) {
+function editHashField(connectionId, key, field, value) {
   $('#hashConnectionId').val(connectionId);
   $('#hashKey').val(key);
   $('#hashField').val(field);
@@ -1047,12 +1071,19 @@ function editHashField (connectionId, key, field, value) {
   enableJsonValidationCheck(value, '#hashFieldIsJson');
 }
 
-function showHashField (connectionId, key, field) {
-  $.get('apiv2/hash/key/' + encodeURIComponent(connectionId) + '/' + encodeURIComponent(key) + '?field=' + encodeURIComponent(field))
-      .done(processData)
-      .fail(errorHandler)
+function showHashField(connectionId, key, field) {
+  $.get(
+    'apiv2/hash/key/' +
+      encodeURIComponent(connectionId) +
+      '/' +
+      encodeURIComponent(key) +
+      '?field=' +
+      encodeURIComponent(field),
+  )
+    .done(processData)
+    .fail(errorHandler);
 
-  function processData (keyData, status) {
+  function processData(keyData, status) {
     if (status !== 'success') {
       return alert('Could not load key data');
     }
@@ -1075,8 +1106,7 @@ function showHashField (connectionId, key, field) {
     if (error.responseJSON) {
       if (error.responseJSON.message) {
         $('#body').html('<h5>Got ERROR: ' + error.responseJSON.message + '</h5>');
-      }
-      else {
+      } else {
         $('#body').html('<h5>Network ERROR calling server...</h5>');
       }
       if (error.responseJSON.connectionClosed) setRootConnectionNetworkError(true, getKeyTree().get_selected(true)[0]);
@@ -1099,50 +1129,50 @@ function enableJsonValidationCheck(value, isJsonCheckBox) {
     if (value.match(simpleObjRE)) {
       $(isJsonCheckBox).trigger('click');
     }
-  }
-  catch (ex) {
+  } catch (ex) {
     // do nothing
   }
 }
 
-function removeListElement () {
+function removeListElement() {
   $('#listValue').val('REDISCOMMANDERTOMBSTONE');
   $('#editListValueForm').trigger('submit');
 }
 
-function removeSetElement () {
+function removeSetElement() {
   $('#setMember').val('REDISCOMMANDERTOMBSTONE');
   $('#editSetMemberForm').trigger('submit');
 }
 
-function removeZSetElement () {
+function removeZSetElement() {
   $('#zSetValue').val('REDISCOMMANDERTOMBSTONE');
   $('#editZSetMemberForm').trigger('submit');
 }
 
-function removeHashField () {
+function removeHashField() {
   $('#hashFieldValue').val('REDISCOMMANDERTOMBSTONE');
   $('#editHashFieldForm').trigger('submit');
 }
 
-function removeXSetElement (connectionId, key, timestamp) {
+function removeXSetElement(connectionId, key, timestamp) {
   $.ajax({
     url: 'apiv2/xset/member',
     method: 'DELETE',
     data: {
       connectionId: connectionId,
       key: key,
-      timestamp: timestamp
-    }
-  }).done(function(data, status) {
-    console.log('entry at timestamp ' + timestamp + ' deleted');
-    refreshTree();
-    getKeyTree().select_node(0);
+      timestamp: timestamp,
+    },
   })
-  .fail(function(err) {
-    console.log('delete stream entry error', arguments);
-    alert('Could not delete stream member at timestamp ' + timestamp + ': ' + err.statusText);
-  });
+    .done(function (data, status) {
+      console.log('entry at timestamp ' + timestamp + ' deleted');
+      refreshTree();
+      getKeyTree().select_node(0);
+    })
+    .fail(function (err) {
+      console.log('delete stream entry error', arguments);
+      alert('Could not delete stream member at timestamp ' + timestamp + ': ' + err.statusText);
+    });
 }
 
 var redisCli = {
@@ -1152,7 +1182,7 @@ var redisCli = {
   hideCommandLineOutput: function hideCommandLineOutput() {
     var output = $('#commandLineOutput');
     if (output.is(':visible') && $('#lockCommandButton').hasClass('disabled')) {
-      output.slideUp(function() {
+      output.slideUp(function () {
         resizeApp();
       });
       redisCli.cliOpen = false;
@@ -1164,7 +1194,7 @@ var redisCli = {
   showCommandLineOutput: function showCommandLineOutput() {
     var output = $('#commandLineOutput');
     if (!output.is(':visible') && $('#lockCommandButton').hasClass('disabled')) {
-      output.slideDown(function() {
+      output.slideDown(function () {
         output.scrollTop(redisCli.commandLineScrollTop);
         resizeApp();
       });
@@ -1174,10 +1204,10 @@ var redisCli = {
   },
 
   loadCommandLine: function loadCommandLine() {
-    $('#commandLine').on('click', function() {
+    $('#commandLine').on('click', function () {
       redisCli.showCommandLineOutput();
     });
-    $('#app-container').on('click', function() {
+    $('#app-container').on('click', function () {
       redisCli.hideCommandLineOutput();
     });
 
@@ -1185,20 +1215,20 @@ var redisCli = {
     var output = document.getElementById('commandLineOutput');
     var rl = readline.createInterface({
       elementId: 'commandLine',
-      write: function(data) {
+      write: function (data) {
         if (output.innerHTML.length > 0) {
           output.innerHTML += '<br>';
         }
         output.innerHTML += escapeHtml(data);
         output.scrollTop = output.scrollHeight;
       },
-      completer: function(linePartial, callback) {
+      completer: function (linePartial, callback) {
         cmdparser.completer(linePartial, callback);
-      }
+      },
     });
     rl.setPrompt('redis> ');
     rl.prompt();
-    rl.on('line', function(line) {
+    rl.on('line', function (line) {
       if (output.innerHTML.length > 0) {
         output.innerHTML += '<br>';
       }
@@ -1206,36 +1236,39 @@ var redisCli = {
 
       line = line.trim();
 
-      if (line.toLowerCase() === 'refresh') {
+      if (line === '') {
+        rl.prompt();
+      } else if (line.toLowerCase() === 'refresh') {
         rl.prompt();
         refreshTree();
         rl.write('OK');
-      }
-      else {
-        $.post('apiv2/exec/' + encodeURIComponent($('#selectedConnection').val()), {cmd: line}, function(execData, status) {
-          rl.prompt();
+      } else {
+        $.post(
+          'apiv2/exec/' + encodeURIComponent($('#selectedConnection').val()),
+          { cmd: line },
+          function (execData, status) {
+            rl.prompt();
 
-          if (status !== 'success') {
-            return alert('Could not delete branch');
-          }
-
-          try {
-            if (typeof execData === 'string') execData = JSON.parse(execData);
-          }
-          catch(ex) {
-            rl.write(execData);
-            return;
-          }
-          if (execData.hasOwnProperty('data')) execData = execData.data;
-          if (Array.isArray(execData)) {
-            for (var i = 0; i < execData.length; i++) {
-              rl.write((i + 1) + ') ' + JSON.stringify(execData[i]));
+            if (status !== 'success') {
+              return alert('Could not delete branch');
             }
-          }
-          else {
-            rl.write(JSON.stringify(execData, null, '  '));
-          }
-        });
+
+            try {
+              if (typeof execData === 'string') execData = JSON.parse(execData);
+            } catch (ex) {
+              rl.write(execData);
+              return;
+            }
+            if (execData.hasOwnProperty('data')) execData = execData.data;
+            if (Array.isArray(execData)) {
+              for (var i = 0; i < execData.length; i++) {
+                rl.write(i + 1 + ') ' + JSON.stringify(execData[i]));
+              }
+            } else {
+              rl.write(JSON.stringify(execData, null, '  '));
+            }
+          },
+        );
         refreshTree();
       }
     });
@@ -1273,7 +1306,7 @@ var redisCli = {
     });
   },
 
-  clearCLI: function clearCLI () {
+  clearCLI: function clearCLI() {
     var cli = $('#_readline_cliForm input');
     if (cli.val() == '') {
       redisCli.hideCommandLineOutput();
@@ -1286,7 +1319,7 @@ var redisCli = {
     $('#lockCommandButton').on('click', function () {
       $(this).toggleClass('disabled');
     });
-  }
+  },
 };
 
 /** Remove all input validators attached to an form element (keyup handler)
@@ -1296,7 +1329,7 @@ var redisCli = {
  */
 function removeInputValidator(inputId) {
   if (typeof inputId === 'string') {
-      inputId = $(document.getElementById(inputId));
+    inputId = $(document.getElementById(inputId));
   }
   inputId.off('keyup').removeClass('validate-negative').removeClass('validate-positive');
 }
@@ -1311,31 +1344,29 @@ function removeInputValidator(inputId) {
 function addInputValidator(inputId, format, currentState) {
   var input;
   if (typeof inputId === 'string') {
-    input = $('#' + inputId)
-  }
-  else if (typeof inputId === 'object') {
+    input = $('#' + inputId);
+  } else if (typeof inputId === 'object') {
     input = inputId;
   }
 
-  if (!input){
+  if (!input) {
     console.log('Invalid html id given to validate format: ', inputId);
     return;
   }
 
   switch (format) {
     case 'json':
-        input.on('keyup', validateInputAsJson);
-        break;
+      input.on('keyup', validateInputAsJson);
+      break;
     default:
-        console.log('Invalid format given to validate input: ', format);
-        return;
+      console.log('Invalid format given to validate input: ', format);
+      return;
   }
 
   // set initial state if requested
   if (typeof currentState === 'boolean') {
     setValidationClasses(input.get(0), currentState);
-  }
-  else {
+  } else {
     input.trigger('keyup');
   }
 }
@@ -1348,13 +1379,11 @@ function validateInputAsJson() {
     try {
       JSON.parse(this.value);
       setValidationClasses(this, true);
-    }
-    catch(e) {
+    } catch (e) {
       setValidationClasses(this, false);
     }
-  }
-  else {
-    setValidationClasses(this, false)
+  } else {
+    setValidationClasses(this, false);
   }
 }
 
@@ -1364,8 +1393,8 @@ function validateInputAsJson() {
  * @param {boolean} success true if positive validation class shall be assigned, false for error class
  */
 function setValidationClasses(element, success) {
-  var add = (success ? 'validate-positive' : 'validate-negative');
-  var remove = (success ? 'validate-negative' : 'validate-positive');
+  var add = success ? 'validate-positive' : 'validate-negative';
+  var remove = success ? 'validate-negative' : 'validate-positive';
   if (element.className.indexOf(add) < 0) {
     $(element).removeClass(remove).addClass(add);
   }
@@ -1415,29 +1444,24 @@ var dataUIFuncs = {
    *
    *  @param {string} jsonSelector jquery selector to find all elements where json views should be added
    */
-  createJSONViews: function createJSONViews(jsonSelector){
-    $(jsonSelector).each(function() {
+  createJSONViews: function createJSONViews(jsonSelector) {
+    $(jsonSelector).each(function () {
       var current = $(this);
       var plain = current.prev().html();
       try {
         // display either as string if no valid json or as json object otherwise, ignore exception
-        current.jsonViewer(losslessJSON.parse(plain), {withQuotes: true, withLinks: false, bigNumbers: true});
-      }
-      catch(ex) {
+        current.jsonViewer(losslessJSON.parse(plain), { withQuotes: true, withLinks: false, bigNumbers: true });
+      } catch (ex) {
         // add json-viewer class manually to get same color/fonts
         // calling jsonViewer() method instead gives quoted string like "blah\" blub" if it contains special chars
         current.empty().append($('<span class="json-string">').text('"' + plain + '"'));
       }
     });
-  }
+  },
 };
 
-function escapeHtml (str) {
-  return str
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/\n/g, '<br>')
-    .replace(/\s/g, '&nbsp;');
+function escapeHtml(str) {
+  return str.replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/\n/g, '<br>').replace(/\s/g, '&nbsp;');
 }
 
 /** Fetch the url give at filename from the server and render the content of this
@@ -1451,10 +1475,10 @@ function escapeHtml (str) {
  */
 function renderEjs(filename, data, element, callback) {
   $.get(filename)
-    .done(function(htmlTmpl) {
+    .done(function (htmlTmpl) {
       element.html(ejs.render(htmlTmpl, data));
     })
-    .fail(function(error) {
+    .fail(function (error) {
       console.log('failed to get html template ' + filename + ': ' + JSON.stringify(error));
       alert('failed to fetch html template ' + filename);
     })
@@ -1474,56 +1498,56 @@ var uiConfig = {
     jsonViewSet: 1 << 3,
     jsonViewZSet: 1 << 4,
     jsonViewStream: 1 << 5,
-    jsonViewReJson: 1 << 6
-  }
+    jsonViewReJson: 1 << 6,
+  },
 };
-
 
 function initCmdParser() {
   let parserOpts = {
     key: function (partial, callback) {
       var redisConnection = $('#selectedConnection').val();
-      $.get('apiv2/keys/' + encodeURIComponent(redisConnection) + '/' + partial + '*?limit=20', function (keyData, status) {
-        if (status !== 'success') {
-          return callback(new Error('Could not get keys'));
-        }
-        var retData;
-        if (typeof keyData === 'string') retData = JSON.parse(keyData);
-        else {
-          if (keyData.hasOwnProperty('data')) keyData = keyData.data;
-
-          if (Array.isArray(keyData)) {
-            retData = keyData.filter(function(item) {
-              return item.toLowerCase().indexOf(partial.toLowerCase()) === 0;
-            });
+      $.get(
+        'apiv2/keys/' + encodeURIComponent(redisConnection) + '/' + partial + '*?limit=20',
+        function (keyData, status) {
+          if (status !== 'success') {
+            return callback(new Error('Could not get keys'));
           }
+          var retData;
+          if (typeof keyData === 'string') retData = JSON.parse(keyData);
           else {
-            retData = keyData;
+            if (keyData.hasOwnProperty('data')) keyData = keyData.data;
+
+            if (Array.isArray(keyData)) {
+              retData = keyData.filter(function (item) {
+                return item.toLowerCase().indexOf(partial.toLowerCase()) === 0;
+              });
+            } else {
+              retData = keyData;
+            }
           }
-        }
-        return callback(null, retData);
-      });
-    }
+          return callback(null, retData);
+        },
+      );
+    },
   };
 
   $.get('apiv2/redisCommands')
-  .done(function(cmds) {
-    cmdparser = new CmdParser(cmds.data, parserOpts);
-  })
-  .fail(function(error) {
-    console.log('failed to load list of supported redis commands, cannot init CmdParser: ' + JSON.stringify(error));
-    cmdparser = new CmdParser([], parserOpts);
-  });
+    .done(function (cmds) {
+      cmdparser = new CmdParser(cmds.data, parserOpts);
+    })
+    .fail(function (error) {
+      console.log('failed to load list of supported redis commands, cannot init CmdParser: ' + JSON.stringify(error));
+      cmdparser = new CmdParser([], parserOpts);
+    });
 }
 
-function removeServer (connectionId) {
+function removeServer(connectionId) {
   var node;
-  if (typeof(connectionId) === 'object') {
-      // context menu click
-      node = getKeyTree().get_node(connectionId.reference[0]);
-      connectionId = getRootConnection(node);
-  }
-  else {
+  if (typeof connectionId === 'object') {
+    // context menu click
+    node = getKeyTree().get_node(connectionId.reference[0]);
+    connectionId = getRootConnection(node);
+  } else {
     node = getKeyTree().get_node(connectionId);
   }
   var result = confirm('Are you sure you want to disconnect from "' + node.text + '"?');
@@ -1538,7 +1562,7 @@ function removeServer (connectionId) {
   }
 }
 
-function addServer () {
+function addServer() {
   $('#addServerForm').trigger('submit');
 }
 
@@ -1560,30 +1584,31 @@ function detectServerDB() {
   $.ajax({
     type: 'POST',
     url: 'login/detectDB',
-    data: serverForm.serialize()
-  }).done(function(data) {
-    var selectDbModal = $('#selectServerDbModal');
-    if (!data.ok) {
-      alert('Cannot query databases used: \n' + data.message);
-    }
-    else {
-      serverForm.closest('.modal').modal('hide');
-      var renderData = {
-        title: 'Databases found at Redis ' + data.server + ':',
-        infoMessage: (data.dbs.used.length === 0 ? 'No databases found' : ''),
-        dbs: data.dbs.used,
-        connString: serverForm.serialize()
-      };
-      renderEjs('templates/detectRedisDb.ejs', renderData, $('#selectServerDbContainer'), function() {
-        console.log('rendered all databases found inside redis db template');
-        selectDbModal.modal('show');
-      });
-    }
-  }).fail(function (jqXHR) {
-    alert('Error fetching list of used databases from this host.');
-    clearAddServerForm();
-    serverForm.parent('.modal').modal('hide');
-  });
+    data: serverForm.serialize(),
+  })
+    .done(function (data) {
+      var selectDbModal = $('#selectServerDbModal');
+      if (!data.ok) {
+        alert('Cannot query databases used: \n' + data.message);
+      } else {
+        serverForm.closest('.modal').modal('hide');
+        var renderData = {
+          title: 'Databases found at Redis ' + data.server + ':',
+          infoMessage: data.dbs.used.length === 0 ? 'No databases found' : '',
+          dbs: data.dbs.used,
+          connString: serverForm.serialize(),
+        };
+        renderEjs('templates/detectRedisDb.ejs', renderData, $('#selectServerDbContainer'), function () {
+          console.log('rendered all databases found inside redis db template');
+          selectDbModal.modal('show');
+        });
+      }
+    })
+    .fail(function (jqXHR) {
+      alert('Error fetching list of used databases from this host.');
+      clearAddServerForm();
+      serverForm.parent('.modal').modal('hide');
+    });
 }
 
 /** check list of selectServerDbModal and add all selected databases with their display name
@@ -1595,33 +1620,36 @@ function selectNewServerDbs() {
   var connectionString = list.data('connstring');
   var selected = list.find('input:checked');
 
-  Promise.all(selected.map(function(item) {
-    new Promise(function(resolve, reject) {
-      var params = deparam(connectionString);
-      params.dbIndex = selected[item].value;
-      params.label = $(selected[item]).closest('tr').find('input[type=text]').val();
-      $.ajax({
-        type: 'POST',
-        url: addServerForm[0].action,
-        data: $.param(params)
-      }).done(function (data) {
-        resolve(selected[item].value);
-      }).fail(function (err) {
-        reject(selected[item].value);
+  Promise.all(
+    selected.map(function (item) {
+      new Promise(function (resolve, reject) {
+        var params = deparam(connectionString);
+        params.dbIndex = selected[item].value;
+        params.label = $(selected[item]).closest('tr').find('input[type=text]').val();
+        $.ajax({
+          type: 'POST',
+          url: addServerForm[0].action,
+          data: $.param(params),
+        })
+          .done(function (data) {
+            resolve(selected[item].value);
+          })
+          .fail(function (err) {
+            reject(selected[item].value);
+          });
       });
-    });
-  })).then(function(values) {
+    }),
+  ).then(function (values) {
     console.log('All database connections requested. Reload now to display then...');
     clearAddServerForm();
-    setTimeout(function() {
+    setTimeout(function () {
       $(window).off('beforeunload', 'clearStorage');
       location.reload();
     }, 200);
   });
 }
 
-
-function loadConfig (callback) {
+function loadConfig(callback) {
   $.get('config', function (data) {
     if (data) {
       if (data['sidebarWidth']) {
@@ -1640,7 +1668,7 @@ function loadConfig (callback) {
         $('#lockCommandButton').addClass('disabled');
       }
       if (data['jsonViewAsDefault']) {
-        data['jsonViewAsDefault'].split(',').forEach(function(item) {
+        data['jsonViewAsDefault'].split(',').forEach(function (item) {
           switch (item.trim()) {
             case 'all':
               uiConfig.jsonViewAsDefault = 255;
@@ -1677,21 +1705,21 @@ function loadConfig (callback) {
   });
 }
 
-function resizeApp () {
+function resizeApp() {
   var body = $('#body');
   var keyTree = $('#keyTree');
-  var sideBar =  $('#sideBar');
+  var sideBar = $('#sideBar');
   var barWidth = keyTree.outerWidth(true);
   var newBodyWidth = $(window).width() - barWidth - parseInt(body.css('margin-left'), 10);
-  sideBar.css('width', barWidth + "px");
+  sideBar.css('width', barWidth + 'px');
   keyTree.height($(window).height() - keyTree.offset().top - $('#commandLineContainer').outerHeight(true));
-  body.css({'width': newBodyWidth + "px", 'left': barWidth + "px", 'height': sideBar.css('height')});
+  body.css({ width: newBodyWidth + 'px', left: barWidth + 'px', height: sideBar.css('height') });
   $('#itemData').css('margin-top', $('#itemActionsBar').outerHeight(false));
   var cli = $('#_readline_cliForm');
-  cli.find('#_readline_input').width( cli.innerWidth() - cli.find('.prompt').outerWidth() -20 )
+  cli.find('#_readline_input').width(cli.innerWidth() - cli.find('.prompt').outerWidth() - 20);
 }
 
-function setupResizeEvents () {
+function setupResizeEvents() {
   var sidebarResizing = false;
   var sidebarFrame = $('#sideBar').width();
   var commandResizing = false;
@@ -1721,8 +1749,7 @@ function setupResizeEvents () {
   $(document).on('mousemove', function (event) {
     if (sidebarResizing) {
       $('#sideBar').width(sidebarFrame - (sidebarResizing - event.pageX));
-    } else if (commandResizing &&
-      $('#commandLineOutput').is(':visible')) {
+    } else if (commandResizing && $('#commandLineOutput').is(':visible')) {
       $('#commandLineOutput').height(commandFrame + (commandResizing - event.pageY));
       resizeApp();
     }
@@ -1733,29 +1760,27 @@ function toggleRedisModal() {
   var redisModal = $('#redisCommandsModal');
   // change 'modal' to 'bs.modal' for bootstrap >=3, isShown to _isShown for bootstrap 4
   if ((redisModal.data('modal') || {}).isShown) {
-      redisModal.modal('hide');
-  }
-  else {
-      var redisIframe = redisModal.find('#redisCommandsModalSrc');
-      if (!redisIframe.attr('src')) {
-          redisIframe.attr('src', 'https://redis.io/commands');
-          redisModal.find('#redisCommandsExternal').attr('href', 'https://redis.io/commands');
-      }
-      redisModal.modal('show');
+    redisModal.modal('hide');
+  } else {
+    var redisIframe = redisModal.find('#redisCommandsModalSrc');
+    if (!redisIframe.attr('src')) {
+      redisIframe.attr('src', 'https://redis.io/commands');
+      redisModal.find('#redisCommandsExternal').attr('href', 'https://redis.io/commands');
+    }
+    redisModal.modal('show');
   }
 }
 
-$(function() {
+$(function () {
   function refreshQueryToken() {
     $.post(signinPath, {}, function (data, status) {
-      if ((status !== 'success') || !data || !data.ok) {
+      if (status !== 'success' || !data || !data.ok) {
         console.error('Cannot refresh query token');
         return;
       }
       sessionStorage.setItem('redisCommanderBearerToken', data.bearerToken);
       sessionStorage.setItem('redisCommanderQueryToken', data.queryToken);
-    })
-    .fail(function(err) {
+    }).fail(function (err) {
       console.error('Failed to refresh query token', err);
     });
   }
@@ -1764,7 +1789,13 @@ $(function() {
    * Export redis data.
    */
   $('#app-container').on('submit', '#redisExportForm', function () {
-    window.open('tools/export?' + $(this).serialize() + '&redisCommanderQueryToken=' + encodeURIComponent(sessionStorage.getItem('redisCommanderQueryToken')), '_blank');
+    window.open(
+      'tools/export?' +
+        $(this).serialize() +
+        '&redisCommanderQueryToken=' +
+        encodeURIComponent(sessionStorage.getItem('redisCommanderQueryToken')),
+      '_blank',
+    );
     refreshQueryToken();
     return false;
   });
@@ -1778,7 +1809,7 @@ $(function() {
       url: 'tools/forms/export',
       success: function (res) {
         $('#body').html(res);
-      }
+      },
     });
   });
 
@@ -1786,20 +1817,33 @@ $(function() {
    * Import redis data.
    */
   if (!redisReadOnly) {
-    $('#app-container').on('submit', '#redisImportForm', function() {
+    $('#app-container').on('submit', '#redisImportForm', function () {
       $('#body').html('<h2>Import</h2>Importing in progress. Please wait...');
 
       $.ajax({
         method: 'POST',
         url: 'tools/import',
-        data: $(this).serialize() + '&redisCommanderQueryToken=' + encodeURIComponent(sessionStorage.getItem('redisCommanderQueryToken') || ''),
+        data:
+          $(this).serialize() +
+          '&redisCommanderQueryToken=' +
+          encodeURIComponent(sessionStorage.getItem('redisCommanderQueryToken') || ''),
         dataType: 'json',
-        success: function(res) {
-          $('#body').html('<h2>Import</h2>' +
-            '<div>Inserted: ' + res.inserted + '</div>' +
-            '<div>Errors: ' + res.errors + '</div><br/>' +
-            '<span class="label label-' + (res.errors ? 'important' : 'success') + '">' + (res.errors ? 'Errors' : 'Success') + '</span>');
-        }
+        success: function (res) {
+          $('#body').html(
+            '<h2>Import</h2>' +
+              '<div>Inserted: ' +
+              res.inserted +
+              '</div>' +
+              '<div>Errors: ' +
+              res.errors +
+              '</div><br/>' +
+              '<span class="label label-' +
+              (res.errors ? 'important' : 'success') +
+              '">' +
+              (res.errors ? 'Errors' : 'Success') +
+              '</span>',
+          );
+        },
       });
       refreshQueryToken();
       return false;
@@ -1814,7 +1858,7 @@ $(function() {
         url: 'tools/forms/import',
         success: function (res) {
           $('#body').html(res);
-        }
+        },
       });
     });
   }
@@ -1831,15 +1875,19 @@ $(function() {
    */
   $('#expandAllNodes').on('click', function () {
     getKeyTree().refresh(false, true);
-    setTimeout(function() {
+    setTimeout(function () {
       getKeyTree().open_all(getKeyTree().get_node('#'));
     }, 300);
   });
 });
 
-
 function deparam(query) {
-  var pairs, i, keyValuePair, key, value, map = {};
+  var pairs,
+    i,
+    keyValuePair,
+    key,
+    value,
+    map = {};
   // remove leading question mark if its there
   if (query.slice(0, 1) === '?') {
     query = query.slice(1);
@@ -1849,7 +1897,7 @@ function deparam(query) {
     for (i = 0; i < pairs.length; i += 1) {
       keyValuePair = pairs[i].split('=');
       key = decodeURIComponent(keyValuePair[0]);
-      value = (keyValuePair.length > 1) ? decodeURIComponent(keyValuePair[1]) : undefined;
+      value = keyValuePair.length > 1 ? decodeURIComponent(keyValuePair[1]) : undefined;
       map[key] = value;
     }
   }
@@ -1858,7 +1906,7 @@ function deparam(query) {
 
 /// IE11 polyfills
 if (!String.prototype.endsWith) {
-  String.prototype.endsWith = function(search, this_len) {
+  String.prototype.endsWith = function (search, this_len) {
     if (this_len === undefined || this_len > this.length) {
       this_len = this.length;
     }

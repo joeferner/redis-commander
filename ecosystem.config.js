@@ -13,12 +13,14 @@ try {
 }
 
 module.exports = {
-  apps: [{
-    name: 'Redis Commander',
-    script: 'bin/redis-commander.js',
-    args: args,
-    env: {
-      NODE_ENV: "production",
+  apps: [
+    {
+      name: 'Redis Commander',
+      script: 'bin/redis-commander.js',
+      args: args,
+      env: {
+        NODE_ENV: 'production',
+      },
     },
-  }]
+  ],
 };

@@ -2,14 +2,36 @@
 
 ## Next Version
 #### Bugfixes
+* `/apiv2/exec` and `/apiv1/exec` return 400 instead of 500 if the command is missing or empty
+* web CLI: pressing Enter on an empty line no longer leaves the console without a prompt
+* reading cluster nodes from a server that is not a cluster crashed the server process, now returns an error message
+* key tree: an error reading the size of one key no longer stops loading the branch
+* fix error message when removing a connection fails
 * fix config key "sso.subject" overwriting the expected token audience instead of the expected subject
 
 #### Enhancements
+* require Node.js 22 or newer (`engines.node`), matching the versions tested in CI; the Docker image uses Node.js 24
 * validate SSO JWT signed with a private key (RS256, PS256, ES256, ...), the public key is either
   configured directly (`sso.jwtPublicKey`) or downloaded from the JWKS endpoint of the identity
   provider (`sso.jwksUri`)
 * reject HMAC algorithms at startup if a public key is used to validate SSO JWT signatures
 * allow setting the list of allowed SSO JWT algorithms via env var `SSO_JWT_ALGORITHMS`
+
+## Version 0.9.2
+#### Bugfixes
+* update base image to Alpine@3.24 and Node.js@24 (Alpine 3.21 is end-of-life)
+* update express from 4.21.2 to 4.22.3 (fix GHSA for body-parser, path-to-regexp, qs and proxy-addr)
+* update body-parser from 1.20.3 to 1.20.9 (fix qs DoS vulnerabilities)
+* update transitive dependencies via `npm audit fix` (incl. underscore, fix GHSA-qpx9-hpmf-5gmw)
+* replace browserify and uglify-js with esbuild to build the browser bundle, now `web/static/scripts/vendor.js` (removes vulnerable crypto-browserify/elliptic dev dependencies)
+* update dev-dependency mocha from 11 to 12 (fix diff and serialize-javascript advisories)
+* replace dev-dependency nyc with c8 and mocha-junit-reporter with mocha's built-in xunit reporter
+
+#### Enhancements
+* releases are published by GitHub Actions: Docker images on ghcr.io, npm package with provenance, and GitHub Releases (see docs/releasing.md)
+* Docker images are published to ghcr.io only, the Docker Hub image `rediscommander/redis-commander` is no longer updated
+* npm package only contains the files needed at runtime (231 kB instead of 444 kB)
+* add `npm run dev` to restart the server on code changes during development
 
 ## Version 0.9.1
 #### Bugfixes

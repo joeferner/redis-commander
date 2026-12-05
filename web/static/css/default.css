@@ -1,6 +1,6 @@
 body {
   margin: 0;
-  font-family: "Helvetica Neue", Helvetica, Arial, sans-serif;
+  font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif;
   font-size: 13px;
   line-height: 18px;
   color: #333333;
@@ -23,9 +23,15 @@ body {
   -moz-border-radius: 4px;
   border-radius: 4px;
   filter: progid:dximagetransform.microsoft.gradient(startColorstr='#333333', endColorstr='#222222', GradientType=0);
-  -webkit-box-shadow: 0 1px 3px rgba(0, 0, 0, 0.25), inset 0 -1px 0 rgba(0, 0, 0, 0.1);
-  -moz-box-shadow: 0 1px 3px rgba(0, 0, 0, 0.25), inset 0 -1px 0 rgba(0, 0, 0, 0.1);
-  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.25), inset 0 -1px 0 rgba(0, 0, 0, 0.1);
+  -webkit-box-shadow:
+    0 1px 3px rgba(0, 0, 0, 0.25),
+    inset 0 -1px 0 rgba(0, 0, 0, 0.1);
+  -moz-box-shadow:
+    0 1px 3px rgba(0, 0, 0, 0.25),
+    inset 0 -1px 0 rgba(0, 0, 0, 0.1);
+  box-shadow:
+    0 1px 3px rgba(0, 0, 0, 0.25),
+    inset 0 -1px 0 rgba(0, 0, 0, 0.1);
 }
 
 .navbar .brand {
@@ -37,7 +43,7 @@ body {
   top: 40px;
   left: 5px;
   width: 250px;
-  border-right: 1px solid #DDD;
+  border-right: 1px solid #ddd;
   z-index: 1;
 }
 
@@ -64,7 +70,8 @@ body {
   margin-top: 5px;
 }
 
-#keyTreeActions .btn-mini [class^="icon-"], #keyTreeActions .btn-mini [class*=" icon-"] {
+#keyTreeActions .btn-mini [class^='icon-'],
+#keyTreeActions .btn-mini [class*=' icon-'] {
   margin-top: 0;
   vertical-align: top;
 }
@@ -76,7 +83,8 @@ body {
   margin-right: 12px;
 }
 
-#itemData .btn-mini [class^="icon-"], #itemData .btn-mini [class*=" icon-"] {
+#itemData .btn-mini [class^='icon-'],
+#itemData .btn-mini [class*=' icon-'] {
   margin-top: 1px;
 }
 
@@ -119,7 +127,7 @@ body {
 }
 
 #commandLineContainer .btn-group {
-    white-space: normal;
+  white-space: normal;
 }
 
 #commandLineContainer form {
@@ -136,7 +144,7 @@ body {
   color: #888;
   font-size: 12px;
   padding-left: 15px;
-  font-family: Menlo, "Courier New", monospace;
+  font-family: Menlo, 'Courier New', monospace;
 }
 
 #commandLineContainer .btn {
@@ -147,7 +155,7 @@ body {
   color: #888;
   font-size: 12px;
   padding-left: 15px;
-  font-family: Menlo, "Courier New", monospace;
+  font-family: Menlo, 'Courier New', monospace;
 }
 
 #commandLineOutput {
@@ -155,7 +163,7 @@ body {
   font-size: 12px;
   display: none;
   padding-left: 15px;
-  font-family: Menlo, "Courier New", monospace;
+  font-family: Menlo, 'Courier New', monospace;
   overflow: scroll;
 }
 
@@ -165,7 +173,7 @@ body {
   color: #333;
   font-weight: bold;
   font-size: 12px;
-  font-family: Menlo, "Courier New", monospace;
+  font-family: Menlo, 'Courier New', monospace;
 }
 
 .autocompletePopup {
@@ -229,7 +237,6 @@ body {
   left: 12rem;
   top: 6px;
   z-index: 99999;
-
 }
 #redisCommandsModal .modal-body {
   background-color: transparent;
@@ -269,11 +276,18 @@ body {
   padding-left: 35px;
 }
 
-#scoreWrap, #fieldWrap, #timestampWrap, #fieldValueWrap {
+#scoreWrap,
+#fieldWrap,
+#timestampWrap,
+#fieldValueWrap {
   display: none;
 }
 
-#scoreWrap > input, #fieldWrap > input, #timestampWrap > input, #fieldValueWrap > input, #fieldValueWrap > textarea {
+#scoreWrap > input,
+#fieldWrap > input,
+#timestampWrap > input,
+#fieldValueWrap > input,
+#fieldValueWrap > textarea {
   margin-bottom: 10px;
 }
 
@@ -304,7 +318,8 @@ body {
   height: 300px;
 }
 
-.modal .form-horizontal, .modal .form-vertical {
+.modal .form-horizontal,
+.modal .form-vertical {
   margin: 0;
 }
 
@@ -327,18 +342,25 @@ body {
   width: calc(100% - 15px);
 }
 
-.control-group input, .control-group select{
+.control-group input,
+.control-group select {
   margin-bottom: 0;
 }
 
-.validate-negative, .validate-negative:focus {
+.validate-negative,
+.validate-negative:focus {
   background-color: #fff;
-  box-shadow: inset 0 1px 1px rgba(0, 0, 0, 0.05), inset 0 0 6px #ff1a1a;
+  box-shadow:
+    inset 0 1px 1px rgba(0, 0, 0, 0.05),
+    inset 0 0 6px #ff1a1a;
 }
 
-.validate-positive, .validate-positive:focus {
+.validate-positive,
+.validate-positive:focus {
   background-color: #fff;
-  box-shadow: inset 0 1px 1px rgba(0, 0, 0, 0.075), inset 0 0 6px #87d738;
+  box-shadow:
+    inset 0 1px 1px rgba(0, 0, 0, 0.075),
+    inset 0 0 6px #87d738;
 }
 
 .redisDumpSelect {
@@ -352,7 +374,7 @@ body {
   z-index: 1100;
 }
 
-input[type="checkbox"].checkbox-oneline {
+input[type='checkbox'].checkbox-oneline {
   margin: 0 0 0 10px;
   overflow: hidden;
   position: relative;
@@ -361,7 +383,7 @@ input[type="checkbox"].checkbox-oneline {
 }
 
 .small-label.form-horizontal .control-label {
-  width: 100px
+  width: 100px;
 }
 
 .small-label.form-horizontal .controls {
@@ -376,12 +398,12 @@ input[type="checkbox"].checkbox-oneline {
   margin-top: 16px;
 }
 
-#selectServerDbList input[type="checkbox"] {
+#selectServerDbList input[type='checkbox'] {
   margin-bottom: 7px;
   margin-top: 5px;
 }
 
-#selectServerDbList input[type="text"],
+#selectServerDbList input[type='text'],
 #selectServerDbList label {
   margin-bottom: 0;
 }
@@ -444,4 +466,3 @@ input[type="checkbox"].checkbox-oneline {
 #clusterNodesTab td {
   padding: 0.5rem;
 }
-

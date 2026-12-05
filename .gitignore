@@ -9,6 +9,7 @@
 .nyc_output/
 /test/test-ca/
 /test/local/
+tmp/
 
 # files pulled by actions, no check in
 helm-docs
