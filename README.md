@@ -413,6 +413,10 @@ Frontend files (`web/static/`) and server views (`web/views/`) are read from dis
 so a browser refresh is enough to pick up changes there. Run `npm run build` only if the
 browserified client dependencies (`readline-browserify`, `cmdparser`, `lossless-json`) change.
 
+Before committing, run `npm run lint` and `npm run format` (Prettier); CI checks both. The dev
+container formats files on save. To hide the bulk reformatting commit from `git blame`, run
+`git config blame.ignoreRevsFile .git-blame-ignore-revs` once.
+
 ## Helper Scripts
 
 ### Generate BCrypted password hash
