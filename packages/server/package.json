@@ -43,7 +43,7 @@
     "lossless-json": "1.0.5",
     "opener": "1.5.2",
     "readline-browserify": "0.0.4",
-    "yargs": "17.7.2"
+    "yargs": "18.2.0"
   },
   "optionalDependencies": {
     "bcrypt": "~6.0.0"
