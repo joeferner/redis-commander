@@ -36,6 +36,9 @@ export const AuthStatus = z
     signInRequired: z.boolean().meta({ description: 'true if http auth is configured' }),
     ssoEnabled: z.boolean().meta({ description: 'true if the sign-in with an identity provider (SSO) is enabled' }),
     authenticated: z.boolean().meta({ description: 'true if the request has a valid session token' }),
+    sessionHeader: z
+      .string()
+      .meta({ description: 'Header to send the session token in, as "Bearer <token>" (server.httpAuthHeaderName)' }),
   })
   .meta({ id: 'AuthStatus', description: 'Authentication settings and state of the request' });
 export type AuthStatus = z.infer<typeof AuthStatus>;

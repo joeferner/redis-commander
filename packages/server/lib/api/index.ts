@@ -9,6 +9,7 @@ import express, { type Express } from 'express';
 import { Covenix, covenixErrorHandler, covenixNotFound } from 'covenix';
 import { securitySchemes, type ApiAuthOptions } from './security.js';
 import { AuthController } from './controllers/auth.js';
+import { ConfigController } from './controllers/config.js';
 import { ConnectionsController } from './controllers/connections.js';
 
 /** base path of the API v3, below the url prefix */
@@ -27,7 +28,9 @@ export function createApi(version: string, urlPrefix: string, auth: ApiAuthOptio
     // the document and the generated client do not depend on the configured url prefix
     ...(urlPrefix ? { servers: [{ url: urlPrefix }] } : {}),
   });
-  api.group(API_V3_PATH, (v3) => v3.register(new AuthController(auth)).register(new ConnectionsController()));
+  api.group(API_V3_PATH, (v3) =>
+    v3.register(new AuthController(auth)).register(new ConfigController()).register(new ConnectionsController()),
+  );
   return api;
 }
 
