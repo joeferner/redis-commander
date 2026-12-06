@@ -1,16 +1,16 @@
 /.idea
-/node_modules/
+node_modules/
 *.rdb
 *.iml
-/config/local.json
-/config/local-*.json
+/packages/server/config/local.json
+/packages/server/config/local-*.json
 .DS_Store
-/coverage/
+coverage/
 # output of the old "test-with-lcov" script
 /docs/coverage/
 .nyc_output/
-/test/test-ca/
-/test/local/
+/packages/server/test/test-ca/
+/packages/server/test/local/
 tmp/
 
 # files pulled by actions, no check in
@@ -21,3 +21,7 @@ k8s/helm-chart/redis-commander/example.values.yaml
 # Playwright e2e test output
 /test-results/
 /playwright-report/
+
+# README.md and LICENSE are copied into the npm package by its prepack script
+/packages/server/README.md
+/packages/server/LICENSE

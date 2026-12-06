@@ -1,6 +1,8 @@
 # Redis-Commander CHANGELOG
 
 ## Next Version
+#### Enhancements
+* Docker image: contains only the files of the app (`bin`, `lib`, `config`, `web`, the Docker scripts and the production dependencies), no longer the docs, tests and other repository files; the paths in the image are unchanged
 
 ## Version 0.10.0
 #### Upgrade notes

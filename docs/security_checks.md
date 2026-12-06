@@ -96,7 +96,7 @@ Technical info how this is implemented:
   is parsed for read-only commands that will be allowed (see redis doc: https://redis.io/commands/command).
   Due to this redis servers with custom plugins should work as expected too.
 - If `command` execution failes a hard-coded whitelist of commands allowed is used
-  (file `lib/redisCommands/redisCore.js` all lists starting with `_readCmds...`)
+  (file `packages/server/lib/redisCommands/redisCore.js` all lists starting with `_readCmds...`)
 
 ### Remove all Package Manager (Docker)
 

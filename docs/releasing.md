@@ -5,7 +5,7 @@ version tag is pushed. A release publishes:
 
 - Docker images to `ghcr.io/joeferner/redis-commander` (tags `<version>`, `<major.minor>`, `<major>`
   and `latest`; prereleases only get `<version>`)
-- the npm package `redis-commander`, with
+- the npm package `redis-commander` (`packages/server`, with `README.md` and `LICENSE` of the root copied in), with
   [trusted publishing](https://docs.npmjs.com/trusted-publishers) and provenance (no npm token is stored)
 - a GitHub Release, with the version's `CHANGELOG.md` section as release notes
 - the Helm chart ([helm-publish.yml](../.github/workflows/helm-publish.yml)), with the release version
@@ -18,8 +18,9 @@ version tag is pushed. A release publishes:
 ## Steps
 
 1. Open a release PR against `master`:
-   - set the version: `npm version --no-git-tag-version <version>` (updates `package.json` and
-     `package-lock.json`)
+   - set the version of the npm package: `npm version --no-git-tag-version <version> --workspace packages/server`
+     (updates `packages/server/package.json` and `package-lock.json`; the root `package.json` is the
+     private workspace root and has no version)
    - in `CHANGELOG.md`, rename `## Next Version` to `## Version <version>` and add a new empty
      `## Next Version` above it
    - regenerate the SBOM: `npm run sbom`
@@ -31,7 +32,7 @@ version tag is pushed. A release publishes:
    git push origin v<version>
    ```
 4. Watch the "Release" workflow in the Actions tab. It fails before publishing anything if the tag
-   does not match `package.json`, the tests fail, or `CHANGELOG.md` has no section for the version.
+   does not match `packages/server/package.json`, the tests fail, or `CHANGELOG.md` has no section for the version.
 
 Versions with a suffix, such as `1.0.0-beta.1`, are published as prereleases: npm dist-tag `next`,
 a GitHub prerelease, and no change to the `latest` Docker tag. Helm only installs prerelease charts

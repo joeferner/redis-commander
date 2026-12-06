@@ -281,7 +281,7 @@ SSO_AUDIENCE=redis-commander
 
 All possible environment variables with their mapping
 to configuration data are defined inside the file
-[custom-environment-variables.json](../config/custom-environment-variables.json).
+[custom-environment-variables.json](../packages/server/config/custom-environment-variables.json).
 This file can be extended if there is any need to define
 more environment variables for custom config data like
 connection configs.

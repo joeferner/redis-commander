@@ -1,98 +1,42 @@
 {
-  "author": "Joe Ferner <joe@fernsroth.com>",
-  "contributors": [
-    "Evan Oxfeld <eoxfeld@gmail.com>",
-    "Dmitriy Yurchenko <feedback@evildev.ru>",
-    "Alex Ehrnschwender <alexanderscott46@gmail.com>",
-    "Matthew Scragg <scragg@gmail.com>",
-    "Stefan Seide <account-github@seide.st"
-  ],
-  "name": "redis-commander",
-  "version": "0.10.0",
-  "description": "Redis web-based management tool written in node.js",
+  "name": "redis-commander-workspace",
+  "private": true,
+  "description": "npm workspace root of redis-commander, the published package is packages/server",
   "license": "MIT",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/joeferner/redis-commander.git"
   },
-  "keywords": [
-    "redis",
-    "redis-client",
-    "redis-gui",
-    "redis-node"
+  "workspaces": [
+    "packages/server"
   ],
-  "main": "lib/app.js",
-  "dependencies": {
-    "async": "3.2.6",
-    "bcryptjs": "2.4.3",
-    "body-parser": "1.20.9",
-    "clipboard": "2.0.11",
-    "cmdparser": "0.1.0",
-    "config": "3.3.12",
-    "dateformat": "3.0.3",
-    "ejs": "3.1.10",
-    "express": "4.22.3",
-    "express-partials": "0.3.0",
-    "inflection": "1.13.4",
-    "ioredis": "5.6.1",
-    "jquery.json-viewer": "1.5.0",
-    "jsonwebtoken": "9.0.2",
-    "jstree": "3.3.17",
-    "lodash.isequal": "4.5.0",
-    "lossless-json": "1.0.5",
-    "opener": "1.5.2",
-    "readline-browserify": "0.0.4",
-    "yargs": "17.7.2"
-  },
-  "optionalDependencies": {
-    "bcrypt": "~6.0.0"
-  },
   "devDependencies": {
     "@cyclonedx/bom": "^4.1.0",
     "@eslint/js": "^10.0.1",
     "@playwright/test": "1.65.2",
-    "c8": "^12.0.0",
-    "chai": "^5.2.1",
-    "esbuild": "^0.28.2",
     "eslint": "^10.16.0",
     "eslint-config-prettier": "^10.1.9",
-    "events": "^3.3.0",
     "globals": "^17.15.0",
-    "mocha": "^12.0.3",
     "prettier": "^3.10.2"
   },
   "engines": {
     "node": ">=22"
   },
-  "bin": {
-    "redis-commander": "bin/redis-commander.js"
-  },
-  "files": [
-    "bin/",
-    "config/custom-environment-variables.json",
-    "config/default.json",
-    "dist/",
-    "lib/",
-    "web/static/",
-    "web/views/"
-  ],
-  "preferGlobal": true,
   "scripts": {
-    "build": "esbuild web/client/vendor.js --bundle --minify --target=es2017 --alias:util=./web/client/shims/util.js --outfile=web/static/scripts/vendor.js",
-    "dev": "node --watch-path=lib --watch-path=bin --watch-path=config bin/redis-commander.js",
+    "build": "npm run build -w packages/server",
+    "dev": "npm run dev -w packages/server --",
+    "healthcheck": "npm run healthcheck -w packages/server --",
+    "test": "npm test -w packages/server",
+    "coverage": "npm run coverage -w packages/server",
+    "test:e2e": "playwright test",
+    "lint": "eslint .",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
-    "healthcheck": "./bin/healthcheck.js",
-    "postinstall": "echo '==> INFO: Errors with module \"bcrypt\" can be ignored'",
     "snyk-protect": "snyk protect",
     "helm-doc": "helm-docs -c k8s/helm-chart",
     "helm-test": "helm template redis-commander -f k8s/helm-chart/redis-commander/values.yaml k8s/helm-chart/redis-commander -n redis | kubeval",
-    "lint": "eslint .",
     "helm-lint": "docker run -it --workdir=/data --volume \"$(pwd)/k8s/helm-chart/redis-commander:/data\" quay.io/helmpack/chart-testing ct lint --charts . --validate-maintainers=false",
-    "test": "mocha",
-    "test:e2e": "playwright test",
-    "coverage": "c8 mocha",
-    "sbom": "cyclonedx-npm --omit optional --mc-type application --output-format json --output-file ./sbom.json"
+    "sbom": "cyclonedx-npm --workspace packages/server --omit optional --mc-type application --output-format json --output-file ./sbom.json && node scripts/sbom-main-component.js sbom.json"
   },
   "snyk": true
 }

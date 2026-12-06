@@ -439,18 +439,24 @@ To use the stock Node.js image builder do the following.
 1. Click on http://127.0.0.1:8081 in the terminal
 1. Stop Redis when done with `docker stop redis-dev`
 
-In dev mode the server restarts automatically when files in `lib/`, `bin/` or `config/` change.
-Frontend files (`web/static/`) and server views (`web/views/`) are read from disk on each request,
-so a browser refresh is enough to pick up changes there. Run `npm run build` only if the
-browserified client dependencies (`readline-browserify`, `cmdparser`, `lossless-json`) change.
+The repository is an npm workspace. The published npm package `redis-commander` is
+`packages/server` (server, the current web UI in `web/`, config and the server tests); the root holds
+the shared tooling (ESLint, Prettier, Playwright), the e2e tests, Docker and Helm files and the docs.
+Run all `npm` commands from the root, they run the scripts of the package.
+
+In dev mode the server restarts automatically when files in `packages/server/lib/`, `bin/` or
+`config/` change. Frontend files (`packages/server/web/static/`) and server views
+(`packages/server/web/views/`) are read from disk on each request, so a browser refresh is enough to
+pick up changes there. Run `npm run build` only if the browserified client dependencies
+(`readline-browserify`, `cmdparser`, `lossless-json`) change.
 
 Run the tests with `npm test`. The integration tests start the app as a separate process on a free
 port and need Redis (the one started above): they use database 15 and flush it before each test.
 In the dev container run `REDIS_TEST_HOST=172.17.0.1 npm test`. Set `REDIS_TEST_HOST`,
 `REDIS_TEST_PORT` and `REDIS_TEST_DB` to use another server or database; the tests refuse to flush
 a database that contains keys they did not create. `npm run coverage` runs them with
-[c8](https://github.com/bcoe/c8) and writes a coverage report of the server code to `coverage/`
-(open `coverage/index.html`); CI adds it to the summary of the test job.
+[c8](https://github.com/bcoe/c8) and writes a coverage report of the server code to `packages/server/coverage/`
+(open its `index.html`); CI adds it to the summary of the test job.
 
 The end-to-end tests in `e2e/` drive the web UI in Chromium with [Playwright](https://playwright.dev),
 against the same Redis database. Install the browser once with
@@ -468,7 +474,7 @@ container formats files on save. To hide the bulk reformatting commit from `git 
 
 Redis commander allows setting either a plain text password for http authentication or a "bcrypt"
 password hash.
-To generate a hashed password the script `bin/bcrypt-password.js` can be used. The parameter "-p" to set password should be given.
+To generate a hashed password the script `bin/bcrypt-password.js` (in the installed package, `packages/server/bin/` in the repository) can be used. The parameter "-p" to set password should be given.
 
 Usage example:
 
