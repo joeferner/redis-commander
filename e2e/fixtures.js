@@ -2,7 +2,8 @@
 // - app: redis-commander started once per worker (packages/server/test/helpers/app.js), options per file via
 //   test.use({ appArgs: [...], appEnv: {...} })
 // - redis: client for the test database, flushed before each test (packages/server/test/helpers/redis.js)
-// - page: opened at the app, fails the test on uncaught JavaScript errors in the page
+// - page: opened at the app, fails the test on uncaught JavaScript errors in the page and on anything the
+//   Content-Security-Policy of the app blocks (lib/express/security.ts)
 
 import { test as baseTest, expect } from '@playwright/test';
 import { startApp } from '../packages/server/test/helpers/app.js';
@@ -37,9 +38,14 @@ const test = baseTest.extend({
 
   page: async ({ page }, use) => {
     const errors = [];
+    const cspViolations = [];
     page.on('pageerror', (err) => errors.push(err.message));
+    page.on('console', (msg) => {
+      if (msg.type() === 'error' && msg.text().includes('Content Security Policy')) cspViolations.push(msg.text());
+    });
     await use(page);
     expect(errors, 'uncaught errors in the page').toEqual([]);
+    expect(cspViolations, 'requests, scripts or styles blocked by the Content-Security-Policy').toEqual([]);
   },
 });
 
