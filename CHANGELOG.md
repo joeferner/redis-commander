@@ -4,6 +4,9 @@
 #### Enhancements
 * Docker image: contains only the files of the app (`bin`, `lib`, `config`, `web`, the Docker scripts and the production dependencies), no longer the docs, tests and other repository files; the paths in the image are unchanged
 
+#### Bugfixes
+* http auth sign-in: text typed into the password field while the sign-in dialog was still fading in landed in the username field
+
 ## Version 0.10.0
 #### Upgrade notes
 * Node.js 22 or newer is required

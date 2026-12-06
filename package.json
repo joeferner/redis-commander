@@ -8,6 +8,7 @@
     "url": "git+https://github.com/joeferner/redis-commander.git"
   },
   "workspaces": [
+    "packages/shared",
     "packages/server"
   ],
   "devDependencies": {
@@ -17,13 +18,14 @@
     "eslint": "^10.16.0",
     "eslint-config-prettier": "^10.1.9",
     "globals": "^17.15.0",
-    "prettier": "^3.10.2"
+    "prettier": "^3.10.2",
+    "typescript": "^7.0.2"
   },
   "engines": {
     "node": ">=22"
   },
   "scripts": {
-    "build": "npm run build -w packages/server",
+    "build": "tsc -b && npm run build -w packages/server",
     "dev": "npm run dev -w packages/server --",
     "healthcheck": "npm run healthcheck -w packages/server --",
     "test": "npm test -w packages/server",

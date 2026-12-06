@@ -1,0 +1,14 @@
+{
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    "composite": true,
+    "rootDir": "src",
+    "outDir": "dist",
+    // inside dist: deleting dist forces a full rebuild
+    "tsBuildInfoFile": "dist/tsconfig.tsbuildinfo",
+    // runs in Node.js and in the browser: only the standard library, no Node.js or DOM types
+    "lib": ["ES2022"],
+    "types": []
+  },
+  "include": ["src"]
+}

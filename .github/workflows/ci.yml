@@ -32,6 +32,8 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run lint
+      - name: Build the TypeScript packages (type check)
+        run: npx tsc -b
       - name: Check formatting
         run: npm run format:check
       - run: npm test

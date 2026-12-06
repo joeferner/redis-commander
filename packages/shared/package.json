@@ -1,0 +1,20 @@
+{
+  "name": "@redis-commander/shared",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Code shared by the redis-commander server and web client, runs in Node.js and in the browser",
+  "license": "MIT",
+  "type": "module",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist/"
+  ],
+  "scripts": {
+    "build": "tsc -b"
+  }
+}

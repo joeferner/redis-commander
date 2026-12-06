@@ -25,3 +25,7 @@ k8s/helm-chart/redis-commander/example.values.yaml
 # README.md and LICENSE are copied into the npm package by its prepack script
 /packages/server/README.md
 /packages/server/LICENSE
+
+# TypeScript build output (packages/server/dist holds tracked install helpers, not build output)
+/packages/shared/dist/
+*.tsbuildinfo
