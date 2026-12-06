@@ -3,7 +3,7 @@
 // - build/shared/index.js: @redis-commander/shared bundled into one file
 // - build/lib/: one JavaScript file per .js and .ts file in lib/; imports of @redis-commander/shared point to build/shared/index.js,
 //   imports of npm packages and of other files in lib/ stay as they are, so the modules load in the same
-//   order as the source (lib/cli.js loads node-config only after changing the working directory)
+//   order as the source (lib/cli.ts loads node-config only after changing the working directory)
 // Type checks are done by tsc -b (noEmit for the server).
 // @redis-commander/shared is not a declared dependency of the server: the published package.json must not name
 // a package that is not on npm. It resolves through the link npm creates for every workspace in node_modules.

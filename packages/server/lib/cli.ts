@@ -1,32 +1,58 @@
-// The redis-commander command: started by bin/redis-commander.js from the tsc build (build/lib/cli.js).
+// The redis-commander command: started by bin/redis-commander.js from the build (build/lib/cli.js).
 
 import { spawn } from 'child_process';
 import fs from 'fs';
-import Redis from 'ioredis';
+import type { ConnectionOptions } from 'tls';
+import { Redis, type Callback } from 'ioredis';
 import isEqual from 'lodash.isequal';
 import opener from 'opener';
 import yargs from 'yargs';
 import { hideBin } from 'yargs/helpers';
 import { packageDir } from './packageDir.js';
+import type { ConfigWithConnections, ConnectionConfig } from './types.js';
+import type { ConnectionWrapper } from './connections.js';
 
 // fix the cwd to project base dir for config loading
 process.chdir(packageDir);
 
-process.env.ALLOW_CONFIG_MUTATIONS = true;
+process.env['ALLOW_CONFIG_MUTATIONS'] = 'true';
 // node-config reads the config directory when loaded: import it (and the code using it) after the setup above
-const { default: config } = await import('config');
+const { default: nodeConfig } = await import('config');
 const myUtils = await import('./util.js');
 const connectionWrapper = await import('./connections.js');
 const { default: app } = await import('./app.js');
 
-let redisConnections;
+/** the config values the command line parameters overwrite (ALLOW_CONFIG_MUTATIONS is set above) */
+type MutableConfig = ConfigWithConnections & {
+  noSave: boolean;
+  noLogData: boolean;
+  ui: Record<string, unknown> & { foldingChar: string; maxHashFieldSize: number };
+  redis: {
+    useScan: boolean;
+    readOnly: boolean;
+    scanCount: number;
+    rootPattern: string;
+    defaultLabel: string;
+  };
+  server: {
+    address: string;
+    port: number;
+    urlPrefix: string;
+    trustProxy: boolean | string;
+    httpAuth: { username: string; password: string; passwordHash: string };
+  };
+};
+const config = nodeConfig as MutableConfig;
+
+let redisConnections: ConnectionWrapper;
 
 const parser = yargs(hideBin(process.argv));
 const args = parser
   .alias('h', 'help')
   .alias('h', '?')
   .options('redis-port', {
-    type: 'number',
+    // a string: Kubernetes sets REDIS_PORT (passed as --redis-port by docker/entrypoint.sh) to tcp://host:port
+    type: 'string',
     describe: 'The port to find redis on.',
   })
   .options('redis-host', {
@@ -204,94 +230,94 @@ const args = parser
   .options('redis-label', {
     type: 'string',
     describe: 'The label to display for the connection.',
-    default: config.get('redis.defaultLabel'),
+    default: config.get<string>('redis.defaultLabel'),
   })
   .options('read-only', {
     type: 'boolean',
     describe: 'Start app in read-only mode.',
-    default: config.get('redis.readOnly'),
+    default: config.get<boolean>('redis.readOnly'),
   })
   .options('http-auth-username', {
     alias: 'http-u',
     type: 'string',
     describe: 'The http authorisation username.',
-    default: config.get('server.httpAuth.username'),
+    default: config.get<string>('server.httpAuth.username'),
   })
   .options('http-auth-password', {
     alias: 'http-p',
     type: 'string',
     describe: 'The http authorisation password.',
-    default: config.get('server.httpAuth.password'),
+    default: config.get<string>('server.httpAuth.password'),
   })
   .options('http-auth-password-hash', {
     alias: 'http-h',
     type: 'string',
     describe: 'The http authorisation password hash.',
-    default: config.get('server.httpAuth.passwordHash'),
+    default: config.get<string>('server.httpAuth.passwordHash'),
   })
   .options('address', {
     alias: 'a',
     type: 'string',
     describe: 'The address to run the server on.',
-    default: config.get('server.address'),
+    default: config.get<string>('server.address'),
   })
   .options('port', {
     alias: 'p',
     type: 'number',
     describe: 'The port to run the server on.',
-    default: config.get('server.port'),
+    default: config.get<number>('server.port'),
   })
   .options('url-prefix', {
     alias: 'u',
     type: 'string',
     describe: 'The url prefix to respond on.',
-    default: config.get('server.urlPrefix'),
+    default: config.get<string>('server.urlPrefix'),
   })
   .options('trust-proxy', {
     type: 'boolean',
     describe: 'App is run behind proxy (enable Express "trust proxy").',
-    default: config.get('server.trustProxy'),
+    default: config.get<boolean>('server.trustProxy'),
   })
   .options('max-hash-field-size', {
     type: 'number',
     describe: 'The max number of bytes for a hash field before you must click to view it.',
-    default: config.get('ui.maxHashFieldSize'),
+    default: config.get<number>('ui.maxHashFieldSize'),
   })
   .options('nosave', {
     alias: 'ns',
     type: 'boolean',
     describe: 'Do not save new connections to config file.',
-    default: config.get('noSave'),
+    default: config.get<boolean>('noSave'),
   })
   .options('no-log-data', {
     // through no-  this is a negated param, if set args[log-data]=true
     // internal handling of yargs is different to nosave (without "-")
     type: 'boolean',
     describe: 'Do not log data values from redis store.',
-    default: config.get('noLogData'),
+    default: config.get<boolean>('noLogData'),
   })
   .options('folding-char', {
     alias: 'fc',
     type: 'string',
     describe: 'Character to fold keys at for tree view.',
-    default: config.get('ui.foldingChar'),
+    default: config.get<string>('ui.foldingChar'),
   })
   .options('root-pattern', {
     alias: 'rp',
     type: 'string',
     describe: 'Default root pattern for redis keys.',
-    default: config.get('redis.rootPattern'),
+    default: config.get<string>('redis.rootPattern'),
   })
   .options('use-scan', {
     alias: 'sc',
     type: 'boolean',
     describe: 'Use SCAN instead of KEYS.',
-    default: config.get('redis.useScan'),
+    default: config.get<boolean>('redis.useScan'),
   })
   .options('scan-count', {
     type: 'number',
     describe: 'The size of each separate scan.',
-    default: config.get('redis.scanCount'),
+    default: config.get<number>('redis.scanCount'),
   })
   .check(function (value) {
     switch (value['folding-char']) {
@@ -325,7 +351,8 @@ const args = parser
     return true;
   })
   .usage('Usage: $0 [options]')
-  .wrap(parser.terminalWidth()).argv;
+  .wrap(parser.terminalWidth())
+  .parseSync();
 
 if (args.help) {
   parser.help();
@@ -360,9 +387,9 @@ if (args['clear-config']) {
       }
 
       // now restart app to reload config files and reapply env vars and cli params
-      let processArgs = process.argv.slice(1);
+      const processArgs = process.argv.slice(1);
       processArgs.splice(processArgs.indexOf('--clear-config'), 1);
-      const subprocess = spawn(process.argv[0], processArgs, { detached: true });
+      const subprocess = spawn(process.argv[0] ?? process.execPath, processArgs, { detached: true });
       subprocess.unref();
       process.exit();
     });
@@ -376,14 +403,14 @@ if (args['test']) {
     console.log('Configuration created from files, env-vars and command line is valid.');
     process.exit(0);
   } catch (e) {
-    console.error(e.message);
+    console.error(myUtils.errorMessage(e));
     process.exit(2);
   }
 }
 
 if (startServer) {
   console.log(
-    `Starting with NODE_ENV=${process.env.NODE_ENV} and config NODE_APP_INSTANCE=${process.env.NODE_APP_INSTANCE}`,
+    `Starting with NODE_ENV=${process.env['NODE_ENV']} and config NODE_APP_INSTANCE=${process.env['NODE_APP_INSTANCE']}`,
   );
   // check if old deprecated config exists and merge into current one
   if (myUtils.hasDeprecatedConfig()) {
@@ -394,9 +421,9 @@ if (startServer) {
 
     myUtils.getDeprecatedConfig(function (err, oldConfig) {
       // old config only contains some ui parameters or connection definitions
-      config.ui = config.util.extendDeep(config.ui, oldConfig.ui);
-      if (Array.isArray(oldConfig.connections) && oldConfig.connections.length > 0) {
-        oldConfig.connections.forEach(function (cfg) {
+      config.ui = config.util.extendDeep(config.ui, oldConfig?.ui) as MutableConfig['ui'];
+      if (Array.isArray(oldConfig?.connections) && oldConfig.connections.length > 0) {
+        (oldConfig.connections as ConnectionConfig[]).forEach(function (cfg) {
           if (!connectionWrapper.containsConnection(config.connections, cfg)) {
             config.connections.push(cfg);
           }
@@ -413,18 +440,61 @@ if (startServer) {
 // end main program / special cli param handling
 // functions below...
 
+/** the parsed command line parameters */
+type Args = typeof args;
+
+/** TLS options of the command line parameters "<prefix>-ca-cert(-file)", "<prefix>-cert(-file)",
+ *  "<prefix>-key(-file)" and "<prefix>-server-name"; a file overrides the value given directly
+ *
+ *  @return the TLS options, undefined if none of these parameters is set
+ */
+function tlsOptionsFromArgs(argList: Args, prefix: 'redis-tls' | 'sentinel-tls'): ConnectionOptions | undefined {
+  const caFile = argList[`${prefix}-ca-cert-file`];
+  const ca = argList[`${prefix}-ca-cert`];
+  const certFile = argList[`${prefix}-cert-file`];
+  const cert = argList[`${prefix}-cert`];
+  const keyFile = argList[`${prefix}-key-file`];
+  const key = argList[`${prefix}-key`];
+  const serverName = argList[`${prefix}-server-name`];
+  if (!(caFile || ca || certFile || cert || keyFile || key || serverName)) return undefined;
+
+  const tls: ConnectionOptions = {};
+  if (caFile) {
+    tls.ca = fs.readFileSync(caFile);
+  } else if (ca) {
+    tls.ca = ca;
+  }
+
+  if (certFile) {
+    tls.cert = fs.readFileSync(certFile);
+  } else if (cert) {
+    tls.cert = cert;
+  }
+
+  if (keyFile) {
+    tls.key = fs.readFileSync(keyFile);
+  } else if (key) {
+    tls.key = key;
+  }
+
+  if (serverName) {
+    tls.servername = serverName;
+  }
+  return tls;
+}
+
 /** function to check command line arguments given if the contain vaid informations for an redis connection
  *  Some params like port and db are check if they are valid values (if set), otherwise the entire program will exit
  *  with an error message.
  *
- * @param {object} argList object of params as given on command line as parsed by yargs
- * @return {null|object} returns "null" if no usable connection data are found, an object to feed into redis client
+ * @param argList object of params as given on command line as parsed by yargs
+ * @return returns "null" if no usable connection data are found, an object to feed into redis client
  *   otherwise to create a new connection.
  */
-function createConnectionObjectFromArgs(argList) {
+function createConnectionObjectFromArgs(argList: Args): ConnectionConfig | null {
   // check if ports and dbIndex given are valid, must be done here as redis connection params from cli are not added
   // to config object and tested later together with everything else from config
-  let checkPortInvalid = function (portString, paramName) {
+  const checkPortInvalid = function (portString: string | number | undefined, paramName: string): boolean {
     if (portString) {
       if (Number.isNaN(portString) || !Number.isInteger(Number(portString))) {
         console.error(`value given for "${paramName}" is invalid - must be an integer number`);
@@ -436,7 +506,7 @@ function createConnectionObjectFromArgs(argList) {
     }
     return false;
   };
-  let checkDbIndexInvalid = function (dbString, paramName) {
+  const checkDbIndexInvalid = function (dbString: number | undefined, paramName: string): boolean {
     if (dbString) {
       if (Number.isNaN(dbString) || !Number.isInteger(Number(dbString))) {
         console.error(`value given for "${paramName}" is invalid - must be an integer number`);
@@ -449,12 +519,13 @@ function createConnectionObjectFromArgs(argList) {
     return false;
   };
   // sometimes redis_port is automatically set to something like 'tcp://10.2.3.4:6379'
-  // parse this and update args accordingly
-  if (typeof argList['redis-port'] === 'string' && argList['redis-port'].startsWith('tcp://')) {
+  // (Kubernetes for a service named "redis"), parse this and update args accordingly
+  const redisPortArg = argList['redis-port'];
+  if (typeof redisPortArg === 'string' && redisPortArg.startsWith('tcp://')) {
     console.log('Found long tcp port descriptor with hostname in redis-port param, parse this as host and port value');
-    let parts = argList['redis-port'].split(':');
+    const parts = redisPortArg.split(':');
     argList['redis-port'] = parts[2];
-    argList['redis-host'] = parts[1].substring(2);
+    argList['redis-host'] = (parts[1] ?? '').substring(2);
   }
   // now some validity checks - exits on failure with error message
   if (
@@ -466,8 +537,7 @@ function createConnectionObjectFromArgs(argList) {
   }
 
   // now create connection object if enough params are set
-  let connObj = null;
-  if (
+  if (!(
     argList['clusters'] ||
     argList['sentinel-host'] ||
     argList['sentinels'] ||
@@ -477,139 +547,106 @@ function createConnectionObjectFromArgs(argList) {
     argList['redis-username'] ||
     argList['redis-password'] ||
     argList['redis-db']
-  ) {
-    let db = parseInt(argList['redis-db']);
-    connObj = {
-      label: config.get('redis.defaultLabel'),
-      dbIndex: Number.isNaN(db) ? 0 : db,
-      username: argList['redis-username'] || null,
-      password: argList['redis-password'] || '',
-      connectionName: config.get('redis.connectionName'),
-      optional: argList['redis-optional'],
-      clusterNoTlsValidation: argList['clusterNoTlsValidation'],
-    };
+  )) {
+    return null;
+  }
+  const db = parseInt(String(argList['redis-db']));
+  const connObj: ConnectionConfig = {
+    label: config.get<string>('redis.defaultLabel'),
+    dbIndex: Number.isNaN(db) ? 0 : db,
+    username: argList['redis-username'] || null,
+    password: argList['redis-password'] || '',
+    connectionName: config.get<string>('redis.connectionName'),
+    optional: argList['redis-optional'],
+    clusterNoTlsValidation: argList['cluster-no-tls-validation'],
+  };
 
-    if (argList['redis-socket']) {
-      connObj.path = argList['redis-socket'];
+  if (argList['redis-socket']) {
+    connObj.path = argList['redis-socket'];
+  } else {
+    connObj.host = argList['redis-host'] || 'localhost';
+    connObj.port = parseInt(String(argList['redis-port'] || 6379));
+    connObj.isCluster = argList['is-cluster'];
+    connObj.sentinelUsername = argList['sentinel-username'] || null;
+    connObj.sentinelPassword = argList['sentinel-password'] || '';
+    if (argList['sentinels']) {
+      connObj.sentinels = myUtils.parseRedisServerList('--sentinels', argList['sentinels']);
+      connObj.sentinelName = myUtils.getRedisSentinelGroupName(argList['sentinel-name']);
+    } else if (argList['sentinel-host']) {
+      connObj.sentinels = myUtils.parseRedisServerList(
+        '--sentinel-host or --sentinel-port',
+        argList['sentinel-host'] + ':' + argList['sentinel-port'],
+      );
+      connObj.sentinelName = myUtils.getRedisSentinelGroupName(argList['sentinel-name']);
+    } else if (argList['clusters']) {
+      connObj.clusters = myUtils.parseRedisServerList('--clusters', argList['clusters']);
+    }
+  }
+
+  let redisTLS: ConnectionOptions | undefined;
+  if (argList['redis-tls']) {
+    // either basic tls support some special certs set and added to the tls config object
+    redisTLS = tlsOptionsFromArgs(argList, 'redis-tls') ?? {};
+    if (argList['insecure-certificate']) {
+      redisTLS.rejectUnauthorized = false;
+    }
+    connObj.tls = redisTLS;
+  }
+
+  // either set 'sentinel-tls' to a boolean value to reuse same tls settings as defined for Redis server
+  // for Sentinel connections too
+  // or use 'sentinel-tls' with optional 'sentinel-tls-*' settings to define some independent tls settings and
+  // certificates to use and not reuse config for Redis server
+  if (argList['sentinel-tls']) {
+    connObj.enableTLSForSentinelMode = true;
+    // either basic tls or complex tls support for sentinels, same meaning as for redis server itself
+    const sentinelTLS = tlsOptionsFromArgs(argList, 'sentinel-tls');
+    if (sentinelTLS) {
+      connObj.sentinelTLS = sentinelTLS;
     } else {
-      connObj.host = argList['redis-host'] || 'localhost';
-      connObj.port = argList['redis-port'] || 6379;
-      connObj.port = parseInt(connObj.port);
-      connObj.isCluster = argList['is-cluster'];
-      connObj.sentinelUsername = argList['sentinel-username'] || null;
-      connObj.sentinelPassword = argList['sentinel-password'] || '';
-      if (argList['sentinels']) {
-        connObj.sentinels = myUtils.parseRedisServerList('--sentinels', argList['sentinels']);
-        connObj.sentinelName = myUtils.getRedisSentinelGroupName(argList['sentinel-name']);
-      } else if (argList['sentinel-host']) {
-        connObj.sentinels = myUtils.parseRedisServerList(
-          '--sentinel-host or --sentinel-port',
-          argList['sentinel-host'] + ':' + argList['sentinel-port'],
-        );
-        connObj.sentinelName = myUtils.getRedisSentinelGroupName(argList['sentinel-name']);
-      } else if (argList['clusters']) {
-        connObj.clusters = myUtils.parseRedisServerList('--clusters', argList['clusters']);
-      }
-    }
-
-    if (argList['redis-tls']) {
-      // either basic tls support some special certs set and added to the tls config object
-      connObj.tls = {};
-      if (
-        argList['redis-tls-ca-cert-file'] ||
-        argList['redis-tls-ca-cert'] ||
-        argList['redis-tls-cert-file'] ||
-        argList['redis-tls-cert'] ||
-        argList['redis-tls-key-file'] ||
-        argList['redis-tls-key'] ||
-        argList['redis-tls-server-name']
-      ) {
-        if (argList['redis-tls-ca-cert-file']) {
-          connObj.tls.ca = fs.readFileSync(argList['redis-tls-ca-cert-file']);
-        } else if (argList['redis-tls-ca-cert']) {
-          connObj.tls.ca = argList['redis-tls-ca-cert'];
-        }
-
-        if (argList['redis-tls-cert-file']) {
-          connObj.tls.cert = fs.readFileSync(argList['redis-tls-cert-file']);
-        } else if (argList['redis-tls-cert']) {
-          connObj.tls.cert = argList['redis-tls-cert'];
-        }
-
-        if (argList['redis-tls-key-file']) {
-          connObj.tls.key = fs.readFileSync(argList['redis-tls-key-file']);
-        } else if (argList['redis-tls-key']) {
-          connObj.tls.key = argList['redis-tls-key'];
-        }
-
-        if (argList['redis-tls-server-name']) {
-          connObj.tls.servername = argList['redis-tls-server-name'];
-        }
-      }
-
-      if (argList['insecure-certificate']) {
-        connObj.tls.rejectUnauthorized = false;
-      }
-    }
-
-    // either set 'sentinel-tls' to a boolean value to reuse same tls settings as defined for Redis server
-    // for Sentinel connections too
-    // or use 'sentinel-tls' with optional 'sentinel-tls-*' settings to define some independent tls settings and
-    // certificates to use and not reuse config for Redis server
-    if (argList['sentinel-tls']) {
-      connObj.enableTLSForSentinelMode = true;
-      // either basic tls or complex tls support for sentinels, same meaning as for redis server itself
-      connObj.sentinelTLS = {};
-      if (
-        argList['sentinel-tls-ca-cert-file'] ||
-        argList['sentinel-tls-ca-cert'] ||
-        argList['sentinel-tls-cert-file'] ||
-        argList['sentinel-tls-cert'] ||
-        argList['sentinel-tls-key-file'] ||
-        argList['sentinel-tls-key'] ||
-        argList['sentinel-tls-server-name']
-      ) {
-        if (argList['sentinel-tls-ca-cert-file']) {
-          connObj.sentinelTLS.ca = fs.readFileSync(argList['sentinel-tls-ca-cert-file']);
-        } else if (argList['sentinel-tls-ca-cert']) {
-          connObj.sentinelTLS.ca = argList['sentinel-tls-ca-cert'];
-        }
-
-        if (argList['sentinel-tls-cert-file']) {
-          connObj.sentinelTLS.cert = fs.readFileSync(argList['sentinel-tls-cert-file']);
-        } else if (argList['sentinel-tls-cert']) {
-          connObj.sentinelTLS.cert = argList['sentinel-tls-cert'];
-        }
-
-        if (argList['sentinel-tls-key-file']) {
-          connObj.sentinelTLS.key = fs.readFileSync(argList['sentinel-tls-key-file']);
-        } else if (argList['sentinel-tls-key']) {
-          connObj.sentinelTLS.key = argList['sentinel-tls-key'];
-        }
-
-        if (argList['sentinel-tls-server-name']) {
-          connObj.sentinelTLS.servername = argList['sentinel-tls-server-name'];
-        }
-      } else {
-        // fallback if no special sentinel settings are defined - reuse redis one
-        connObj.sentinelTLS = connObj.tls;
-
-        if (argList['insecure-certificate']) {
-          connObj.sentinelTLS.rejectUnauthorized = false;
-        }
+      // fallback if no special sentinel settings are defined - reuse redis one
+      connObj.sentinelTLS = redisTLS;
+      if (redisTLS && argList['insecure-certificate']) {
+        redisTLS.rejectUnauthorized = false;
       }
     }
   }
   return connObj;
 }
 
+/** the callback of keys(), or resolve and reject of the promise keys() returns */
+type KeysCallback = Callback<string[]> | { resolve: (keys: string[]) => void; reject: (err: Error) => void };
+
+/** keys() of ioredis replaced with SCAN (config redis.useScan): all keys matching the pattern */
+function scanKeys(redis: Redis, pattern: string, cb: KeysCallback): void {
+  let keys: string[] = [];
+
+  const scanCB = function (err?: Error | null, res?: [cursor: string, elements: string[]]): void {
+    if (err || !res) {
+      const error = err ?? new Error('no SCAN result');
+      if (typeof cb === 'function') cb(error);
+      else cb.reject(error);
+      return;
+    }
+    const [cursor, curKeys] = res;
+    keys = keys.concat(curKeys);
+    if (Number(cursor) === 0) {
+      if (typeof cb === 'function') cb(null, keys);
+      else cb.resolve(keys);
+    } else {
+      void redis.scan(cursor, 'MATCH', pattern, 'COUNT', config.get<number>('redis.scanCount'), scanCB);
+    }
+  };
+  void redis.scan(0, 'MATCH', pattern, 'COUNT', config.get<number>('redis.scanCount'), scanCB);
+}
+
 /** function to start all confugred connections from config and command line
  */
-function startAllConnections() {
+function startAllConnections(): void {
   try {
     myUtils.validateConfig();
   } catch (e) {
-    console.error(e.message);
+    console.error(myUtils.errorMessage(e));
     process.exit(2);
   }
   // create new singleton object to hold all connections
@@ -626,59 +663,17 @@ function startAllConnections() {
   }
 
   // redefine keys method before connections are started
-  if (config.get('redis.useScan')) {
+  if (config.get<boolean>('redis.useScan')) {
     console.log('Using scan instead of keys');
-    const keysCallbackFunc = function (that, pattern, cb) {
-      let keys = [];
-
-      let scanCB = function (err, res) {
-        if (err) {
-          switch (typeof cb) {
-            case 'function':
-              cb(err);
-              break;
-            case 'object': // promise
-              cb.reject(err);
-              break;
-            default:
-              console.log(
-                'ERROR in redefined "keys" function to use "scan" instead without callback: ' +
-                  (err.message ? err.message : JSON.stringify(err)),
-              );
-          }
-        } else {
-          let count = res[0],
-            curKeys = res[1];
-          keys = keys.concat(curKeys);
-          if (Number(count) === 0) {
-            switch (typeof cb) {
-              case 'function':
-                cb(null, keys);
-                break;
-              case 'object':
-                cb.resolve(keys);
-                break;
-              default:
-                console.log('ERROR in redefined "keys" function to use "scan" instead - no callback given!');
-            }
-          } else {
-            that.scan(count, 'MATCH', pattern, 'COUNT', config.get('redis.scanCount'), scanCB);
-          }
-        }
-      };
-      return that.scan(0, 'MATCH', pattern, 'COUNT', config.get('redis.scanCount'), scanCB);
-    };
-
     Object.defineProperty(Redis.prototype, 'keys', {
-      value: function (pattern, cb) {
+      value: function (this: Redis, pattern: string, cb?: Callback<string[]>): Promise<string[]> | undefined {
         if (!cb) {
-          const that = this;
-          cb = new Promise(function (resolve, reject) {
-            keysCallbackFunc(that, pattern, { resolve: resolve, reject: reject });
+          return new Promise<string[]>((resolve, reject) => {
+            scanKeys(this, pattern, { resolve, reject });
           });
-          return cb;
         }
-        keysCallbackFunc(this, pattern, cb);
+        scanKeys(this, pattern, cb);
+        return undefined;
       },
     });
   }
@@ -686,7 +681,7 @@ function startAllConnections() {
   // first connection from cli params (redis-host, redis-port, ...)
   // second default connections from config object (to allow override of pw changed and so on)
   let client;
-  let newDefault = createConnectionObjectFromArgs(args);
+  const newDefault = createConnectionObjectFromArgs(args);
   if (newDefault) {
     client = myUtils.createRedisClient(newDefault);
     redisConnections.push(client);
@@ -695,7 +690,7 @@ function startAllConnections() {
     // now check if this one is already part of default connections
     // update it if needed
     let configChanged = false;
-    let oldDefault = connectionWrapper.findConnection(config.connections, newDefault);
+    const oldDefault = connectionWrapper.findConnection(config.connections, newDefault);
     if (!oldDefault) {
       config.connections.push(newDefault);
       configChanged = true;
@@ -708,7 +703,7 @@ function startAllConnections() {
       }
     }
 
-    if (configChanged && !config.get('noSave')) {
+    if (configChanged && !config.get<boolean>('noSave')) {
       myUtils.saveConnections(config, function (err) {
         if (err) {
           console.log('Problem saving connection config.');
@@ -719,7 +714,7 @@ function startAllConnections() {
   } else if (config.connections.length === 0) {
     // fallback to localhost if nothing else configured
     client = myUtils.createRedisClient({
-      label: config.get('redis.defaultLabel'),
+      label: config.get<string>('redis.defaultLabel'),
       host: 'localhost',
       port: 6379,
       dbIndex: 0,
@@ -729,55 +724,45 @@ function startAllConnections() {
   }
 
   // now start all default connections (if not same as one given via command line)...
-  startDefaultConnections(config.connections, function (err) {
-    if (err) {
-      console.log(err);
-      process.exit();
-    }
-
-    return startWebApp();
-  });
+  startDefaultConnections(config.connections);
+  startWebApp();
 
   // wait a bit before starting browser to let http server start
   if (args['open']) {
     setTimeout(function () {
-      let address = '127.0.0.1';
-      if (config.get('server.address') !== '0.0.0.0' && config.get('server.address') !== '::') {
-        address = config.get('server.address');
-      }
-      opener('http://' + address + ':' + config.get('server.port'));
+      opener(`http://${browserAddress()}:${config.get<number>('server.port')}`);
     }, 1000);
   }
 }
 
-function startDefaultConnections(connections, callback) {
+function startDefaultConnections(connections: ConnectionConfig[] | undefined): void {
   if (connections && Array.isArray(connections)) {
     connections.forEach(function (connection) {
       if (!redisConnections.containsConnection(connection)) {
-        let client = myUtils.createRedisClient(connection);
+        const client = myUtils.createRedisClient(connection);
         redisConnections.push(client);
         redisConnections.setUpConnection(client);
       }
     });
   }
-  return callback(null);
 }
 
-function startWebApp() {
-  let urlPrefix = config.get('server.urlPrefix');
-  console.log('No Save: ' + config.get('noSave'));
-  let appInstance = app(redisConnections);
+/** the address to open in a browser: default ip 0.0.0.0 and ipv6 equivalent cannot be opened with browser,
+ *  127.0.0.1 is used instead (may search for first non-localhost address of server instead...) */
+function browserAddress(): string {
+  const address = config.get<string>('server.address');
+  return address !== '0.0.0.0' && address !== '::' ? address : '127.0.0.1';
+}
 
-  appInstance.listen(config.get('server.port'), config.get('server.address'), function () {
-    console.log(`listening on ${config.get('server.address')}:${config.get('server.port')}`);
+function startWebApp(): void {
+  const urlPrefix = config.get<string>('server.urlPrefix');
+  console.log('No Save: ' + config.get<boolean>('noSave'));
+  const appInstance = app(redisConnections);
 
-    // default ip 0.0.0.0 and ipv6 equivalent cannot be opened with browser, need different one
-    // may search for first non-localhost address of server instead of 127.0.0.1...
-    let address = '127.0.0.1';
-    if (config.get('server.address') !== '0.0.0.0' && config.get('server.address') !== '::') {
-      address = config.get('server.address');
-    }
-    let msg = `access with browser at http://${address}:${config.get('server.port')}`;
+  appInstance.listen(config.get<number>('server.port'), config.get<string>('server.address'), function () {
+    console.log(`listening on ${config.get<string>('server.address')}:${config.get<number>('server.port')}`);
+
+    let msg = `access with browser at http://${browserAddress()}:${config.get<number>('server.port')}`;
     if (urlPrefix) {
       console.log(`using url prefix ${urlPrefix}`);
       msg += urlPrefix;

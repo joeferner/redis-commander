@@ -35,9 +35,12 @@ export interface ConnectionConfig {
   tls?: boolean | ConnectionOptions;
   sentinels?: ServerAddress[];
   sentinelName?: string;
-  sentinelUsername?: string;
+  /** null: no username (command line without --sentinel-username) */
+  sentinelUsername?: string | null;
   sentinelPassword?: string;
-  sentinelTLS?: boolean | ConnectionOptions;
+  sentinelTLS?: boolean | ConnectionOptions | undefined;
+  /** set by the command line with --sentinel-tls, saved with the connection (createRedisClient() uses sentinelTLS) */
+  enableTLSForSentinelMode?: boolean;
   clusters?: ServerAddress[];
   isCluster?: boolean;
   clusterScaleReads?: 'master' | 'slave' | 'all';
