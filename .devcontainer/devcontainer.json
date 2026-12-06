@@ -10,7 +10,7 @@
       "moby": false
     },
     // Helm for the chart in k8s/helm-chart (npm run helm-lint / helm-test, helm template, helm install);
-    // kubectl and minikube are not needed
+    // kubeconform and helm-docs are installed by the Dockerfile; kubectl and minikube are not needed
     "ghcr.io/devcontainers/features/kubectl-helm-minikube:1": {
       "version": "none",
       "helm": "latest",

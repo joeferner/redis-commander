@@ -25,7 +25,8 @@ write-up can be found in the following blog post from Austin Dewey [3]
 
 ## Tests
 
-The GitHub action `.github/workflows/chart-test.yml` checks the chart on every change:
+The GitHub action `.github/workflows/chart-test.yml` checks the chart on every change: (the devcontainer has helm, kubeconform
+and helm-docs to run them locally):
 
 * `ct lint` (chart-testing): helm lint, yamllint and the values schema - locally: `npm run helm-lint` (docker)
 * the README files are up to date: `.github/helm-docs.sh`

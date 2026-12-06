@@ -5,6 +5,7 @@
 #   KUBERNETES_VERSIONS="1.36.5 1.37.3" .github/kubeconform.sh
 set -euo pipefail
 
+# keep in sync with KUBECONFORM_VERSION in .devcontainer/Dockerfile
 KUBECONFORM_VERSION="0.8.0"
 KUBERNETES_VERSIONS="${KUBERNETES_VERSIONS:-master}"
 ROOT="$(git rev-parse --show-toplevel)"
@@ -21,7 +22,7 @@ VALUE_SETS=(
   "-f ${ROOT}/k8s/helm-chart/example-values-as-json.yaml"
 )
 
-# a kubeconform on the PATH is used, otherwise the linux amd64 release is downloaded
+# a kubeconform on the PATH (devcontainer) is used, otherwise the linux amd64 release is downloaded
 if command -v kubeconform > /dev/null; then
   KUBECONFORM="kubeconform"
 else
