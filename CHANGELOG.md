@@ -1,6 +1,8 @@
 # Redis-Commander CHANGELOG
 
 ## Next Version
+
+## Version 0.12.0
 #### Upgrade notes
 * Express 5: apps embedding redis-commander (`require("redis-commander")`) get an Express 5 app; query strings are parsed with the simple parser (`a[b]=1` is no longer an object)
 * node-config 5: config files named after `NODE_ENV` must start with it or follow the documented names (`local-<NODE_ENV>.json`, `<NODE_ENV>-<NODE_APP_INSTANCE>.json`, ...), a file like `preprod.json` is no longer loaded for `NODE_ENV=prod`; YAML config files need the `yaml` package installed instead of `js-yaml`
@@ -18,7 +20,6 @@
 * a server port already in use is reported with a short error message and exit code 1 instead of an uncaught exception
 * ioredis 5 → 6: the connections keep using RESP2 (ioredis 6 defaults to RESP3), idle connections send TCP keep-alive probes after 30 seconds
 * config 3 → 5, yargs 17 → 18, bcryptjs 2 → 3, inflection 1 → 3; the unused `dateformat` dependency is removed (its script was loaded by the page but never called)
-
 * releases: the GitHub Release has the SBOM of the npm package attached (`redis-commander-<version>.cdx.json`, CycloneDX, runtime dependencies only), the Docker images have SBOM and provenance attestations; `sbom.json` is no longer committed
 * helm chart checks in CI: Helm 4, chart-testing 3.15, helm-docs 1.15, `kubeconform` instead of `kubeval` for Kubernetes 1.34 to 1.37 (`npm run helm-test`), the chart is installed on kind clusters with a Redis and checked (healthcheck, Redis connection, `helm test`); the published chart of a release is pulled from the OCI registry and the helm repo and checked; the chart is published with Helm 4
 
