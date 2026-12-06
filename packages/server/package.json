@@ -29,7 +29,7 @@
     "bcryptjs": "2.4.3",
     "clipboard": "2.0.11",
     "cmdparser": "0.1.0",
-    "config": "3.3.12",
+    "config": "5.0.1",
     "dateformat": "3.0.3",
     "ejs": "3.1.10",
     "express": "5.3.0",
