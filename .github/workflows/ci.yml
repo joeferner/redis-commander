@@ -68,6 +68,10 @@ jobs:
             || { echo "::error::packages/server/web/static/scripts/vendor.js is out of date, run 'npm run build' and commit it"; exit 1; }
       - name: Audit production dependencies
         run: npm audit --omit=dev
+      # the release workflow attaches it to the GitHub Release, fail here instead of during a release
+      - name: Generate the SBOM
+        if: matrix.node == 24
+        run: npm run sbom
 
   e2e:
     name: E2E tests (Playwright)

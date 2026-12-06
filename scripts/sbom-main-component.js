@@ -1,7 +1,7 @@
 // cyclonedx-npm run at the workspace root describes the private workspace root as main component
 // and the published package (packages/server, "redis-commander") as one of its components.
-// Make the published package the main component of sbom.json again.
-// Usage: node scripts/sbom-main-component.js sbom.json
+// Make the published package the main component of the SBOM again.
+// Usage: node scripts/sbom-main-component.js sbom.cdx.json
 
 import fs from 'fs';
 

@@ -4,6 +4,7 @@ name: Docker publish
 # - push to master: "latest"
 # - called from release.yml for a version tag: "<version>", "<major.minor>", "<major>" and "latest"
 #   (prerelease versions such as 1.0.0-beta.1 only get the "<version>" tag)
+# Each image has SBOM and provenance attestations, see docs/releasing.md.
 
 on:
   push:
@@ -94,3 +95,7 @@ jobs:
           platforms: linux/amd64,linux/arm/v7,linux/arm64
           push: true
           tags: ${{ steps.prep.outputs.tags }}
+          # attestations stored with the image in the registry: SBOM of the image (packages of the base image
+          # and node_modules) and SLSA provenance (how and from which commit it was built)
+          sbom: true
+          provenance: mode=max

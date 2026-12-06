@@ -4,7 +4,7 @@ name: Release
 #   1. verify  - tag matches packages/server/package.json, tests pass, CHANGELOG has a section for the version
 #   2. docker  - build and push multi-arch images to ghcr.io (version, minor, major and latest tags)
 #   3. npm     - publish to npmjs.com with trusted publishing (OIDC, no token) and provenance
-#   4. release - create the GitHub Release with the CHANGELOG section as notes
+#   4. release - create the GitHub Release with the CHANGELOG section as notes and the SBOM (CycloneDX) attached
 #   5. helm    - publish the Helm chart (ghcr.io OCI, release asset, helm repo index on gh-pages)
 # See docs/releasing.md.
 
@@ -105,6 +105,17 @@ jobs:
       contents: write
     steps:
       - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - name: Generate the SBOM of the npm package (CycloneDX, runtime dependencies)
+        env:
+          VERSION: ${{ needs.verify.outputs.version }}
+        run: |
+          npm run sbom
+          mv sbom.cdx.json "redis-commander-${VERSION}.cdx.json"
       - name: Create GitHub Release
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -115,7 +126,7 @@ jobs:
           if [[ "${{ needs.verify.outputs.prerelease }}" == "true" ]]; then
             args+=(--prerelease)
           fi
-          gh release create "$GITHUB_REF_NAME" "${args[@]}"
+          gh release create "$GITHUB_REF_NAME" "${args[@]}" "redis-commander-${VERSION}.cdx.json"
 
   helm:
     name: Helm chart
