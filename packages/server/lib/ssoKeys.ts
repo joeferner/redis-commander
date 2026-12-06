@@ -16,6 +16,23 @@ import https from 'https';
 import crypto from 'crypto';
 
 import config from 'config';
+import type { JwtHeader, SigningKeyCallback } from 'jsonwebtoken';
+
+/** a key of a JSON Web Key Set, with the fields checked here */
+interface Jwk extends crypto.JsonWebKey {
+  kid?: string;
+}
+
+/** a public key of the key set and its id */
+interface KeyEntry {
+  kid: string | undefined;
+  key: crypto.KeyObject;
+}
+
+/** message of an error for log and error messages (lib/util.ts imports this module, not the other way) */
+function errorMessage(err: unknown): string {
+  return err instanceof Error ? err.message : String(err);
+}
 
 /** timeout in milliseconds for a single http request to the JWKS endpoint */
 const JWKS_REQUEST_TIMEOUT = 5000;
@@ -27,22 +44,20 @@ const JWKS_MIN_REFRESH_INTERVAL = 30000;
 /** host names allowed to serve the JWKS via unencrypted http without "sso.jwksAllowInsecureHttp" */
 const LOCAL_HOSTS = ['localhost', '127.0.0.1', '[::1]'];
 
-/** @type {JwksClient|null} */
-let jwksClient = null;
-/** @type {crypto.KeyObject|null} */
-let staticPublicKey = null;
+let jwksClient: JwksClient | null = null;
+let staticPublicKey: crypto.KeyObject | null = null;
 
 /** Check if the given url may be used to download the JSON Web Key Set.
  *  https is always allowed. Unencrypted http is only allowed for local hosts (testing) or if
  *  explicitly enabled, because anybody able to modify the answer could inject own keys and
  *  sign tokens accepted for login.
  *
- *  @param {string} uri url of the JWKS endpoint
- *  @param {boolean} allowInsecureHttp true to allow http for every host
- *  @return {string|null} error message if the url must not be used, null if it is ok
+ *  @param uri url of the JWKS endpoint
+ *  @param allowInsecureHttp true to allow http for every host
+ *  @return error message if the url must not be used, null if it is ok
  */
-function checkJwksUri(uri, allowInsecureHttp) {
-  let url;
+function checkJwksUri(uri: string, allowInsecureHttp: boolean): string | null {
+  let url: URL;
   try {
     url = new URL(uri);
   } catch {
@@ -59,11 +74,11 @@ function checkJwksUri(uri, allowInsecureHttp) {
 
 /** Download a json document via http or https
  *
- *  @param {string} uri url to fetch the document from
- *  @return {Promise<object>} parsed json document
+ *  @param uri url to fetch the document from
+ *  @return parsed json document
  *  @private
  */
-function fetchJson(uri) {
+function fetchJson(uri: string): Promise<unknown> {
   return new Promise(function (resolve, reject) {
     const target = new URL(uri);
     const client = target.protocol === 'http:' ? http : https;
@@ -73,11 +88,12 @@ function fetchJson(uri) {
       function (res) {
         if (res.statusCode !== 200) {
           res.resume();
-          return reject(new Error(`request to ${uri} returned http status ${res.statusCode}`));
+          reject(new Error(`request to ${uri} returned http status ${res.statusCode}`));
+          return;
         }
         let body = '';
         res.setEncoding('utf8');
-        res.on('data', function (chunk) {
+        res.on('data', function (chunk: string) {
           body += chunk;
           if (body.length > JWKS_MAX_RESPONSE_SIZE) {
             req.destroy(new Error(`answer from ${uri} is bigger than the allowed ${JWKS_MAX_RESPONSE_SIZE} bytes`));
@@ -85,9 +101,9 @@ function fetchJson(uri) {
         });
         res.on('end', function () {
           try {
-            resolve(JSON.parse(body));
+            resolve(JSON.parse(body) as unknown);
           } catch (e) {
-            reject(new Error(`answer from ${uri} is no valid json - ${e.message}`));
+            reject(new Error(`answer from ${uri} is no valid json - ${errorMessage(e)}`, { cause: e }));
           }
         });
       },
@@ -102,17 +118,18 @@ function fetchJson(uri) {
 /** Convert a JSON Web Key Set document into a list of public keys usable to verify signatures.
  *  Keys not usable for signature validation are skipped.
  *
- *  @param {object} jwks parsed JSON Web Key Set document
- *  @param {string} uri url the document was downloaded from, used for log messages only
- *  @return {Array<{kid: string, key: crypto.KeyObject}>}
+ *  @param jwks parsed JSON Web Key Set document
+ *  @param uri url the document was downloaded from, used for log messages only
+ *  @return the usable keys with their ids
  *  @private
  */
-function parseJwks(jwks, uri) {
-  if (!jwks || !Array.isArray(jwks.keys)) {
+function parseJwks(jwks: unknown, uri: string): KeyEntry[] {
+  const jwkList = (jwks as { keys?: unknown } | null)?.keys;
+  if (!Array.isArray(jwkList)) {
     throw new Error(`document from ${uri} contains no "keys" list`);
   }
-  let keys = [];
-  jwks.keys.forEach(function (jwk) {
+  const keys: KeyEntry[] = [];
+  (jwkList as (Jwk | null)[]).forEach(function (jwk) {
     // "oct" keys are shared secrets and must never be accepted from a public key endpoint
     if (!jwk || jwk.kty === 'oct') return;
     if (jwk.use && jwk.use !== 'sig') return;
@@ -120,7 +137,7 @@ function parseJwks(jwks, uri) {
     try {
       keys.push({ kid: jwk.kid, key: crypto.createPublicKey({ key: jwk, format: 'jwk' }) });
     } catch (e) {
-      console.warn(`Ignoring unusable key "${jwk.kid}" from ${uri} - ${e.message}`);
+      console.warn(`Ignoring unusable key "${jwk.kid}" from ${uri} - ${errorMessage(e)}`);
     }
   });
   if (keys.length === 0) {
@@ -131,10 +148,21 @@ function parseJwks(jwks, uri) {
 
 /** Client to download and cache the public keys published at a JSON Web Key Set endpoint */
 class JwksClient {
-  /** @param {string} uri url of the JWKS endpoint
-   *  @param {number} cacheMaxAge time in seconds downloaded keys are used before refreshing them
+  uri: string;
+  /** time in milliseconds downloaded keys are used before refreshing them */
+  cacheMaxAge: number;
+  keys: KeyEntry[];
+  /** time of the last successful download (Date.now()) */
+  lastSuccess: number;
+  /** time of the last download attempt (Date.now()) */
+  lastRequest: number;
+  lastRequestFailed: boolean;
+  pendingRequest: Promise<void> | null;
+
+  /** @param uri url of the JWKS endpoint
+   *  @param cacheMaxAge time in seconds downloaded keys are used before refreshing them
    */
-  constructor(uri, cacheMaxAge) {
+  constructor(uri: string, cacheMaxAge: number) {
     this.uri = uri;
     this.cacheMaxAge = (cacheMaxAge > 0 ? cacheMaxAge : 0) * 1000;
     this.keys = [];
@@ -147,22 +175,18 @@ class JwksClient {
   /** Get the cached public key with the given key id.
    *  Tokens without key id can only be resolved if the key set contains a single key.
    *
-   *  @param {string} [kid] key id to search for
-   *  @return {crypto.KeyObject|null}
+   *  @param kid key id to search for
    */
-  findKey(kid) {
+  findKey(kid?: string | null): crypto.KeyObject | null {
     if (kid) {
       const entry = this.keys.find((item) => item.kid === kid);
       return entry ? entry.key : null;
     }
-    return this.keys.length === 1 ? this.keys[0].key : null;
+    return this.keys.length === 1 ? (this.keys[0]?.key ?? null) : null;
   }
 
-  /** Download the key set from the JWKS endpoint, running requests are reused
-   *
-   *  @return {Promise<void>}
-   */
-  refresh() {
+  /** Download the key set from the JWKS endpoint, running requests are reused */
+  refresh(): Promise<void> {
     if (!this.pendingRequest) {
       this.lastRequest = Date.now();
       this.pendingRequest = fetchJson(this.uri)
@@ -172,10 +196,10 @@ class JwksClient {
           this.lastRequestFailed = false;
           this.pendingRequest = null;
         })
-        .catch((err) => {
+        .catch((err: unknown) => {
           this.pendingRequest = null;
           this.lastRequestFailed = true;
-          throw new Error(`Cannot load JSON Web Key Set - ${err.message}`);
+          throw new Error(`Cannot load JSON Web Key Set - ${errorMessage(err)}`, { cause: err });
         });
     }
     return this.pendingRequest;
@@ -183,10 +207,9 @@ class JwksClient {
 
   /** Get the public key with the given key id, downloading the key set if needed
    *
-   *  @param {string} [kid] key id from the token header, may be empty
-   *  @return {Promise<crypto.KeyObject>}
+   *  @param kid key id from the token header, may be empty
    */
-  getSigningKey(kid) {
+  getSigningKey(kid?: string | null): Promise<crypto.KeyObject> {
     const cachedKey = this.findKey(kid);
     if (cachedKey && Date.now() - this.lastSuccess < this.cacheMaxAge) {
       return Promise.resolve(cachedKey);
@@ -213,10 +236,10 @@ class JwksClient {
         if (!key) throw new Error(`no key with id "${kid || ''}" found at ${this.uri}`);
         return key;
       },
-      (err) => {
+      (err: unknown) => {
         // keep on working with outdated keys as long as possible if endpoint is not reachable
         if (cachedKey) {
-          console.warn(`${err.message} - using cached key`);
+          console.warn(`${errorMessage(err)} - using cached key`);
           return cachedKey;
         }
         throw err;
@@ -227,10 +250,9 @@ class JwksClient {
 
 /** Load a public key either given as PEM encoded string or as name of a file containing it
  *
- *  @param {string} keyOrFilename PEM encoded public key or name of a file with the key inside
- *  @return {crypto.KeyObject}
+ *  @param keyOrFilename PEM encoded public key or name of a file with the key inside
  */
-function loadPublicKey(keyOrFilename) {
+function loadPublicKey(keyOrFilename: string): crypto.KeyObject {
   const pem = /^\s*-----BEGIN /.test(keyOrFilename) ? keyOrFilename : fs.readFileSync(keyOrFilename, 'utf8');
   return crypto.createPublicKey(pem);
 }
@@ -239,35 +261,37 @@ function loadPublicKey(keyOrFilename) {
  *  Parameters and behaviour of this function match the "getKey" callback supported by the
  *  jsonwebtoken module and it can be used as "secretOrPublicKey" param of jwt.verify().
  *
- *  @param {object} header decoded header of the token to validate
- *  @param {function} callback called with the key to use or an error
+ *  @param header decoded header of the token to validate
+ *  @param callback called with the key to use or an error
  */
-function ssoKeyResolver(header, callback) {
+function ssoKeyResolver(header: JwtHeader | undefined, callback: SigningKeyCallback): void {
   Promise.resolve()
-    .then(function () {
-      if (config.get('sso.jwksUri')) {
+    .then(function (): Promise<crypto.KeyObject> | crypto.KeyObject | string {
+      const jwksUri = config.get<string>('sso.jwksUri');
+      if (jwksUri) {
         if (!jwksClient) {
           // checked on startup already, repeated here to never download keys via an unsafe url
-          const uriError = checkJwksUri(config.get('sso.jwksUri'), config.get('sso.jwksAllowInsecureHttp'));
+          const uriError = checkJwksUri(jwksUri, config.get<boolean>('sso.jwksAllowInsecureHttp'));
           if (uriError) throw new Error(`Config key "sso.jwksUri" - ${uriError}`);
-          jwksClient = new JwksClient(config.get('sso.jwksUri'), config.get('sso.jwksCacheMaxAge'));
+          jwksClient = new JwksClient(jwksUri, config.get<number>('sso.jwksCacheMaxAge'));
         }
         return jwksClient.getSigningKey(header ? header.kid : null);
       }
-      if (config.get('sso.jwtPublicKey')) {
-        if (!staticPublicKey) staticPublicKey = loadPublicKey(config.get('sso.jwtPublicKey'));
+      const jwtPublicKey = config.get<string>('sso.jwtPublicKey');
+      if (jwtPublicKey) {
+        if (!staticPublicKey) staticPublicKey = loadPublicKey(jwtPublicKey);
         return staticPublicKey;
       }
-      return config.get('sso.jwtSharedSecret');
+      return config.get<string>('sso.jwtSharedSecret');
     })
     .then(
       (key) => callback(null, key),
-      (err) => callback(err),
+      (err: unknown) => callback(err instanceof Error ? err : new Error(String(err))),
     );
 }
 
 /** Drop all cached keys, needed for unit tests changing the configuration at runtime */
-function resetKeyCache() {
+function resetKeyCache(): void {
   jwksClient = null;
   staticPublicKey = null;
 }

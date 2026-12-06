@@ -20,8 +20,22 @@
  */
 
 import { parseCommands, quote } from '@redis-commander/shared';
+import { Cluster, type Redis } from 'ioredis';
 
-const EXPORT_TYPES = ['redis', 'dump-base64', 'json'];
+/** an ioredis client or cluster */
+type RedisClient = Redis | Cluster;
+
+/** the export formats */
+type ExportType = 'redis' | 'dump-base64' | 'json';
+
+/** the result of an import */
+interface ImportReport {
+  inserted: number;
+  errors: number;
+  errorMsgs: string[];
+}
+
+const EXPORT_TYPES: readonly string[] = ['redis', 'dump-base64', 'json'];
 
 const IMPORT_COMMANDS = new Set([
   'SET',
@@ -46,114 +60,129 @@ const SCAN_COUNT = 1000;
 const IMPORT_CHUNK_SIZE = 1000;
 const MAX_ERROR_MESSAGES = 100;
 
-/** @returns {Array} the connection itself or the master nodes of a cluster */
-function masterNodes(redis) {
-  return redis.isCluster ? redis.nodes('master') : [redis];
+/** a command sent via callBuffer(), its reply with the type T the caller expects */
+async function call<T>(redis: RedisClient, command: string, ...args: (string | number | Buffer)[]): Promise<T> {
+  return (await redis.callBuffer(command, ...args)) as T;
 }
 
-function escapeGlob(str) {
+/** @returns the connection itself or the master nodes of a cluster */
+function masterNodes(redis: RedisClient): Redis[] {
+  return redis instanceof Cluster ? redis.nodes('master') : [redis];
+}
+
+function escapeGlob(str: string): string {
   return str.replace(/[*?[\]\\]/g, '\\$&');
 }
 
-function pairs(list) {
-  const result = [];
-  for (let i = 0; i < list.length; i += 2) result.push([list[i], list[i + 1]]);
+function pairs<T>(list: T[]): [T, T][] {
+  const result: [T, T][] = [];
+  for (let i = 0; i < list.length; i += 2) result.push([list[i] as T, list[i + 1] as T]);
   return result;
 }
 
-async function dumpLine(redis, key) {
-  const [pttl, dump] = await Promise.all([redis.callBuffer('PTTL', key), redis.callBuffer('DUMP', key)]);
+const toStrings = (list: Buffer[]): string[] => list.map((v) => v.toString());
+
+async function dumpLine(redis: RedisClient, key: Buffer): Promise<string | null> {
+  const [pttl, dump] = await Promise.all([call<number>(redis, 'PTTL', key), call<Buffer | null>(redis, 'DUMP', key)]);
   if (dump === null) return null;
   return `RESTOREB64 ${quote(key)} ${pttl > 0 ? pttl : 0} "${dump.toString('base64')}"\n`;
 }
 
-async function redisLines(redis, key) {
-  const type = (await redis.callBuffer('TYPE', key)).toString();
+async function redisLines(redis: RedisClient, key: Buffer): Promise<string | null> {
+  const type = (await call<Buffer>(redis, 'TYPE', key)).toString();
   const k = quote(key);
-  let lines;
+  let lines: string[];
   switch (type) {
     case 'none':
       return null;
     case 'string':
-      lines = [`SET ${k} ${quote(await redis.callBuffer('GET', key))}`];
+      lines = [`SET ${k} ${quote(await call<Buffer>(redis, 'GET', key))}`];
       break;
     case 'list':
-      lines = (await redis.callBuffer('LRANGE', key, 0, -1)).map((v) => `RPUSH ${k} ${quote(v)}`);
+      lines = (await call<Buffer[]>(redis, 'LRANGE', key, 0, -1)).map((v) => `RPUSH ${k} ${quote(v)}`);
       break;
     case 'set':
-      lines = (await redis.callBuffer('SMEMBERS', key)).map((m) => `SADD ${k} ${quote(m)}`);
+      lines = (await call<Buffer[]>(redis, 'SMEMBERS', key)).map((m) => `SADD ${k} ${quote(m)}`);
       break;
     case 'zset':
-      lines = pairs(await redis.callBuffer('ZRANGE', key, 0, -1, 'WITHSCORES')).map(
-        ([member, score]) => `ZADD ${k} ${score} ${quote(member)}`,
+      lines = pairs(await call<Buffer[]>(redis, 'ZRANGE', key, 0, -1, 'WITHSCORES')).map(
+        ([member, score]) => `ZADD ${k} ${score.toString()} ${quote(member)}`,
       );
       break;
     case 'hash':
-      lines = pairs(await redis.callBuffer('HGETALL', key)).map(([f, v]) => `HSET ${k} ${quote(f)} ${quote(v)}`);
+      lines = pairs(await call<Buffer[]>(redis, 'HGETALL', key)).map(([f, v]) => `HSET ${k} ${quote(f)} ${quote(v)}`);
       break;
     case 'stream':
-      lines = (await redis.callBuffer('XRANGE', key, '-', '+')).map(
-        ([id, fields]) => `XADD ${k} ${id} ${fields.map(quote).join(' ')}`,
+      lines = (await call<[Buffer, Buffer[]][]>(redis, 'XRANGE', key, '-', '+')).map(
+        ([id, fields]) => `XADD ${k} ${id.toString()} ${fields.map((f) => quote(f)).join(' ')}`,
       );
       break;
     case 'ReJSON-RL':
-      lines = [`JSON.SET ${k} $ ${quote(await redis.callBuffer('JSON.GET', key))}`];
+      lines = [`JSON.SET ${k} $ ${quote(await call<Buffer>(redis, 'JSON.GET', key))}`];
       break;
     default:
       // module types without a command to write them
       return dumpLine(redis, key);
   }
-  const pttl = await redis.callBuffer('PTTL', key);
+  const pttl = await call<number>(redis, 'PTTL', key);
   if (pttl > 0) lines.push(`PEXPIRE ${k} ${pttl}`);
   return lines.join('\n') + '\n';
 }
 
-async function jsonValue(redis, key) {
-  const type = (await redis.callBuffer('TYPE', key)).toString();
-  const toStrings = (list) => list.map((v) => v.toString());
+async function jsonValue(redis: RedisClient, key: Buffer): Promise<unknown> {
+  const type = (await call<Buffer>(redis, 'TYPE', key)).toString();
   switch (type) {
     case 'string':
-      return (await redis.callBuffer('GET', key))?.toString();
+      return (await call<Buffer | null>(redis, 'GET', key))?.toString();
     case 'list':
-      return toStrings(await redis.callBuffer('LRANGE', key, 0, -1));
+      return toStrings(await call<Buffer[]>(redis, 'LRANGE', key, 0, -1));
     case 'set':
-      return toStrings(await redis.callBuffer('SMEMBERS', key));
+      return toStrings(await call<Buffer[]>(redis, 'SMEMBERS', key));
     case 'zset':
-      return toStrings(await redis.callBuffer('ZRANGE', key, 0, -1));
+      return toStrings(await call<Buffer[]>(redis, 'ZRANGE', key, 0, -1));
     case 'hash':
-      return Object.fromEntries(pairs(toStrings(await redis.callBuffer('HGETALL', key))));
+      return Object.fromEntries(pairs(toStrings(await call<Buffer[]>(redis, 'HGETALL', key))));
     case 'stream':
-      return (await redis.callBuffer('XRANGE', key, '-', '+')).map(([id, fields]) => ({
+      return (await call<[Buffer, Buffer[]][]>(redis, 'XRANGE', key, '-', '+')).map(([id, fields]) => ({
         id: id.toString(),
         data: Object.fromEntries(pairs(toStrings(fields))),
       }));
     case 'ReJSON-RL':
-      return JSON.parse((await redis.callBuffer('JSON.GET', key)).toString());
+      return JSON.parse((await call<Buffer>(redis, 'JSON.GET', key)).toString()) as unknown;
     default:
       return undefined;
   }
 }
 
-async function jsonEntry(redis, key) {
+async function jsonEntry(redis: RedisClient, key: Buffer): Promise<string | null> {
   const value = await jsonValue(redis, key);
   return value === undefined ? null : `${JSON.stringify(key.toString())}:${JSON.stringify(value)}`;
 }
 
+const EXPORT_KEY: Record<ExportType, (redis: RedisClient, key: Buffer) => Promise<string | null>> = {
+  redis: redisLines,
+  'dump-base64': dumpLine,
+  json: jsonEntry,
+};
+
 /**
  * Export all keys starting with keyPrefix.
  *
- * @param {object} redis ioredis client or cluster
- * @param {{type?: string, keyPrefix?: string}} options
- * @returns {AsyncGenerator<string>} chunks of the export, nothing is sent to Redis before the first read
+ * @param redis ioredis client or cluster
+ * @param options
+ * @returns chunks of the export, nothing is sent to Redis before the first read
  */
-async function* exportData(redis, { type = 'redis', keyPrefix = '' } = {}) {
+async function* exportData(
+  redis: RedisClient,
+  { type = 'redis', keyPrefix = '' }: { type?: string; keyPrefix?: string } = {},
+): AsyncGenerator<string> {
   if (!EXPORT_TYPES.includes(type)) throw new Error(`Unknown export type "${type}"`);
-  const exportKey = { redis: redisLines, 'dump-base64': dumpLine, json: jsonEntry }[type];
+  const exportKey = EXPORT_KEY[type as ExportType];
   const match = escapeGlob(keyPrefix) + '*';
   let first = true;
 
   for (const node of masterNodes(redis)) {
-    for await (const keys of node.scanBufferStream({ match, count: SCAN_COUNT })) {
+    for await (const keys of node.scanBufferStream({ match, count: SCAN_COUNT }) as AsyncIterable<Buffer[]>) {
       const chunks = await Promise.all(keys.map((key) => exportKey(redis, key)));
       for (const chunk of chunks) {
         if (chunk === null) continue; // deleted meanwhile, or not exported
@@ -173,14 +202,17 @@ async function* exportData(redis, { type = 'redis', keyPrefix = '' } = {}) {
  * Import Redis commands, one per line. Only commands that write data are allowed. Lines with errors
  * are counted and reported, the other lines are still imported.
  *
- * @param {object} redis ioredis client or cluster
- * @param {string} text
- * @param {{clear?: boolean}} options clear: flush the database before the import
- * @returns {Promise<{inserted: number, errors: number, errorMsgs: string[]}>}
+ * @param redis ioredis client or cluster
+ * @param text
+ * @param options clear: flush the database before the import
  */
-async function importData(redis, text, { clear = false } = {}) {
+async function importData(
+  redis: RedisClient,
+  text: string,
+  { clear = false }: { clear?: boolean } = {},
+): Promise<ImportReport> {
   const commands = parseCommands(text);
-  const errors = [];
+  const errors: string[] = [];
   let inserted = 0;
 
   if (clear) await Promise.all(masterNodes(redis).map((node) => node.flushdb()));
@@ -192,20 +224,22 @@ async function importData(redis, text, { clear = false } = {}) {
       chunk.map(async (cmd) => {
         if (cmd.error) throw new Error(cmd.error);
         // as Buffer (same memory): ioredis sends other Uint8Arrays as text
-        let [name, ...args] = cmd.args.map((arg) => Buffer.from(arg.buffer, arg.byteOffset, arg.byteLength));
-        name = name.toString().toUpperCase();
+        const [nameArg, ...args] = (cmd.args ?? []).map((arg) =>
+          Buffer.from(arg.buffer, arg.byteOffset, arg.byteLength),
+        );
+        let name = (nameArg ?? '').toString().toUpperCase();
         if (!IMPORT_COMMANDS.has(name)) throw new Error(`command "${name}" is not allowed in an import`);
         if (name === 'RESTOREB64') {
           if (args.length < 3) throw new Error('RESTOREB64 needs key, ttl and data');
           name = 'RESTORE';
-          args[2] = Buffer.from(args[2].toString(), 'base64');
+          args[2] = Buffer.from((args[2] as Buffer).toString(), 'base64');
         }
         return redis.callBuffer(name, ...args);
       }),
     );
     results.forEach((result, idx) => {
       if (result.status === 'fulfilled') inserted++;
-      else errors.push(`line ${chunk[idx].line}: ${result.reason.message}`);
+      else errors.push(`line ${chunk[idx]?.line}: ${(result.reason as Error).message}`);
     });
   }
 
