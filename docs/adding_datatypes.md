@@ -19,12 +19,15 @@ This guide assumes Redis returns a new unique type.
    and point to your own icon for the given new type.
 4. modify file `packages/server/web/static/scripts/redisCommander.js` the methods `loadKey()`, add another case to the `switch(keyData.type).
    The method called here should render the new template with given data.
-5. modify `packages/server/lib/routes/apiv1.js` method `getKeyDetails()` and add handling of new
-   datatype to switch expression. The new getDetails method must fetch all data displayed
-   at the EJS template together with the TTL field.
+5. add a service for the new type in `packages/server/lib/services` (one file per type, like
+   `stream.ts`) with the functions reading and writing the data. Services get the connection and
+   plain values and return plain data; they know nothing about requests and responses.
    For unsupported commands in "ioredis" library the `redisConnection.call('COMMAND', arguments)`
    syntax should be used.
-6. Update README and CHANGELOG to mention new support.
+6. modify `packages/server/lib/routes/apiv1.ts` method `getKeyDetails()` and add handling of new
+   datatype to switch expression. The new getDetails method calls the service to fetch all data
+   displayed at the EJS template and sends them together with the TTL field.
+7. Update README and CHANGELOG to mention new support.
 
 ### Add new data for this type
 
@@ -37,8 +40,9 @@ It does not allow modification of existing data.
    type selection can be found in `packages/server/web/static/scripts/redisCommander.js` at method `setupAddKeyButton()`.
 2. Add server-side code to add new key data. On submit of the form inside the browser it calls
    the browser method `addNewKey()` which in turn post the data to the server, triggering the
-   method `saveKey()` from `packages/server/lib/routes/apiv1.js`. Add new data type to the `switch (type)` part here.
-3. Add new "post", "put" routes to "apiv1.js" file for more explicit datatype support.
+   method `saveKey()` from `packages/server/lib/routes/apiv1.ts`. Add new data type to the `switch (type)` part
+   here, it calls the function of the service writing the data.
+3. Add new "post", "put" routes to "apiv1.ts" file for more explicit datatype support.
 4. Update README and CHANGELOG to mention new support.
 
 ### Delete data for this type
@@ -50,7 +54,7 @@ out-of-the box via
    located under `packages/server/web/static/templates`. This button should trigger the `deleteKey()`.
 2. Make sure the client template only renders the button if not in read-only mode
    (template variable `redisReadOnly` is not true)
-3. To allow deletion via "delete" route add them to the "apiv1.js" file.
+3. To allow deletion via "delete" route add them to the "apiv1.ts" file.
    This can be done together with the Modify data implementation.
 4. Update README and CHANGELOG to mention new support.
 
@@ -74,5 +78,5 @@ out-of-the box via
    form to the update/modify method non server (similiar to `removeXSetMember()` in
    `packages/server/web/static/scripts/redisCommander.js`)
 6. Include all new modals at the end of the file `packages/server/web/views/layout.ejs` beneath the other modals.
-7. Add new "post" routes to "apiv1.js" file for more explicit datatype support.
+7. Add new "post" routes to "apiv1.ts" file for more explicit datatype support.
 8. Update README and CHANGELOG to mention new support.

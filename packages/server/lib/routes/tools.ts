@@ -7,7 +7,7 @@
 import config from 'config';
 import express, { type NextFunction, type Request, type Response, type Router } from 'express';
 import { once } from 'events';
-import * as redisDump from '../redisDump.js';
+import * as importExport from '../services/importExport.js';
 import * as middlewares from '../express/middlewares.js';
 import { errorMessage } from '../util.js';
 
@@ -40,11 +40,11 @@ export default function (): Router {
    */
   async function exportData(req: Request, res: Response): Promise<void> {
     const exportType: unknown = req.query['type'] || 'redis';
-    if (typeof exportType !== 'string' || !redisDump.EXPORT_TYPES.includes(exportType)) {
+    if (typeof exportType !== 'string' || !importExport.EXPORT_TYPES.includes(exportType)) {
       res.status(400).end(`Unknown export type "${String(exportType)}"`);
       return;
     }
-    const chunks = redisDump.exportData(middlewares.connectionLocals(res).connection, {
+    const chunks = importExport.exportData(middlewares.connectionLocals(res).connection, {
       type: exportType,
       keyPrefix: middlewares.queryString(req, 'keyPrefix') ?? '',
     });
@@ -79,7 +79,7 @@ export default function (): Router {
       return;
     }
     try {
-      const report = await redisDump.importData(middlewares.connectionLocals(res).connection, body['data'], {
+      const report = await importExport.importData(middlewares.connectionLocals(res).connection, body['data'], {
         clear: [true, '1', 'true', 'on'].includes(body['clear'] as boolean | string),
       });
       res.json({ ...report, status: report.errors ? 'FAIL' : 'OK' });
