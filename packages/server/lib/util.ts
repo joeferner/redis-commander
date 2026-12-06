@@ -492,7 +492,11 @@ function validateConfig(): void {
     const clustersKey = 'connections.' + index + '.clusters';
     if (c.has(sentinelsKey) && c.get<unknown>(sentinelsKey)) {
       try {
-        configUtil.setPath(c, sentinelsKey.split('.'), parseRedisServerList(sentinelsKey, c.get<unknown>(sentinelsKey)));
+        configUtil.setPath(
+          c,
+          sentinelsKey.split('.'),
+          parseRedisServerList(sentinelsKey, c.get<unknown>(sentinelsKey)),
+        );
       } catch (e) {
         hasError(errorMessage(e));
       }
