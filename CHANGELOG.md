@@ -4,12 +4,13 @@
 #### Upgrade notes
 * the code is ES modules now (`"type": "module"`): `require("redis-commander")` needs Node.js 22.12 or newer and returns the module, the app function is its `default` export
 * pm2: the config file in the repository is renamed from `ecosystem.config.js` to `ecosystem.config.cjs`
-* the npm package and the Docker image contain the server compiled by `tsc` in `build/lib/` instead of `lib/`; `bin/redis-commander.js`, `bin/healthcheck.js` and `bin/bcrypt-password.js` stay at their paths, `require("redis-commander")` loads `build/lib/app.js`
+* the npm package and the Docker image contain the built server in `build/` instead of `lib/`; `bin/redis-commander.js`, `bin/healthcheck.js` and `bin/bcrypt-password.js` stay at their paths, `require("redis-commander")` loads `build/lib/app.js`
 
 #### Enhancements
-* Docker image: built in two stages, the server is compiled in the first one; the image contains only the files of the app (`bin`, `build/lib`, `config`, `web`, the Docker scripts and the production dependencies), no longer the source, docs, tests and other repository files; `bin`, `config` and `web` keep their paths
+* Docker image: built in two stages, the server is compiled in the first one; the image contains only the files of the app (`bin`, `build`, `config`, `web`, the Docker scripts and the production dependencies), no longer the source, docs, tests and other repository files; `bin`, `config` and `web` keep their paths
 
 #### Bugfixes
+* web CLI: a backslash at the end of a command added the text "undefined" to the last argument
 * http auth sign-in: text typed into the password field while the sign-in dialog was still fading in landed in the username field
 
 ## Version 0.10.0

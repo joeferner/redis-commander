@@ -2,11 +2,12 @@
   "extends": "../../tsconfig.base.json",
   "compilerOptions": {
     "composite": true,
+    // type checks only, esbuild builds the server (build-server.js)
+    "noEmit": true,
     "rootDir": ".",
-    "outDir": "build",
-    // inside build: deleting build forces a full rebuild
+    // inside build: deleting build forces a full type check
     "tsBuildInfoFile": "build/tsconfig.tsbuildinfo",
-    // the server is still JavaScript: compiled as is, type checks apply to the files converted to TypeScript
+    // the server is still JavaScript: the type checks apply to the files converted to TypeScript
     "allowJs": true,
     "checkJs": false,
     // covenix controllers (Phase 4)

@@ -9,76 +9,6 @@ import * as ssoKeys from './ssoKeys.js';
 import prepareIoredis from './ioredis-stream.js';
 prepareIoredis();
 
-function split(str) {
-  let results = [];
-  let word = '';
-  let validWord;
-  for (let i = 0; i < str.length;) {
-    if (/\s/.test(str[i])) {
-      //Skips spaces.
-      while (i < str.length && /\s/.test(str[i])) {
-        i++;
-      }
-      results.push(word);
-      word = '';
-      validWord = false;
-      continue;
-    }
-
-    if (str[i] === '"') {
-      i++;
-      while (i < str.length) {
-        if (str[i] === '"') {
-          validWord = true;
-          break;
-        }
-
-        if (str[i] === '\\') {
-          i++;
-          word += str[i++];
-          continue;
-        }
-
-        word += str[i++];
-      }
-      i++;
-      continue;
-    }
-
-    if (str[i] === "'") {
-      i++;
-      while (i < str.length) {
-        if (str[i] === "'") {
-          validWord = true;
-          break;
-        }
-
-        if (str[i] === '\\') {
-          i++;
-          word += str[i++];
-          continue;
-        }
-
-        word += str[i++];
-      }
-      i++;
-      continue;
-    }
-
-    if (str[i] === '\\') {
-      i++;
-      word += str[i++];
-      continue;
-    }
-    validWord = true;
-    word += str[i++];
-  }
-  if (validWord) {
-    results.push(word);
-  }
-  return results;
-}
-
 function distinct(items) {
   let hash = {};
   items.forEach(function (item) {
@@ -801,7 +731,6 @@ function parseRedisServerList(key, serversString) {
 }
 
 export {
-  split,
   distinct,
   decodeHTMLEntities,
   encodeHTMLEntities,

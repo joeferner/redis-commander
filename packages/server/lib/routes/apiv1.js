@@ -3,6 +3,7 @@ import inflection from 'inflection';
 import * as myutil from '../util.js';
 import config from 'config';
 import express from 'express';
+import { splitCommandLine } from '@redis-commander/shared';
 import * as middlewares from '../express/middlewares.js';
 
 const tombStone = 'REDISCOMMANDERTOMBSTONE';
@@ -345,7 +346,7 @@ function postExec(req, res) {
   if (typeof cmd !== 'string' || cmd.trim() === '') {
     return res.status(400).json({ data: 'ERROR: Missing command, expected parameter "cmd"' });
   }
-  let parts = myutil.split(cmd.trim());
+  let parts = splitCommandLine(cmd.trim());
   parts[0] = parts[0].toLowerCase();
   let commandName = parts[0];
 
