@@ -5,7 +5,7 @@
 //   {urlPrefix}/api/v3/openapi.json    the OpenAPI document
 
 import 'reflect-metadata';
-import express, { type Express, type Request, type Response } from 'express';
+import express, { type Express } from 'express';
 import { Covenix, covenixErrorHandler, covenixNotFound } from 'covenix';
 import { securitySchemes, type ApiAuthOptions } from './security.js';
 
@@ -35,17 +35,12 @@ export function createApi(version: string, urlPrefix: string, auth: ApiAuthOptio
  */
 export function mountApi(app: Express, api: Covenix, urlPrefix: string): void {
   const router = express.Router();
-  api.mount(router);
+  // a known path with another method is 405 with Allow (OPTIONS 204), matched relative to the router
+  api.mount(router, { methodNotAllowed: true });
   router.get(`${API_V3_PATH}/openapi.json`, (_req, res) => {
     res.json(api.swagger());
   });
-  const notFound = covenixNotFound({ api });
-  router.use(API_V3_PATH, (req: Request, res: Response, next) => {
-    // covenixNotFound compares req.originalUrl with the API paths, without the url prefix the router is mounted on
-    // TODO: remove once covenixNotFound handles a router below a prefix: https://github.com/joeferner/covenix/issues/55
-    const originalUrl = req.originalUrl.slice(urlPrefix.length);
-    notFound(Object.assign(Object.create(req) as Request, { originalUrl }), res, next);
-  });
+  router.use(API_V3_PATH, covenixNotFound());
   app.use(urlPrefix || '/', router);
   // errors of the routes above and of the body parsers mounted on the app before them
   app.use(
