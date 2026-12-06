@@ -8,7 +8,7 @@ var args = '';
 try {
   args = fs.readFileSync(argsPath).toString();
   console.log(`Custom args from '${argsPath}' file: '${args}'`);
-} catch (e) {
+} catch {
   console.log(`args file '${argsPath}' not found. Default: no args`);
 }
 
