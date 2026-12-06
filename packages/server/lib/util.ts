@@ -564,6 +564,14 @@ function validateConfig(): void {
     );
   }
 
+  // frame-ancestors of the Content-Security-Policy: CSP sources separated by spaces, e.g. "'self' https://example.com"
+  const frameAncestors = c.get<unknown>('server.frameAncestors');
+  if (typeof frameAncestors !== 'string' || !frameAncestors.trim() || /[;,\r\n]/.test(frameAncestors)) {
+    hasError(
+      `Config key "server.frameAncestors" must be a list of sources separated by spaces, e.g. "'self'" or "'none'" (current: ${JSON.stringify(frameAncestors)})`,
+    );
+  }
+
   // check optional list of jwt singing algorithms used for sso from external app - must be a list (or empty string for all)
   // a comma separated string is allowed too to be able to set more than one algorithm via environment variable
   if (!Array.isArray(c.get<unknown>('sso.jwtAlgorithms'))) {

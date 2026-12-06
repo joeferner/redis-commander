@@ -29,6 +29,7 @@
     "signinPath": "signin",
     "httpAuthHeaderName": "Authorization",
     "trustProxy": false,
+    "frameAncestors": "'self'",
     "clientMaxBodySize": "100kb",
     "httpAuth": {
       "username": "",

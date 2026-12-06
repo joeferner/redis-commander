@@ -23,6 +23,7 @@
     "signinPath": "SIGNIN_PATH",
     "httpAuthHeaderName": "NAUGHTY_ISTIO_WORKAROUND_HEADER",
     "trustProxy": "TRUST_PROXY",
+    "frameAncestors": "FRAME_ANCESTORS",
     "clientMaxBodySize": "CLIENT_MAX_BODY_SIZE",
     "httpAuth": {
       "username": "HTTP_USER",

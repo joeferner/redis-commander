@@ -67,6 +67,18 @@ SSO JWT login must be enabled explicitly within the configuration and all values
 token validity for should be set. SSO JWT login is disabled as default.
 All configuration details can be found at [configuration.md](configuration.md).
 
+### Cross-site requests (CSRF) and framing
+
+Redis Commander rejects requests changing data that are sent by web pages of other sites, e.g. a page
+visited in the same browser posting a form to `http://localhost:8081/apiv2/exec`. Without this check
+any web page could run Redis commands on a Redis Commander without authentication. The session tokens
+of the authentication are never sent automatically by the browser (no cookies), which protects
+authenticated instances in addition.
+
+Other sites cannot show Redis Commander in a frame (clickjacking), only Redis Commander itself.
+Set `server.frameAncestors` (`FRAME_ANCESTORS`) to allow other origins, e.g. a dashboard embedding it.
+See [configuration.md](configuration.md#43-security-headers-and-cross-origin-requests) for the headers set.
+
 ### Use TLS
 
 Redis commander does not support TLS encryption out-of-the box. To add TLS encryption
