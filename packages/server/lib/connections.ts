@@ -360,6 +360,7 @@ class ConnectionWrapper {
 }
 
 export {
+  redisOptionsOf,
   getConnectionWrapper,
   setConnectionList,
   findConnection,

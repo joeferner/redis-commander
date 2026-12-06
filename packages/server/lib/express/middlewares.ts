@@ -1,9 +1,31 @@
 import type { Application, NextFunction, Request, Response } from 'express';
-import type { AppLocals } from '../types.js';
+import type { AppLocals, RedisConnection } from '../types.js';
+
+/** the res.locals set by findConnection() */
+interface ConnectionLocals {
+  connection: RedisConnection;
+  connectionId: string;
+}
 
 /** the app.locals of the Express app with their types (set by lib/app.ts) */
 function appLocals(app: Application): AppLocals {
   return app.locals as AppLocals;
+}
+
+/** the connection found by findConnection() (routes with the parameter connectionId) */
+function connectionLocals(res: Response): ConnectionLocals {
+  return res.locals as ConnectionLocals;
+}
+
+/** the parsed request body (JSON or form), an empty object without a body */
+function bodyOf(req: Request): Record<string, unknown> {
+  return (req.body ?? {}) as Record<string, unknown>;
+}
+
+/** a query parameter given once, undefined if it is missing or given more than once */
+function queryString(req: Request, name: string): string | undefined {
+  const value = req.query[name];
+  return typeof value === 'string' ? value : undefined;
 }
 
 /** this express middleware checks if the global readOnly flag for redis connections
@@ -70,4 +92,13 @@ function printError(res: Response, next: NextFunction | null | undefined, err: u
   }
 }
 
-export { appLocals, checkReadOnlyMode, findConnection, printError };
+export {
+  appLocals,
+  bodyOf,
+  checkReadOnlyMode,
+  connectionLocals,
+  findConnection,
+  printError,
+  queryString,
+  type ConnectionLocals,
+};
