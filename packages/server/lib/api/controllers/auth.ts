@@ -22,6 +22,7 @@ import { checkCredentials, ssoEnabled, verifySsoToken } from '../../services/aut
 import { AuthStatus, SessionTokens, SignInRequest, SsoSignInRequest } from '../schemas/index.js';
 import { Authenticated, sessionPrincipal, type ApiAuthOptions } from '../security.js';
 
+// method names are the operationIds, unique in the API
 @Route('auth')
 @Tags('auth')
 export class AuthController {
@@ -32,7 +33,7 @@ export class AuthController {
   @Description('Public. Tells the client whether to show the sign-in and if the SSO sign-in is available.')
   @Returns(200, AuthStatus)
   // TODO: optional @Security with @Principal() once available: https://github.com/joeferner/covenix/issues/58
-  async status(@Req() req: Request): Promise<AuthStatus> {
+  async getAuthStatus(@Req() req: Request): Promise<AuthStatus> {
     let authenticated = false;
     if (!this.auth.disabled) {
       authenticated = await sessionPrincipal(req, this.auth).then(
@@ -78,7 +79,7 @@ export class AuthController {
   @Description('The session token is valid for 60 seconds, the client renews it before it expires.')
   @Authenticated()
   @Returns(200, SessionTokens)
-  renew(): Promise<SessionTokens> {
+  renewSession(): Promise<SessionTokens> {
     return signSessionTokens(this.auth.jwtSecret);
   }
 }

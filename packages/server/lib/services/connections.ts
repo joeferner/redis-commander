@@ -64,16 +64,16 @@ function disconnectClient(client: RedisConnection): void {
 /** connects to a new server and adds the connection to the list of connections and to the config.
  *  Throws ConnectionFailedError if the server cannot be connected to.
  *
- *  @return false if the same server and database is already connected
+ *  @return the client of the new connection, undefined if the same server and database is already connected
  */
 export async function addConnection(
   redisConnections: ConnectionWrapper,
   newConnection: ConnectionConfig,
   saveConfig: SaveConfig,
-): Promise<boolean> {
+): Promise<RedisConnection | undefined> {
   // do not create duplicate connections
   if (redisConnections.containsConnection(newConnection)) {
-    return false;
+    return undefined;
   }
 
   logConnecting('connecting', newConnection);
@@ -98,7 +98,7 @@ export async function addConnection(
     configWithConnections.connections.push(newConnection);
   }
   await saveConfig(configWithConnections);
-  return true;
+  return client;
 }
 
 /** connects to the server (database 0) to read which databases hold keys and the number of databases,
