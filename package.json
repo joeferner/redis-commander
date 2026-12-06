@@ -38,8 +38,8 @@
     "format:check": "prettier --check .",
     "snyk-protect": "snyk protect",
     "helm-doc": "helm-docs -c k8s/helm-chart",
-    "helm-test": "helm template redis-commander -f k8s/helm-chart/redis-commander/values.yaml k8s/helm-chart/redis-commander -n redis | kubeval",
-    "helm-lint": "docker run -it --workdir=/data --volume \"$(pwd)/k8s/helm-chart/redis-commander:/data\" quay.io/helmpack/chart-testing ct lint --charts . --validate-maintainers=false",
+    "helm-test": ".github/kubeconform.sh",
+    "helm-lint": "docker run --rm -it --workdir=/data --volume \"$(pwd)/k8s/helm-chart/redis-commander:/data\" quay.io/helmpack/chart-testing:v3.15.0 ct lint --charts . --validate-maintainers=false",
     "sbom": "cyclonedx-npm --workspace packages/server --omit dev --omit optional --mc-type application --output-format json --output-file sbom.cdx.json && node scripts/sbom-main-component.js sbom.cdx.json"
   },
   "snyk": true

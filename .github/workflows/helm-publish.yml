@@ -5,6 +5,8 @@ name: Publish Helm chart
 #   2. chart .tgz attached to the GitHub Release of the tag
 #   3. index.yaml on the gh-pages branch:  helm repo add redis-commander https://<owner>.github.io/<repo>/
 # Every step can be rerun: an existing OCI version is kept, the release asset and index entry are replaced.
+# Afterwards the verify job pulls the chart from the OCI registry and the helm repo and checks it
+# (.github/chart-release-check.sh).
 # Called by release.yml; run it manually to republish the chart of an existing release tag.
 
 on:
@@ -33,7 +35,7 @@ permissions:
   contents: read
 
 env:
-  HELM_VERSION: v3.22.1
+  HELM_VERSION: v4.3.2
   CHART_DIR: k8s/helm-chart/redis-commander
 
 jobs:
@@ -42,6 +44,9 @@ jobs:
     permissions:
       contents: write # release asset and gh-pages commit
       packages: write # OCI push to ghcr.io
+    outputs:
+      version: ${{ steps.package.outputs.version }}
+      name: ${{ steps.package.outputs.name }}
     env:
       GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
       TAG: ${{ inputs.tag }}
@@ -110,3 +115,20 @@ jobs:
             git commit -m "helm repo index: add chart for ${TAG}"
             git push origin HEAD:gh-pages
           fi
+
+  verify:
+    name: Verify published chart
+    needs: publish
+    runs-on: ubuntu-latest
+    env:
+      OCI_REGISTRY: ${{ inputs.oci-registry || format('ghcr.io/{0}/charts', github.repository_owner) }}
+      REPO_URL: ${{ format('https://{0}.github.io/{1}/', github.repository_owner, github.event.repository.name) }}
+      VERSION: ${{ needs.publish.outputs.version }}
+      CHART_NAME: ${{ needs.publish.outputs.name }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: azure/setup-helm@v5
+        with:
+          version: ${{ env.HELM_VERSION }}
+      - name: Pull and check the chart (helm pull oci://, helm repo add)
+        run: .github/chart-release-check.sh "$VERSION" "$OCI_REGISTRY" "$REPO_URL"

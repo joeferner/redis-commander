@@ -16,6 +16,10 @@ version tag is pushed. A release publishes:
   - in the helm repo index `index.yaml` on the `gh-pages` branch (`https://joeferner.github.io/redis-commander/`),
     whose entries point to the `.tgz` of the GitHub Release
 
+  Afterwards its "Verify published chart" job pulls the chart as users do (`helm pull oci://...` and
+  `helm repo add`), checks chart version, app version and image tag and renders it
+  ([chart-release-check.sh](../.github/chart-release-check.sh)).
+
 ## Steps
 
 1. Open a release PR against `master`:
@@ -86,6 +90,8 @@ for the tag may already be published.
 If only the Helm chart failed, re-run the failed "Helm chart" job, or run the "Publish Helm chart"
 workflow manually with the release tag. All of its steps can be repeated: an already published OCI
 version is kept, the release asset and the index entry are replaced.
+If only the "Verify published chart" job failed because GitHub Pages had not deployed the new
+`index.yaml` within 10 minutes, re-run that job.
 
 After a successful publish, npm may take a few minutes before the new version shows up in
 `npm view redis-commander`.
