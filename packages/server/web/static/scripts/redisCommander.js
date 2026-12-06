@@ -431,7 +431,11 @@ function setupJsonInputValidator(idJsonCheckbox, idInput) {
 function registerModalFocus(idModal, idInput) {
   var modal = $('#' + idModal);
   modal.on('shown', function () {
-    modal.find('#' + idInput).trigger('focus');
+    // fires at the end of the fade-in: do not move the focus away from a field the user already types in
+    // (the text typed after that moment went into the first field, e.g. key "h" + value "value" -> key "hvalue")
+    if (modal.find(':focus').length === 0) {
+      modal.find('#' + idInput).trigger('focus');
+    }
   });
 }
 

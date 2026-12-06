@@ -12,6 +12,7 @@
 #### Bugfixes
 * web CLI: a backslash at the end of a command added the text "undefined" to the last argument
 * http auth sign-in: text typed into the password field while the sign-in dialog was still fading in landed in the username field
+* dialogs to add or edit keys and values (add key, rename key, list/set/zset/hash/stream entries): text typed into a field while the dialog was still fading in landed in its first field
 
 ## Version 0.10.0
 #### Upgrade notes
