@@ -9,13 +9,25 @@
 // Controllers use the decorators: @Authenticated() on the class, @Writes() on each operation that changes data.
 
 import type { RequestHandler } from 'express';
-import { CovenixError, Returns, SecurityError, Security, Use, apiKey, bearer, type SecurityConfig } from 'covenix';
+import {
+  CovenixError,
+  ReturnsProblem,
+  SecurityError,
+  Security,
+  Use,
+  apiKey,
+  applyDecorators,
+  bearer,
+  type SecurityConfig,
+} from 'covenix';
 import { appLocals } from '../express/middlewares.js';
 import { jwtDecodeSession } from '../express/sessionTokens.js';
-import { ProblemDetails } from './schemas/index.js';
 
 /** name of the security scheme of the session token */
 export const SESSION_SCHEME = 'session';
+
+/** realm of the WWW-Authenticate challenge of a 401 */
+const REALM = 'Redis Commander';
 
 /** http auth settings of the app */
 export interface ApiAuthOptions {
@@ -50,10 +62,11 @@ export function securitySchemes(options: ApiAuthOptions): SecurityConfig {
   const description =
     'Session token from the sign-in, valid for 60 seconds, sent as "Bearer <token>". ' +
     'Only checked if http auth is configured.';
+  // RFC 6750: a 401 names the scheme, also for the configured header (it carries "Bearer <token>" too)
   const scheme =
     options.headerName.toLowerCase() === 'authorization'
-      ? bearer(handler, { bearerFormat: 'JWT' })
-      : apiKey({ in: 'header', name: options.headerName }, handler);
+      ? bearer(handler, { bearerFormat: 'JWT', realm: REALM })
+      : apiKey({ in: 'header', name: options.headerName }, handler, { challenge: `Bearer realm="${REALM}"` });
   scheme.scheme.description = description;
   return { [SESSION_SCHEME]: scheme };
 }
@@ -67,30 +80,18 @@ export const readOnlyGuard: RequestHandler = function (req, _res, next) {
   next();
 };
 
-/** class or method decorator: requires the session token (if http auth is configured), documents the 401.
- *  TODO: compose with covenix applyDecorators() once available: https://github.com/joeferner/covenix/issues/44
- *  TODO: document the 401/403 as application/problem+json: https://github.com/joeferner/covenix/issues/43
- */
+/** class or method decorator: requires the session token (if http auth is configured), documents the 401 */
 export function Authenticated(): ClassDecorator & MethodDecorator {
-  const security = Security(SESSION_SCHEME);
-  const unauthorized = Returns(401, ProblemDetails, { description: 'Missing, invalid or expired session token' });
-  return function (target: object, propertyKey?: string | symbol, descriptor?: PropertyDescriptor) {
-    if (propertyKey === undefined) {
-      (security as ClassDecorator)(target as never);
-      (unauthorized as ClassDecorator)(target as never);
-    } else {
-      (security as MethodDecorator)(target, propertyKey, descriptor!);
-      (unauthorized as MethodDecorator)(target, propertyKey, descriptor!);
-    }
-  };
+  return applyDecorators(
+    Security(SESSION_SCHEME),
+    ReturnsProblem(401, { description: 'Missing, invalid or expired session token' }),
+  );
 }
 
 /** method decorator of operations changing data: rejected in read-only mode, documents the 403 */
 export function Writes(): MethodDecorator {
-  const guard = Use(readOnlyGuard) as MethodDecorator;
-  const forbidden = Returns(403, ProblemDetails, { description: 'Redis Commander is in read-only mode' });
-  return function (target, propertyKey, descriptor) {
-    guard(target, propertyKey, descriptor);
-    (forbidden as MethodDecorator)(target, propertyKey, descriptor);
-  };
+  return applyDecorators(
+    Use(readOnlyGuard),
+    ReturnsProblem(403, { description: 'Redis Commander is in read-only mode' }),
+  );
 }

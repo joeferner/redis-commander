@@ -150,7 +150,7 @@ describe('ProblemDetails', () => {
       errors: [{ path: ['items', 0, 'key'], message: 'Required' }],
     };
     expect(ProblemDetails.parse(problem)).toEqual(problem);
-    expect(ProblemDetails.safeParse({ type: 'about:blank', title: 'OK', status: 200 }).success).toBe(false);
+    expect(ProblemDetails.safeParse({ type: 'about:blank', status: 422 }).success).toBe(false);
   });
 });
 

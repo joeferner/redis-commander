@@ -168,8 +168,9 @@ export default function createApp(redisConnections: ConnectionWrapper): express.
     headerName: locals.httpAuthHeaderName,
     jwtSecret: locals.jwtSecret,
   };
-  mountApi(app, createApi(version, urlPrefix, auth), urlPrefix);
-  mountDocs(app, urlPrefix);
+  const api = createApi(version, urlPrefix, auth);
+  mountApi(app, api, urlPrefix);
+  mountDocs(app, api, urlPrefix);
 
   app.use(verifyAuthorizationToken);
 
