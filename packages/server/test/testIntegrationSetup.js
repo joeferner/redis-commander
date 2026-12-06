@@ -1,19 +1,18 @@
 // Checks the integration test helpers: app process on a free port, isolated config, clean test database.
 
-import { expect } from 'chai';
+import { describe, it, beforeAll, afterAll, beforeEach, expect } from 'vitest';
 import fs from 'fs';
 import { startApp } from './helpers/app.js';
 import { getTestRedis, flushTestDb, closeTestRedis, redisTestConfig, MARKER_KEY } from './helpers/redis.js';
 
 describe('integration test setup', function () {
-  this.timeout(20000);
   let app;
 
-  before(async function () {
+  beforeAll(async function () {
     app = await startApp();
   });
 
-  after(async function () {
+  afterAll(async function () {
     if (app) await app.stop();
     await closeTestRedis();
   });

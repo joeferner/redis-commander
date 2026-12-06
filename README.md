@@ -461,7 +461,7 @@ pick up changes there. Run `npm run build` only if the browserified client depen
 (`readline-browserify`, `cmdparser`, `lossless-json`) change.
 
 Run the tests with `npm test`: the [vitest](https://vitest.dev) tests of `packages/shared`
-(`src/*.test.ts`) and the tests of the server. The integration tests of the server start the app as a separate process on a free
+(`src/*.test.ts`) and of the server (`packages/server/test/`). The integration tests of the server start the app as a separate process on a free
 port and need Redis (the one started above): they use database 15 and flush it before each test.
 In the dev container run `REDIS_TEST_HOST=172.17.0.1 npm test`. Set `REDIS_TEST_HOST`,
 `REDIS_TEST_PORT` and `REDIS_TEST_DB` to use another server or database; the tests refuse to flush

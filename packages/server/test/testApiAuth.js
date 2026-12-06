@@ -3,7 +3,7 @@
 import crypto from 'crypto';
 import jwt from 'jsonwebtoken';
 import bcrypt from 'bcryptjs';
-import { expect } from 'chai';
+import { describe, it, beforeAll, afterAll, beforeEach, afterEach, expect } from 'vitest';
 import { startApp } from './helpers/app.js';
 import { getTestRedis, flushTestDb, closeTestRedis, redisTestConfig } from './helpers/redis.js';
 
@@ -41,15 +41,14 @@ function ssoToken(payload = {}, options = {}, secret = SSO_SECRET) {
 }
 
 describe('api: auth', function () {
-  this.timeout(20000);
   let connPath;
 
-  before(async function () {
+  beforeAll(async function () {
     await flushTestDb();
     connPath = encodeURIComponent(`R:${redisTestConfig.host}:${redisTestConfig.port}:${redisTestConfig.db}`);
   });
 
-  after(closeTestRedis);
+  afterAll(closeTestRedis);
 
   async function signin(app, fields, { json = true, headers = {} } = {}) {
     const res = await app.fetch('/signin', {
@@ -69,11 +68,11 @@ describe('api: auth', function () {
   describe('http auth disabled (default)', function () {
     let app;
 
-    before(async function () {
+    beforeAll(async function () {
       app = await startApp();
     });
 
-    after(async function () {
+    afterAll(async function () {
       if (app) await app.stop();
     });
 
@@ -97,14 +96,14 @@ describe('api: auth', function () {
   describe('http auth enabled', function () {
     let app;
 
-    before(async function () {
+    beforeAll(async function () {
       app = await startApp({
         args: ['--http-auth-username', USER, '--http-auth-password', PASSWORD],
         env: nodeConfig({ server: { httpAuth: { jwtSecret: JWT_SECRET } } }),
       });
     });
 
-    after(async function () {
+    afterAll(async function () {
       if (app) await app.stop();
     });
 
@@ -460,12 +459,12 @@ describe('api: auth', function () {
     let redis;
     const key = 'ro:key';
 
-    before(async function () {
+    beforeAll(async function () {
       app = await startApp({ args: ['--read-only'] });
       redis = await getTestRedis();
     });
 
-    after(async function () {
+    afterAll(async function () {
       if (app) await app.stop();
     });
 

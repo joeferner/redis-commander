@@ -1,6 +1,6 @@
 // API integration tests: add, edit, delete members of lists, sets, sorted sets, hashes and streams
 
-import { expect } from 'chai';
+import { describe, it, beforeAll, afterAll, beforeEach, expect } from 'vitest';
 import { startApp } from './helpers/app.js';
 import { getTestRedis, flushTestDb, closeTestRedis } from './helpers/redis.js';
 
@@ -18,7 +18,6 @@ const STYLES = {
 };
 
 describe('api: members of lists, sets, sorted sets, hashes, streams', function () {
-  this.timeout(20000);
   let app;
   let connectionId;
   let redis;
@@ -46,7 +45,7 @@ describe('api: members of lists, sets, sorted sets, hashes, streams', function (
     return res.text();
   }
 
-  before(async function () {
+  beforeAll(async function () {
     await flushTestDb();
     redis = await getTestRedis();
     app = await startApp();
@@ -54,7 +53,7 @@ describe('api: members of lists, sets, sorted sets, hashes, streams', function (
     connectionId = body.connections[0].conId;
   });
 
-  after(async function () {
+  afterAll(async function () {
     if (app) await app.stop();
     await closeTestRedis();
   });
@@ -374,11 +373,11 @@ describe('api: members of lists, sets, sorted sets, hashes, streams', function (
   describe('read-only mode', function () {
     let readOnlyApp;
 
-    before(async function () {
+    beforeAll(async function () {
       readOnlyApp = await startApp({ args: ['--read-only'] });
     });
 
-    after(async function () {
+    afterAll(async function () {
       if (readOnlyApp) await readOnlyApp.stop();
     });
 

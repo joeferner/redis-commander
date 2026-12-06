@@ -1,6 +1,6 @@
 // API integration tests: server info, cluster nodes, connection check, redis command list
 
-import { expect } from 'chai';
+import { describe, it, beforeAll, afterAll, expect } from 'vitest';
 import { startApp } from './helpers/app.js';
 import { closeTestRedis, flushTestDb, redisTestConfig } from './helpers/redis.js';
 
@@ -25,17 +25,16 @@ function infoMap(serverInfo) {
 }
 
 describe('api: server', function () {
-  this.timeout(20000);
   let app;
   let connectionId;
 
-  before(async function () {
+  beforeAll(async function () {
     await flushTestDb();
     app = await startApp();
     connectionId = await getConnectionId(app);
   });
 
-  after(async function () {
+  afterAll(async function () {
     if (app) await app.stop();
     await closeTestRedis();
   });
@@ -149,11 +148,11 @@ describe('api: server', function () {
   describe('read-only mode', function () {
     let readOnlyApp;
 
-    before(async function () {
+    beforeAll(async function () {
       readOnlyApp = await startApp({ args: ['--read-only'] });
     });
 
-    after(async function () {
+    afterAll(async function () {
       if (readOnlyApp) await readOnlyApp.stop();
     });
 
@@ -177,14 +176,14 @@ describe('api: server', function () {
   describe('unreachable server', function () {
     let offlineApp;
 
-    before(async function () {
+    beforeAll(async function () {
       offlineApp = await startApp({
         connect: false,
         args: ['--redis-host', '127.0.0.1', '--redis-port', String(UNUSED_PORT), '--redis-optional'],
       });
     });
 
-    after(async function () {
+    afterAll(async function () {
       if (offlineApp) await offlineApp.stop();
     });
 
@@ -207,11 +206,11 @@ describe('api: server', function () {
   describe('without any configured connection', function () {
     let defaultApp;
 
-    before(async function () {
+    beforeAll(async function () {
       defaultApp = await startApp({ connect: false, args: ['--noload'] });
     });
 
-    after(async function () {
+    afterAll(async function () {
       if (defaultApp) await defaultApp.stop();
     });
 

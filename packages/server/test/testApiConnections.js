@@ -3,7 +3,7 @@
 import fs from 'fs';
 import net from 'net';
 import path from 'path';
-import { expect } from 'chai';
+import { describe, it, beforeAll, afterAll, beforeEach, afterEach, expect } from 'vitest';
 import { startApp } from './helpers/app.js';
 import { getTestRedis, flushTestDb, closeTestRedis, redisTestConfig } from './helpers/redis.js';
 
@@ -46,7 +46,6 @@ function createRedisProxy() {
 }
 
 describe('api: connections', function () {
-  this.timeout(30000);
   let app;
   let redis;
 
@@ -122,13 +121,13 @@ describe('api: connections', function () {
   const testConnId = `R:${redisTestConfig.host}:${redisTestConfig.port}:${redisTestConfig.db}`;
   const otherConnId = `R:${redisTestConfig.host}:${redisTestConfig.port}:${OTHER_DB}`;
 
-  before(async function () {
+  beforeAll(async function () {
     await flushTestDb();
     redis = await getTestRedis();
     await redis.call('ACL', 'SETUSER', ACL_USER, 'reset', 'on', '>secret', '~*', '+@all');
   });
 
-  after(async function () {
+  afterAll(async function () {
     if (redis) await redis.call('ACL', 'DELUSER', ACL_USER);
     await closeTestRedis();
   });
