@@ -1,3 +1,4 @@
+import fs from 'fs';
 import path from 'path';
 import express, { type NextFunction, type Request, type Response } from 'express';
 import * as myUtils from './util.js';
@@ -12,6 +13,7 @@ import { packageDir } from './packageDir.js';
 import { appLocals } from './express/middlewares.js';
 import { allowedHostsProtection, crossOriginProtection, securityHeaders } from './express/security.js';
 import type { ConnectionWrapper } from './connections.js';
+import { createApi, mountApi } from './api/index.js';
 import type { AppLocals } from './types.js';
 
 /** the part of bcrypt and bcryptjs used here */
@@ -230,6 +232,11 @@ export default function createApp(redisConnections: ConnectionWrapper): express.
   });
 
   app.post(`${urlPrefix}/${locals.signinPath}`, signin);
+
+  // API v3 (covenix): its routes declare their own security, not behind the session check of the legacy routes
+  const { version } = JSON.parse(fs.readFileSync(path.join(packageDir, 'package.json'), 'utf8')) as { version: string };
+  mountApi(app, createApi(version, urlPrefix), urlPrefix);
+
   app.use(verifyAuthorizationToken);
 
   routes(app, urlPrefix);
