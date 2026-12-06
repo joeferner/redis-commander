@@ -1,20 +1,21 @@
 // The REST API v3, built with covenix: controllers with zod schemas, request and response validation, the OpenAPI
 // document and the typed client generated from the same source. Mounted next to the legacy /apiv1 and /apiv2 routes.
 //
-//   {urlPrefix}/api/v3/...             the API (controllers are added in the following steps)
+//   {urlPrefix}/api/v3/...             the API: controllers in lib/api/controllers
 //   {urlPrefix}/api/v3/openapi.json    the OpenAPI document
 
 import 'reflect-metadata';
 import express, { type Express } from 'express';
 import { Covenix, covenixErrorHandler, covenixNotFound } from 'covenix';
 import { securitySchemes, type ApiAuthOptions } from './security.js';
+import { AuthController } from './controllers/auth.js';
 
 /** base path of the API v3, below the url prefix */
 export const API_V3_PATH = '/api/v3';
 
 /** the covenix instance with all controllers of the API v3 */
 export function createApi(version: string, urlPrefix: string, auth: ApiAuthOptions): Covenix {
-  return new Covenix({
+  const api = new Covenix({
     security: securitySchemes(auth),
     info: {
       title: 'Redis Commander API',
@@ -25,6 +26,8 @@ export function createApi(version: string, urlPrefix: string, auth: ApiAuthOptio
     // the document and the generated client do not depend on the configured url prefix
     ...(urlPrefix ? { servers: [{ url: urlPrefix }] } : {}),
   });
+  api.group(API_V3_PATH, (v3) => v3.register(new AuthController(auth)));
+  return api;
 }
 
 /** mounts the API v3 and its OpenAPI document on the app, below the url prefix.

@@ -3,82 +3,26 @@ import path from 'path';
 import express, { type NextFunction, type Request, type Response } from 'express';
 import * as myUtils from './util.js';
 import partials from 'express-partials';
-import jwt, { type Algorithm, type VerifyOptions } from 'jsonwebtoken';
-import * as ssoKeys from './ssoKeys.js';
 import crypto from 'crypto';
 import { createRequire } from 'module';
 import config from 'config';
 import routes from './routes/index.js';
 import { packageDir } from './packageDir.js';
 import { appLocals } from './express/middlewares.js';
-import { claimSingleUseToken, jwtVerify, signSessionTokens } from './express/sessionTokens.js';
+import { jwtVerify, signSessionTokens } from './express/sessionTokens.js';
+import { checkCredentials, ssoEnabled, verifySsoToken } from './services/auth.js';
 import { allowedHostsProtection, crossOriginProtection, securityHeaders } from './express/security.js';
 import type { ConnectionWrapper } from './connections.js';
 import { createApi, mountApi } from './api/index.js';
 import { mountDocs } from './api/docs.js';
 import type { AppLocals } from './types.js';
 
-/** the part of bcrypt and bcryptjs used here */
-interface Bcrypt {
-  compareSync(data: string, encrypted: string): boolean;
-}
-
-// resolves the files of the packages served to the browser, loads the optional native bcrypt
+// resolves the files of the packages served to the browser
 const require = createRequire(import.meta.url);
-let bcrypt: Bcrypt;
-try {
-  bcrypt = require('bcrypt') as Bcrypt;
-} catch {
-  bcrypt = require('bcryptjs') as Bcrypt;
-}
-
-function comparePasswords(a: string, b: string): boolean {
-  // make sure booth buffers have same length and make time comparison attacks to
-  // guess pw length harder by calculation fixed length hmacs first
-  const key = crypto.randomBytes(32);
-  const bufA = crypto.createHmac('sha256', key).update(a).digest();
-  const bufB = crypto.createHmac('sha256', key).update(b).digest();
-  return crypto.timingSafeEqual(bufA, bufB);
-}
 
 /** a string parameter of the query or the body, undefined for a missing or non-string value */
 function stringParam(value: unknown): string | undefined {
   return typeof value === 'string' ? value : undefined;
-}
-
-function jwtVerifySso(token: string): Promise<boolean> {
-  return new Promise((resolve) => {
-    // without "complete" jwt.verify() passes the payload only
-    const verifyOpts: VerifyOptions & { complete?: false } = {
-      issuer: config.get<string>('sso.allowedIssuer'),
-      algorithms: config.get<Algorithm[]>('sso.jwtAlgorithms'),
-    };
-    if (config.get<string>('sso.audience')) {
-      verifyOpts.audience = config.get<string>('sso.audience');
-    }
-    if (config.get<string>('sso.subject')) {
-      verifyOpts.subject = config.get<string>('sso.subject');
-    }
-    // key to validate the signature with is either a shared secret, a configured public key
-    // or one downloaded from the JWKS endpoint of the identity provider
-    jwt.verify(token, ssoKeys.ssoKeyResolver, verifyOpts, (err, decodedToken) => {
-      if (err || typeof decodedToken !== 'object') {
-        console.log('SSO JWT token invalid: ' + (err ? err.message : 'no payload'));
-        return resolve(false);
-      }
-      // each SSO token can be used once (it should have an expiry, to free the list of used tokens)
-      if (!claimSingleUseToken(token, decodedToken)) {
-        console.log('Single-Usage SSO token already used');
-        return resolve(false);
-      }
-      const subject = decodedToken.sub;
-      const email = stringParam(decodedToken['email']) || '<email not set>';
-      const name = stringParam(decodedToken['name']) || '<name not set>';
-      console.log(`remote sso login for user "${subject}" (${email}, ${name})`);
-
-      return resolve(true);
-    });
-  });
 }
 
 const viewsPath = path.join(packageDir, 'web/views');
@@ -182,12 +126,12 @@ export default function createApp(redisConnections: ConnectionWrapper): express.
 async function signinSso(req: Request, res: Response, urlPrefix: string): Promise<void> {
   const { httpAuthDisabled, jwtSecret } = appLocals(req.app);
   let success = httpAuthDisabled;
-  if (!success && config.get<boolean>('sso.enabled')) {
+  if (!success && ssoEnabled()) {
     const body = req.body as Record<string, unknown> | undefined;
     let ssoToken: unknown;
     if (req.query?.['access_token']) ssoToken = req.query['access_token'];
     if (body?.['access_token']) ssoToken = body['access_token'];
-    success = await jwtVerifySso(stringParam(ssoToken) ?? '');
+    success = await verifySsoToken(stringParam(ssoToken) ?? '');
   }
   if (!success) {
     res.redirect(`${urlPrefix}/`);
@@ -221,26 +165,8 @@ async function checkSignin(req: Request): Promise<boolean> {
   }
   const body = req.body as Record<string, unknown> | undefined;
   if (body && (body['username'] || body['password'])) {
-    // signin with username and password
-    // explicit casts as fix for possible numeric username or password
-    // no fast exit on wrong username to let evil guy not guess existing ones
-    const username = String(body['username']);
-    const password = String(body['password']);
-    const validUser = comparePasswords(username, String(config.get<string | number>('server.httpAuth.username')));
-    let validPass: boolean;
-    if (config.get<string>('server.httpAuth.passwordHash')) {
-      validPass = bcrypt.compareSync(password, config.get<string>('server.httpAuth.passwordHash'));
-    } else {
-      // prevent empty passwords
-      validPass = comparePasswords(password, String(config.get<string | number>('server.httpAuth.password')));
-    }
-    // do log outcome on first login, all following requests use jwt
-    if (validUser && validPass) {
-      console.log('Login success for user ' + username + ' from remote ip ' + req.ip);
-    } else {
-      console.log('Login failed from remote ip ' + req.ip);
-    }
-    return validUser && validPass;
+    // signin with username and password; String(): a numeric username or password of a form
+    return checkCredentials(String(body['username']), String(body['password']), req.ip);
   }
   const authorization = (req.get(httpAuthHeaderName) || '').split(/\s+/);
   if (/^Bearer$/i.test(authorization[0] ?? '')) {
