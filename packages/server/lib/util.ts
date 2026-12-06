@@ -1,19 +1,22 @@
 import fs from 'fs';
 import path from 'path';
 import crypto from 'crypto';
-import config, { type IConfig } from 'config';
+import config from 'config';
 import { Cluster, Redis, type ClusterOptions, type RedisOptions } from 'ioredis';
 import * as ssoKeys from './ssoKeys.js';
-import type { ConnectionConfig, ConnectionType, RedisConnection, ServerAddress } from './types.js';
+import type {
+  ConfigWithConnections,
+  ConnectionConfig,
+  ConnectionType,
+  RedisConnection,
+  ServerAddress,
+} from './types.js';
 
 // NOTE: this a patch until official support is out
 import prepareIoredis from './ioredis-stream.js';
 prepareIoredis();
 
 type ErrorCallback = (err: NodeJS.ErrnoException | null) => void;
-
-/** the config object with the connections (not part of the IConfig type of node-config) */
-type ConfigWithConnections = IConfig & { connections: ConnectionConfig[] };
 
 /** content of the config file of versions before 0.5 in the home directory, converted to the current format */
 interface DeprecatedConfig {
