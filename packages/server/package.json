@@ -75,7 +75,7 @@
   ],
   "preferGlobal": true,
   "scripts": {
-    "build": "esbuild web/client/vendor.js --bundle --minify --target=es2017 --alias:util=./web/client/shims/util.js --outfile=web/static/scripts/vendor.js",
+    "build": "esbuild web/client/vendor.js --tsconfig-raw={} --bundle --minify --target=es2017 --alias:util=./web/client/shims/util.js --outfile=web/static/scripts/vendor.js",
     "dev": "node --watch-path=lib --watch-path=bin --watch-path=config bin/redis-commander.js",
     "healthcheck": "./bin/healthcheck.js",
     "postinstall": "echo '==> INFO: Errors with module \"bcrypt\" can be ignored'",
