@@ -18,7 +18,14 @@ let client = null;
 /** ioredis client connected to the test database, shared by all tests of a run */
 async function getTestRedis() {
   if (client) return client;
-  const c = new Redis({ ...redisTestConfig, lazyConnect: true, maxRetriesPerRequest: 1, retryStrategy: () => null });
+  // RESP2 like the app (lib/util.ts createRedisClient())
+  const c = new Redis({
+    ...redisTestConfig,
+    protocol: 2,
+    lazyConnect: true,
+    maxRetriesPerRequest: 1,
+    retryStrategy: () => null,
+  });
   let lastError = null;
   c.on('error', (e) => (lastError = e));
   try {
