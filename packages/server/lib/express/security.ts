@@ -1,5 +1,7 @@
-// Security headers of all responses and the protection of the API against cross-site requests (CSRF).
+// Security headers of all responses, the protection of the API against cross-site requests (CSRF) and
+// against DNS rebinding (allowed host names).
 
+import net from 'node:net';
 import type { NextFunction, Request, RequestHandler, Response } from 'express';
 
 /** the Content-Security-Policy of the pages.
@@ -87,4 +89,57 @@ function crossOriginProtection(req: Request, res: Response, next: NextFunction):
   next();
 }
 
-export { contentSecurityPolicy, crossOriginProtection, securityHeaders };
+/** the host name of a Host header: lower case, without port and trailing dot, IPv6 addresses without brackets.
+ *  undefined if the header is not a valid host
+ */
+function hostnameOf(hostHeader: string): string | undefined {
+  // only host and port, no user info, path, query or fragment
+  if (!/^[^\s/\\@?#]+$/.test(hostHeader)) return undefined;
+  try {
+    const url = new URL(`http://${hostHeader}`);
+    return url.hostname.replace(/^\[(.*)\]$/, '$1').replace(/\.$/, '');
+  } catch {
+    return undefined;
+  }
+}
+
+/** true if the host name is in the list of allowed hosts. Entries starting with a dot allow the domain and all
+ *  its subdomains. IP addresses and localhost are always allowed: a page of another site cannot make the
+ *  browser send them as Host, only host names of its own domain.
+ */
+function isHostAllowed(hostname: string, allowedHosts: string[]): boolean {
+  if (net.isIP(hostname) || hostname === 'localhost' || hostname.endsWith('.localhost')) return true;
+  return allowedHosts.some((allowed) =>
+    allowed.startsWith('.') ? hostname === allowed.slice(1) || hostname.endsWith(allowed) : hostname === allowed,
+  );
+}
+
+/** rejects requests with a Host header not in the list of allowed host names (config server.allowedHosts).
+ *  Protects against DNS rebinding: a page of another site changes the address of its own host name to the one of
+ *  redis commander, its requests are same-origin then (not blocked by crossOriginProtection) but still carry
+ *  its own host name as Host header. The Host header is checked as received, X-Forwarded-Host is ignored as
+ *  such a page can set it.
+ *
+ *  @param allowedHosts lower case host names, ".example.com" for a domain and its subdomains; empty: all hosts
+ */
+function allowedHostsProtection(allowedHosts: string[]): RequestHandler {
+  return function (req: Request, res: Response, next: NextFunction): void {
+    const hostHeader = req.headers.host;
+    // no Host header: HTTP/1.0 clients, never sent by a browser
+    if (allowedHosts.length === 0 || hostHeader === undefined) {
+      next();
+      return;
+    }
+    const hostname = hostnameOf(hostHeader);
+    if (hostname !== undefined && isHostAllowed(hostname, allowedHosts)) {
+      next();
+      return;
+    }
+    console.warn(
+      `request to ${req.originalUrl} with host ${JSON.stringify(hostHeader)} rejected, not in server.allowedHosts`,
+    );
+    res.status(403).end('Forbidden - host not allowed');
+  };
+}
+
+export { allowedHostsProtection, contentSecurityPolicy, crossOriginProtection, hostnameOf, securityHeaders };

@@ -10,7 +10,7 @@ import config from 'config';
 import routes from './routes/index.js';
 import { packageDir } from './packageDir.js';
 import { appLocals } from './express/middlewares.js';
-import { crossOriginProtection, securityHeaders } from './express/security.js';
+import { allowedHostsProtection, crossOriginProtection, securityHeaders } from './express/security.js';
 import type { ConnectionWrapper } from './connections.js';
 import type { AppLocals } from './types.js';
 
@@ -167,6 +167,7 @@ export default function createApp(redisConnections: ConnectionWrapper): express.
   const app = express();
   app.disable('x-powered-by');
   app.use(securityHeaders(config.get<string>('server.frameAncestors')));
+  app.use(allowedHostsProtection(config.get<string[]>('server.allowedHosts')));
   app.use(crossOriginProtection);
   app.use(partials());
 

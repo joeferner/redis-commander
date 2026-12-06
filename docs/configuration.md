@@ -142,6 +142,7 @@ Example (shortened) output from "COMMANDS" command showing `dbsize` flagged as r
 | server.httpAuthHeaderName | string            | 'Authorization' |               | NAUGHTY_ISTIO_WORKAROUND_HEADER | set HTTP header name for our own JWT session token to some non-standard name beside 'Authorization'                                                                                                                                                          |
 | server.trustProxy         | boolean or string | false           | --trust-proxy | TRUST_PROXY                     | should be set to true if run behind a reverse proxy and 'X-Forwarded-For' headers shall be trusted to get real client ip for logging, this parameter maps directly to the Express "trust proxy" setting (https://expressjs.com/de/guide/behind-proxies.html) |
 | server.frameAncestors     | string            | "'self'"        |               | FRAME_ANCESTORS                 | who may show Redis Commander in a frame: the CSP `frame-ancestors` sources separated by spaces, e.g. "'self' https://dashboard.example.com", "'none'" to forbid all frames                                                                                   |
+| server.allowedHosts       | string list       | []              |               | ALLOWED_HOSTS                   | host names allowed in the Host header (DNS rebinding protection), e.g. ["redis.example.com", ".internal.example"] (leading "." = domain and subdomains), comma separated via environment variable; IP addresses and localhost always allowed; empty: all     |
 | server.clientMaxBodySize  | number or string  | '100kb'         |               | CLIENT_MAX_BODY_SIZE            | number in bytes or a string with size and SI-unit, this parameter maps to the "limit" options of body-parser (https://github.com/expressjs/body-parser#limit)                                                                                                |
 | server.auth               | object            |                 |               |                                 | see section 4.1 Authentication                                                                                                                                                                                                                               |
 
@@ -217,6 +218,19 @@ Requests that change data (all methods except GET, HEAD and OPTIONS) sent by web
 are rejected with 403. Browsers mark these requests with the `Sec-Fetch-Site` header (older ones with
 `Origin`). Scripts and tools like curl that send none of these headers are not affected. Behind a reverse
 proxy this needs no setup, as browsers send `Sec-Fetch-Site` independent of the host names.
+
+This check does not help against DNS rebinding: a page of another site changes the address of its own
+host name to the address of Redis Commander (e.g. `127.0.0.1` or an internal IP), its requests are
+same-origin then. These requests still carry the host name of that site in the `Host` header. Set
+`server.allowedHosts` (`ALLOWED_HOSTS`) to the host names used to open Redis Commander to reject all
+others with 403, e.g. `ALLOWED_HOSTS=redis.example.com,.internal.example` (an entry starting with `.`
+allows the domain and all its subdomains). IP addresses and `localhost` are always allowed, so the
+Docker healthcheck and Kubernetes probes keep working. The default allows all host names, as before.
+
+The `Host` header is checked as Redis Commander receives it, `X-Forwarded-Host` is ignored (a rebound
+page can set it). Behind a reverse proxy, list the host name the proxy sends: nginx sends the name of
+its `proxy_pass` url (`redis-commander` in the example above), or the public name with
+`proxy_set_header Host $host;`.
 
 ### 5. Redis Connections
 

@@ -9,6 +9,7 @@
 * requests changing data (POST, PUT, PATCH, DELETE) sent by web pages of other origins are rejected with 403; scripts and curl are not affected
 
 #### Enhancements
+* new config `server.allowedHosts` (`ALLOWED_HOSTS`): rejects requests with other host names in the `Host` header, protects against DNS rebinding; recommended without http auth, default: all host names allowed as before
 * security headers on all responses: `Content-Security-Policy` (as strict as the current UI allows), `X-Content-Type-Options: nosniff`, `Referrer-Policy: same-origin`, `Cross-Origin-Opener-Policy` and `Cross-Origin-Resource-Policy`
 * the info of all servers (`/apiv2/server/info`) lists the connections in their order, no longer in the order their servers answered
 * an old style config file (`~/.redis-commander`) that cannot be read at startup is reported in the log instead of being ignored silently

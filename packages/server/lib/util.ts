@@ -2,6 +2,7 @@ import fs from 'fs';
 import type { ConnectionOptions } from 'tls';
 import path from 'path';
 import crypto from 'crypto';
+import net from 'net';
 import config from 'config';
 // extendDeep() and setPath() are no longer part of config.util since node-config 4.2
 import { Util as configUtil } from 'config/lib/util.js';
@@ -17,6 +18,7 @@ import type {
 
 // NOTE: this a patch until official support is out
 import prepareIoredis from './ioredis-stream.js';
+import { hostnameOf } from './express/security.js';
 prepareIoredis();
 
 /** content of the config file of versions before 0.5 in the home directory, converted to the current format */
@@ -571,6 +573,34 @@ function validateConfig(): void {
       `Config key "server.frameAncestors" must be a list of sources separated by spaces, e.g. "'self'" or "'none'" (current: ${JSON.stringify(frameAncestors)})`,
     );
   }
+
+  // allowed host names (DNS rebinding protection): a list, or a comma separated string (environment variable)
+  const allowedHostsValue = c.get<unknown>('server.allowedHosts');
+  let allowedHostsList: string[] = [];
+  if (Array.isArray(allowedHostsValue) && allowedHostsValue.every((h) => typeof h === 'string')) {
+    allowedHostsList = allowedHostsValue;
+  } else if (typeof allowedHostsValue === 'string') {
+    allowedHostsList = allowedHostsValue.split(',');
+  } else if (allowedHostsValue !== undefined && allowedHostsValue !== null) {
+    hasError(
+      `Config key "server.allowedHosts" must be a list of host names (current: ${JSON.stringify(allowedHostsValue)})`,
+    );
+  }
+  const allowedHosts: string[] = [];
+  for (const entry of allowedHostsList.map((h) => h.trim()).filter((h) => h)) {
+    const domain = entry.startsWith('.');
+    const name = domain ? entry.slice(1) : entry;
+    // the host name only: no scheme, port or path (IP addresses and localhost are always allowed)
+    const hostname = net.isIP(name) ? name : name.includes(':') ? undefined : hostnameOf(name);
+    if (!hostname) {
+      hasError(
+        `Config key "server.allowedHosts" must be a list of host names without scheme and port, ".example.com" for a domain and its subdomains (invalid: ${JSON.stringify(entry)})`,
+      );
+    } else {
+      allowedHosts.push(domain ? `.${hostname}` : hostname);
+    }
+  }
+  configUtil.setPath(c, ['server', 'allowedHosts'], allowedHosts);
 
   // check optional list of jwt singing algorithms used for sso from external app - must be a list (or empty string for all)
   // a comma separated string is allowed too to be able to set more than one algorithm via environment variable
