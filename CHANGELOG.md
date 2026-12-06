@@ -10,6 +10,7 @@
 * the server code uses async/await instead of callbacks, the `async` dependency is removed
 * Express 4 → 5, the `body-parser` dependency is removed (built into Express 5)
 * a server port already in use is reported with a short error message and exit code 1 instead of an uncaught exception
+* ioredis 5 → 6: the connections keep using RESP2 (ioredis 6 defaults to RESP3), idle connections send TCP keep-alive probes after 30 seconds
 
 ## Version 0.11.0
 #### Upgrade notes

@@ -1,4 +1,5 @@
 import fs from 'fs';
+import type { ConnectionOptions } from 'tls';
 import path from 'path';
 import crypto from 'crypto';
 import config from 'config';
@@ -198,6 +199,9 @@ function createRedisClient(clientConfig: ConnectionConfig): RedisConnection {
     // resolve host names to IPv4 or IPv6 addresses (ioredis default is IPv4 only), applies to
     // sentinels and cluster nodes too
     family: 0,
+    // RESP2 as with ioredis 5 (ioredis 6 uses RESP3 by default): servers before Redis 6 and some proxies
+    // do not support RESP3, and the web CLI and the import/export expect the reply shapes of RESP2
+    protocol: 2,
     retryStrategy: function (times) {
       return times > 10 ? 3000 : 1000;
     },
@@ -211,11 +215,13 @@ function createRedisClient(clientConfig: ConnectionConfig): RedisConnection {
   // add tls support (simple and complex)
   // 1) boolean flag - simple tls without cert validation and similiar
   // 2) object - all params allowed for tls socket possible (see https://nodejs.org/api/tls.html#tls_tls_createsecurecontext_options)
+  let tls: ConnectionOptions | undefined;
   if (typeof clientConfig.tls === 'boolean' && clientConfig.tls) {
-    redisOpts.tls = {};
+    tls = {};
   } else if (typeof clientConfig.tls === 'object') {
-    redisOpts.tls = clientConfig.tls;
+    tls = clientConfig.tls;
   }
+  if (tls) redisOpts.tls = tls;
 
   if (clientConfig.sentinels) {
     Object.assign(redisOpts, {
@@ -229,7 +235,7 @@ function createRedisClient(clientConfig: ConnectionConfig): RedisConnection {
     // 2) object - all params allowed for tls socket possible (see https://nodejs.org/api/tls.html#tls_tls_createsecurecontext_options)
     if (typeof clientConfig.sentinelTLS === 'boolean' && clientConfig.sentinelTLS) {
       redisOpts.enableTLSForSentinelMode = true;
-      redisOpts.sentinelTLS = redisOpts.tls || {};
+      redisOpts.sentinelTLS = tls || {};
     } else if (typeof clientConfig.sentinelTLS === 'object') {
       redisOpts.enableTLSForSentinelMode = true;
       redisOpts.sentinelTLS = clientConfig.sentinelTLS;
