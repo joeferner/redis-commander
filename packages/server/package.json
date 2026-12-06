@@ -67,7 +67,7 @@
   },
   "files": [
     "bin/",
-    "build/lib/**/*.js",
+    "build/**/*.js",
     "config/custom-environment-variables.json",
     "config/default.json",
     "dist/",
@@ -76,13 +76,15 @@
   ],
   "preferGlobal": true,
   "scripts": {
-    "build": "esbuild web/client/vendor.js --tsconfig-raw={} --bundle --minify --target=es2017 --alias:util=./web/client/shims/util.js --outfile=web/static/scripts/vendor.js",
-    "dev": "tsx watch --include config --exclude 'config/local*.json' lib/cli.js",
+    "build": "npm run build:server && npm run build:client",
+    "build:server": "tsc -b && node build-server.js",
+    "build:client": "esbuild web/client/vendor.js --tsconfig-raw={} --bundle --minify --target=es2017 --alias:util=./web/client/shims/util.js --outfile=web/static/scripts/vendor.js",
+    "dev": "tsx watch --conditions=redis-commander-source --include config --exclude 'config/local*.json' lib/cli.js",
     "healthcheck": "./bin/healthcheck.js",
     "postinstall": "echo '==> INFO: Errors with module \"bcrypt\" can be ignored'",
-    "prepack": "tsc -b && node -e \"for (const f of ['README.md', 'LICENSE']) require('fs').copyFileSync('../../' + f, f)\"",
+    "prepack": "npm run build:server && node -e \"for (const f of ['README.md', 'LICENSE']) require('fs').copyFileSync('../../' + f, f)\"",
     "postpack": "node -e \"for (const f of ['README.md', 'LICENSE']) require('fs').rmSync(f, { force: true })\"",
-    "test": "tsc -b && mocha",
-    "coverage": "tsc -b && c8 mocha"
+    "test": "npm run build:server && mocha",
+    "coverage": "npm run build:server && c8 mocha"
   }
 }

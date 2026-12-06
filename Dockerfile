@@ -1,4 +1,4 @@
-# ---- build: compile the server with tsc -------------------------------------------------------
+# ---- build: type check with tsc, build the server with esbuild ---------------------------------
 # the output is JavaScript for every platform: runs once on the platform of the build machine
 FROM --platform=$BUILDPLATFORM alpine:3.24 AS build
 
@@ -12,8 +12,8 @@ COPY packages/server/package.json packages/server/
 RUN npm ci --ignore-scripts -s
 COPY packages/shared/ packages/shared/
 COPY packages/server/ packages/server/
-RUN npx tsc -b \
-  && find packages/server/build \( -name '*.d.ts' -o -name '*.map' -o -name '*.tsbuildinfo' \) -delete
+RUN npm run build:server -w packages/server -s \
+  && find packages/server/build \( -name '*.map' -o -name '*.tsbuildinfo' \) -delete
 
 # ---- runtime image ------------------------------------------------------------------------------
 FROM alpine:3.24
@@ -30,12 +30,12 @@ ENV HOME=/redis-commander
 ENV NODE_ENV=production
 
 # the files of the npm package of the server (packages/server) at /redis-commander:
-# /redis-commander/{bin,build/lib,config,web}, with the docker scripts in /redis-commander/docker
+# /redis-commander/{bin,build,config,web}, with the docker scripts in /redis-commander/docker
 COPY packages/server/package.json ./
 COPY packages/server/bin/ ./bin/
 COPY packages/server/config/ ./config/
 COPY packages/server/web/ ./web/
-COPY --from=build /src/packages/server/build/lib/ ./build/lib/
+COPY --from=build /src/packages/server/build/ ./build/
 COPY docker/ ./docker/
 # npm workspace files to install the exact dependency versions of package-lock.json
 COPY package.json package-lock.json /tmp/workspace/

@@ -444,22 +444,24 @@ The repository is an npm workspace. The published npm package `redis-commander` 
 the shared tooling (ESLint, Prettier, Playwright, TypeScript), the e2e tests, Docker and Helm files
 and the docs. `packages/shared` (TypeScript) holds code for both the server and the web client; it
 may only use the JavaScript standard library, no Node.js or browser APIs. Run all `npm` commands
-from the root, they run the scripts of the packages; `npm run build` builds the TypeScript packages
-(`npx tsc -b`: `packages/shared` to its `dist/`, the server to `packages/server/build/`) and the
-browser bundle. The server is still JavaScript, compiled by `tsc` as is (`allowJs`) until its files
-are converted to TypeScript. The npm package and the Docker image contain the build
-(`build/lib/`), not the source; the commands in `packages/server/bin/` are small launchers of the
-build, so run `npm run build` before starting them from the repository. `npm test` and
-`npm run test:e2e` build first.
+from the root, they run the scripts of the packages. `npm run build` type checks with `npx tsc -b`
+(and builds `packages/shared` to its `dist/`), builds the server with esbuild to
+`packages/server/build/` and builds the browser bundle. `packages/shared` is not published to npm:
+the server build contains it as `build/shared/index.js`, the files in `build/lib/` keep the structure
+of `lib/`. The server is still JavaScript until its files are converted to TypeScript. The npm
+package and the Docker image contain the build, not the source; the commands in
+`packages/server/bin/` are small launchers of the build, so run `npm run build` before starting them
+from the repository. `npm test` and `npm run test:e2e` build first.
 
-In dev mode (`tsx watch`, runs the source in `packages/server/lib/` without a build) the server
-restarts automatically when its files or the files in `config/` change (except the `local*.json`
-files the app writes itself). Frontend files (`packages/server/web/static/`) and server views
+In dev mode (`tsx watch`, runs the source in `packages/server/lib/` and `packages/shared/src/`
+without a build) the server restarts automatically when its files, the files of `packages/shared` or
+the files in `config/` change (except the `local*.json` files the app writes itself). Frontend files (`packages/server/web/static/`) and server views
 (`packages/server/web/views/`) are read from disk on each request, so a browser refresh is enough to
 pick up changes there. Run `npm run build` only if the browserified client dependencies
 (`readline-browserify`, `cmdparser`, `lossless-json`) change.
 
-Run the tests with `npm test`. The integration tests start the app as a separate process on a free
+Run the tests with `npm test`: the [vitest](https://vitest.dev) tests of `packages/shared`
+(`src/*.test.ts`) and the tests of the server. The integration tests of the server start the app as a separate process on a free
 port and need Redis (the one started above): they use database 15 and flush it before each test.
 In the dev container run `REDIS_TEST_HOST=172.17.0.1 npm test`. Set `REDIS_TEST_HOST`,
 `REDIS_TEST_PORT` and `REDIS_TEST_DB` to use another server or database; the tests refuse to flush

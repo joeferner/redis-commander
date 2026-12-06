@@ -15,7 +15,11 @@
  * All Redis commands are sent with upper case names via callBuffer(): this keeps binary data and
  * skips the reply transformers of ioredis and lib/ioredis-stream.js (they are registered for the
  * lower case names).
+ *
+ * Commands are read and quoted by parseCommands() and quote() of @redis-commander/shared.
  */
+
+import { parseCommands, quote } from '@redis-commander/shared';
 
 const EXPORT_TYPES = ['redis', 'dump-base64', 'json'];
 
@@ -41,128 +45,6 @@ const IMPORT_COMMANDS = new Set([
 const SCAN_COUNT = 1000;
 const IMPORT_CHUNK_SIZE = 1000;
 const MAX_ERROR_MESSAGES = 100;
-
-const ESCAPES = { '"': '\\"', '\\': '\\\\', '\n': '\\n', '\r': '\\r', '\t': '\\t', '\b': '\\b', '\x07': '\\a' };
-const UNESCAPES = { n: '\n', r: '\r', t: '\t', b: '\b', a: '\x07' };
-
-function hexEscape(code) {
-  return '\\x' + code.toString(16).padStart(2, '0');
-}
-
-/**
- * Quote a value as redis-cli does: double quotes, escapes for quotes, backslashes and control
- * characters, \xHH for bytes that are not valid UTF-8.
- *
- * @param {Buffer|string|number} value
- * @returns {string}
- */
-function quote(value) {
-  const buf = Buffer.isBuffer(value) ? value : Buffer.from(String(value));
-  const text = buf.toString('utf8');
-  let out = '"';
-  if (Buffer.from(text, 'utf8').equals(buf)) {
-    for (const ch of text) {
-      const code = ch.codePointAt(0);
-      out += ESCAPES[ch] ?? (code < 0x20 || code === 0x7f ? hexEscape(code) : ch);
-    }
-  } else {
-    for (const code of buf) {
-      const ch = String.fromCharCode(code);
-      out += ESCAPES[ch] ?? (code < 0x20 || code >= 0x7f ? hexEscape(code) : ch);
-    }
-  }
-  return out + '"';
-}
-
-/**
- * Split a text into commands and their arguments, like redis-cli: whitespace separates arguments,
- * a newline outside quotes ends a command. Double quoted strings support \", \\, \n, \r, \t, \b, \a
- * and \xHH, single quoted strings support \'.
- *
- * @param {string} text
- * @returns {Array<{line: number, args?: Buffer[], error?: string}>}
- */
-function parseCommands(text) {
-  const commands = [];
-  const n = text.length;
-  let args = [];
-  let line = 1;
-  let startLine = 1;
-  let i = 0;
-
-  const endCommand = () => {
-    if (args.length) commands.push({ line: startLine, args });
-    args = [];
-  };
-  const isSpace = (ch) => ch === ' ' || ch === '\t' || ch === '\r' || ch === '\f' || ch === '\v';
-  const takeChar = (bytes) => {
-    const ch = String.fromCodePoint(text.codePointAt(i));
-    bytes.push(...Buffer.from(ch));
-    i += ch.length;
-  };
-
-  while (i < n) {
-    const ch = text[i];
-    if (ch === '\n') {
-      endCommand();
-      line++;
-      i++;
-      continue;
-    }
-    if (isSpace(ch)) {
-      i++;
-      continue;
-    }
-    if (!args.length) startLine = line;
-
-    const bytes = [];
-    while (i < n && !isSpace(text[i]) && text[i] !== '\n') {
-      const q = text[i];
-      if (q !== '"' && q !== "'") {
-        takeChar(bytes);
-        continue;
-      }
-      i++;
-      let closed = false;
-      while (i < n) {
-        const c = text[i];
-        if (c === q) {
-          closed = true;
-          i++;
-          break;
-        }
-        if (c === '\n') line++;
-        if (c === '\\' && i + 1 < n) {
-          const e = text[i + 1];
-          if (q === '"' && e === 'x' && /^[0-9a-fA-F]{2}$/.test(text.slice(i + 2, i + 4))) {
-            bytes.push(parseInt(text.slice(i + 2, i + 4), 16));
-            i += 4;
-            continue;
-          }
-          if (q === '"' || e === "'") {
-            i++;
-            if (UNESCAPES[e] && q === '"') {
-              bytes.push(UNESCAPES[e].charCodeAt(0));
-              i++;
-            } else {
-              takeChar(bytes);
-            }
-            continue;
-          }
-        }
-        takeChar(bytes);
-      }
-      if (!closed) {
-        // the rest of the text was read into this argument, nothing left to parse
-        commands.push({ line: startLine, error: 'unbalanced quotes' });
-        return commands;
-      }
-    }
-    args.push(Buffer.from(bytes));
-  }
-  endCommand();
-  return commands;
-}
 
 /** @returns {Array} the connection itself or the master nodes of a cluster */
 function masterNodes(redis) {
@@ -309,7 +191,8 @@ async function importData(redis, text, { clear = false } = {}) {
     const results = await Promise.allSettled(
       chunk.map(async (cmd) => {
         if (cmd.error) throw new Error(cmd.error);
-        let [name, ...args] = cmd.args;
+        // as Buffer (same memory): ioredis sends other Uint8Arrays as text
+        let [name, ...args] = cmd.args.map((arg) => Buffer.from(arg.buffer, arg.byteOffset, arg.byteLength));
         name = name.toString().toUpperCase();
         if (!IMPORT_COMMANDS.has(name)) throw new Error(`command "${name}" is not allowed in an import`);
         if (name === 'RESTOREB64') {
@@ -329,4 +212,4 @@ async function importData(redis, text, { clear = false } = {}) {
   return { inserted, errors: errors.length, errorMsgs: errors.slice(0, MAX_ERROR_MESSAGES) };
 }
 
-export { EXPORT_TYPES, exportData, importData, parseCommands, quote };
+export { EXPORT_TYPES, exportData, importData };
