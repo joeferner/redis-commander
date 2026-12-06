@@ -3,7 +3,7 @@ import path from 'path';
 import express, { type NextFunction, type Request, type Response } from 'express';
 import * as myUtils from './util.js';
 import partials from 'express-partials';
-import jwt, { type Algorithm, type JwtPayload, type VerifyOptions } from 'jsonwebtoken';
+import jwt, { type Algorithm, type VerifyOptions } from 'jsonwebtoken';
 import * as ssoKeys from './ssoKeys.js';
 import crypto from 'crypto';
 import { createRequire } from 'module';
@@ -11,6 +11,7 @@ import config from 'config';
 import routes from './routes/index.js';
 import { packageDir } from './packageDir.js';
 import { appLocals } from './express/middlewares.js';
+import { claimSingleUseToken, jwtVerify, signSessionTokens } from './express/sessionTokens.js';
 import { allowedHostsProtection, crossOriginProtection, securityHeaders } from './express/security.js';
 import type { ConnectionWrapper } from './connections.js';
 import { createApi, mountApi } from './api/index.js';
@@ -45,69 +46,6 @@ function stringParam(value: unknown): string | undefined {
   return typeof value === 'string' ? value : undefined;
 }
 
-const usedTokens = new Set<string>();
-// algorithm used for internal jwt session cookie signing
-const jwtSessionSignAlgorithm = 'HS256';
-
-/** forget a single use token 10 seconds after it expired, it cannot be used again before */
-function forgetUsedTokenAfterExpiry(token: string, decodedToken: JwtPayload): void {
-  if (decodedToken.exp) {
-    setTimeout(
-      () => {
-        usedTokens.delete(token);
-      },
-      (decodedToken.exp + 10) * 1e3 - Date.now(),
-    );
-  }
-}
-
-function jwtSign(jwtSecret: string, data: object): Promise<string> {
-  return new Promise((resolve, reject) =>
-    jwt.sign(
-      data,
-      jwtSecret,
-      {
-        issuer: 'Redis Commander',
-        subject: 'Session Token',
-        expiresIn: 60,
-        algorithm: jwtSessionSignAlgorithm,
-        // unique id, otherwise tokens signed in the same second are equal and a single use token
-        // is already used if another one was used before
-        jwtid: crypto.randomUUID(),
-      },
-      (err, token) => (err || token === undefined ? reject(err ?? new Error('no token signed')) : resolve(token)),
-    ),
-  );
-}
-
-function jwtVerify(jwtSecret: string, token: string): Promise<boolean> {
-  return new Promise((resolve) => {
-    jwt.verify(
-      token,
-      jwtSecret,
-      {
-        issuer: 'Redis Commander',
-        subject: 'Session Token',
-        algorithms: [jwtSessionSignAlgorithm],
-      },
-      (err, decodedToken) => {
-        if (err || typeof decodedToken !== 'object') {
-          return resolve(false);
-        }
-        if (decodedToken['singleUse']) {
-          if (usedTokens.has(token)) {
-            console.log('Single-Usage token already used');
-            return resolve(false);
-          }
-          usedTokens.add(token);
-          forgetUsedTokenAfterExpiry(token, decodedToken);
-        }
-        return resolve(true);
-      },
-    );
-  });
-}
-
 function jwtVerifySso(token: string): Promise<boolean> {
   return new Promise((resolve) => {
     // without "complete" jwt.verify() passes the payload only
@@ -128,7 +66,8 @@ function jwtVerifySso(token: string): Promise<boolean> {
         console.log('SSO JWT token invalid: ' + (err ? err.message : 'no payload'));
         return resolve(false);
       }
-      if (usedTokens.has(token)) {
+      // each SSO token can be used once (it should have an expiry, to free the list of used tokens)
+      if (!claimSingleUseToken(token, decodedToken)) {
         console.log('Single-Usage SSO token already used');
         return resolve(false);
       }
@@ -136,10 +75,6 @@ function jwtVerifySso(token: string): Promise<boolean> {
       const email = stringParam(decodedToken['email']) || '<email not set>';
       const name = stringParam(decodedToken['name']) || '<name not set>';
       console.log(`remote sso login for user "${subject}" (${email}, ${name})`);
-
-      // sso token should have expiry  to be able to free use token list...
-      usedTokens.add(token);
-      forgetUsedTokenAfterExpiry(token, decodedToken);
 
       return resolve(true);
     });
@@ -153,15 +88,6 @@ function modulesPath(module: string): string {
   const match = /.*\/node_modules\/[^/]+\//.exec(require.resolve(module).replace(/\\/g, '/'));
   if (!match) throw new Error(`no package directory found for ${module}`);
   return match[0];
-}
-
-/** a new session token and a single use token, e.g. for the query of export/import downloads */
-async function signSessionTokens(jwtSecret: string): Promise<{ bearerToken: string; queryToken: string }> {
-  const [bearerToken, queryToken] = await Promise.all([
-    jwtSign(jwtSecret, {}),
-    jwtSign(jwtSecret, { singleUse: true }),
-  ]);
-  return { bearerToken, queryToken };
 }
 
 export default function createApp(redisConnections: ConnectionWrapper): express.Express {
@@ -237,7 +163,12 @@ export default function createApp(redisConnections: ConnectionWrapper): express.
   // API v3 (covenix) and its docs UI: the API routes declare their own security, not behind the session check of the
   // legacy routes; the OpenAPI document and the docs are public (they describe the open source API, no data)
   const { version } = JSON.parse(fs.readFileSync(path.join(packageDir, 'package.json'), 'utf8')) as { version: string };
-  mountApi(app, createApi(version, urlPrefix), urlPrefix);
+  const auth = {
+    disabled: locals.httpAuthDisabled,
+    headerName: locals.httpAuthHeaderName,
+    jwtSecret: locals.jwtSecret,
+  };
+  mountApi(app, createApi(version, urlPrefix, auth), urlPrefix);
   mountDocs(app, urlPrefix);
 
   app.use(verifyAuthorizationToken);

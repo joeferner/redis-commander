@@ -12,15 +12,17 @@ import express, {
   type Request,
   type Response,
 } from 'express';
-import { Covenix, CovenixError, covenixErrorHandler } from 'covenix';
+import { Covenix, CovenixError, SecurityError, covenixErrorHandler } from 'covenix';
+import { securitySchemes, type ApiAuthOptions } from './security.js';
 import { STATUS_CODES } from 'node:http';
 
 /** base path of the API v3, below the url prefix */
 export const API_V3_PATH = '/api/v3';
 
 /** the covenix instance with all controllers of the API v3 */
-export function createApi(version: string, urlPrefix: string): Covenix {
+export function createApi(version: string, urlPrefix: string, auth: ApiAuthOptions): Covenix {
   return new Covenix({
+    security: securitySchemes(auth),
     info: {
       title: 'Redis Commander API',
       version,
@@ -66,6 +68,10 @@ const apiErrorHandler: ErrorRequestHandler = function (err: unknown, req: Reques
  *  TODO: remove once covenix logs/hides them itself: https://github.com/joeferner/covenix/issues/34
  */
 const covenixServerErrorHandler: ErrorRequestHandler = function (err: unknown, req: Request, res: Response, next) {
+  // RFC 6750: a 401 of a bearer token names the scheme (a SecurityError cannot carry headers, covenix#45)
+  if (err instanceof SecurityError && err.status === 401 && !res.headersSent) {
+    res.set('WWW-Authenticate', 'Bearer realm="Redis Commander"');
+  }
   if (err instanceof CovenixError && err.status >= 500 && !res.headersSent) {
     console.error(`error in ${req.method} ${req.originalUrl}:`, err);
     sendProblem(res, err.status);
