@@ -3,6 +3,7 @@
   "private": true,
   "description": "npm workspace root of redis-commander, the published package is packages/server",
   "license": "MIT",
+  "type": "module",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/joeferner/redis-commander.git"

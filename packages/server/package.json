@@ -24,6 +24,7 @@
     "redis-node"
   ],
   "main": "lib/app.js",
+  "type": "module",
   "dependencies": {
     "async": "3.2.6",
     "bcryptjs": "2.4.3",

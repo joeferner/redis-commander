@@ -21,22 +21,27 @@ export default [
   },
   js.configs.recommended,
   {
-    // server, CLI and tooling: CommonJS on Node.js
+    // server, CLI and tooling: ES modules on Node.js
     files: ['**/*.js'],
     languageOptions: {
       ecmaVersion: 2022,
-      sourceType: 'commonjs',
+      sourceType: 'module',
       globals: { ...globals.node },
     },
+  },
+  {
+    // pm2 loads its config file with require()
+    files: ['**/*.cjs'],
+    languageOptions: { ecmaVersion: 2022, sourceType: 'commonjs', globals: { ...globals.node } },
   },
   {
     files: ['packages/server/test/**/*.js'],
     languageOptions: { globals: { ...globals.mocha } },
   },
   {
-    // esbuild entry for the browser bundle: CommonJS require() in the browser
+    // esbuild entry for the browser bundle
     files: ['packages/server/web/client/**/*.js'],
-    languageOptions: { globals: { ...globals.browser, ...globals.commonjs } },
+    languageOptions: { globals: { ...globals.browser } },
   },
   {
     // classic browser scripts loaded by packages/server/web/views/layout.ejs, sharing globals with each other

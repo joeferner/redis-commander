@@ -1,19 +1,15 @@
-'use strict';
-
 // allow changing the config at runtime to check the different sso key configurations
-process.env.ALLOW_CONFIG_MUTATIONS = 'true';
-
-const chai = require('chai');
-const crypto = require('crypto');
-const fs = require('fs');
-const http = require('http');
-const os = require('os');
-const path = require('path');
-const jwt = require('jsonwebtoken');
-const config = require('config');
-const ssoKeys = require('../lib/ssoKeys');
-const myUtil = require('../lib/util');
-const expect = chai.expect;
+import './helpers/allowConfigMutations.js';
+import { expect } from 'chai';
+import crypto from 'crypto';
+import fs from 'fs';
+import http from 'http';
+import os from 'os';
+import path from 'path';
+import jwt from 'jsonwebtoken';
+import config from 'config';
+import * as ssoKeys from '../lib/ssoKeys.js';
+import * as myUtil from '../lib/util.js';
 
 /** set some sso config values and invalidate all keys cached for the old config */
 function setSsoConfig(values) {

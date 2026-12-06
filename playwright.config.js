@@ -1,9 +1,7 @@
-'use strict';
-
 // End-to-end smoke tests of the web UI in a real browser, see e2e/fixtures.js
-const { defineConfig, devices } = require('@playwright/test');
+import { defineConfig, devices } from '@playwright/test';
 
-module.exports = defineConfig({
+export default defineConfig({
   testDir: 'e2e',
   // all tests share one Redis test database (flushed before each test)
   workers: 1,

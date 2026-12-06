@@ -12,8 +12,7 @@
  Author: Exocet
  */
 
-'use strict';
-const Redis = require('ioredis');
+import Redis from 'ioredis';
 
 const parseObjectResponse = (reply, customParser = null) => {
   if (!Array.isArray(reply)) return reply;
@@ -98,7 +97,7 @@ const addCommand = {
 
 let isPrepared = false;
 
-module.exports = () => {
+export default () => {
   if (isPrepared) return void 0;
 
   isPrepared = true;

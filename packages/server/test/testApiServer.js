@@ -1,10 +1,8 @@
-'use strict';
-
 // API integration tests: server info, cluster nodes, connection check, redis command list
 
-const { expect } = require('chai');
-const { startApp } = require('./helpers/app');
-const { closeTestRedis, flushTestDb, redisTestConfig } = require('./helpers/redis');
+import { expect } from 'chai';
+import { startApp } from './helpers/app.js';
+import { closeTestRedis, flushTestDb, redisTestConfig } from './helpers/redis.js';
 
 // a port nothing listens on, for a connection that cannot be established
 const UNUSED_PORT = 6390;

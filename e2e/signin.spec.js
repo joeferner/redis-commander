@@ -1,9 +1,7 @@
-'use strict';
-
 // sign-in with http auth enabled, then use the UI with the session tokens
 
-const fs = require('fs');
-const { test, expect, treeNode, connectionId } = require('./fixtures');
+import fs from 'fs';
+import { test, expect, treeNode, connectionId } from './fixtures.js';
 
 const USER = 'admin';
 const PASSWORD = 'secret';

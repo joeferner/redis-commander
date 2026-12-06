@@ -14,4 +14,4 @@ The app can be registered at pm2 with the command:
 `pm2 deploy /path/to/custom/pm2-config.json`
 
 For running with pm2 either use this config file template adapted to your needs or the
-`ecosystem.config.js` file from the applications base directory  
+`ecosystem.config.cjs` file from the applications base directory  

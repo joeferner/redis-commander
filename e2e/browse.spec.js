@@ -1,8 +1,6 @@
-'use strict';
-
 // load the page, browse the key tree, view a value of each type
 
-const { test, expect, treeNode, openApp } = require('./fixtures');
+import { test, expect, treeNode, openApp } from './fixtures.js';
 
 test.describe('browse', () => {
   test.beforeEach(async ({ redis }) => {

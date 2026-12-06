@@ -1,10 +1,8 @@
-'use strict';
-
 // API integration tests: key details, create, rename, delete, decode for every type
 
-const { expect } = require('chai');
-const { startApp } = require('./helpers/app');
-const { getTestRedis, flushTestDb, closeTestRedis } = require('./helpers/redis');
+import { expect } from 'chai';
+import { startApp } from './helpers/app.js';
+import { getTestRedis, flushTestDb, closeTestRedis } from './helpers/redis.js';
 
 const TIMEOUT_MS = 5000;
 

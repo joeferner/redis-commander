@@ -1,8 +1,6 @@
-'use strict';
-
 // read-only mode hides everything that changes data
 
-const { test, expect, treeNode, openApp } = require('./fixtures');
+import { test, expect, treeNode, openApp } from './fixtures.js';
 
 test.use({ appArgs: ['--read-only'] });
 

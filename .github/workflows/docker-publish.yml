@@ -19,7 +19,7 @@ on:
       - 'packages/*/test/**'
       - '.*'
       - 'docker-compose.yml'
-      - 'packages/server/ecosystem.config.js'
+      - 'packages/server/ecosystem.config.cjs'
       - 'playwright.config.js'
       - 'eslint.config.mjs'
       - 'CHANGELOG.md'

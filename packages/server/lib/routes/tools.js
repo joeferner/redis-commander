@@ -4,15 +4,14 @@
  * @author Dmitriy Yurchenko <feedback@evildev.ru>
  */
 
-'use strict';
+import config from 'config';
+import express from 'express';
+import { once } from 'events';
+import * as redisDump from '../redisDump.js';
+import * as middlewares from '../express/middlewares.js';
 
-module.exports = function () {
-  const config = require('config');
-  const express = require('express');
+export default function () {
   const router = express.Router();
-  const { once } = require('events');
-  const redisDump = require('../redisDump');
-  const middlewares = require('../express/middlewares');
 
   let _findConnection = function (req, res, next) {
     let connectionId = req.query.connection || req.body.connection;
@@ -109,4 +108,4 @@ module.exports = function () {
   });
 
   return router;
-};
+}

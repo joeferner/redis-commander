@@ -1,14 +1,13 @@
-'use strict';
-
-const async = require('async');
-const inflection = require('inflection');
-const myutil = require('../util');
-const config = require('config');
-const middlewares = require('../express/middlewares');
+import async from 'async';
+import inflection from 'inflection';
+import * as myutil from '../util.js';
+import config from 'config';
+import express from 'express';
+import * as middlewares from '../express/middlewares.js';
 
 const tombStone = 'REDISCOMMANDERTOMBSTONE';
 
-const redisCoreCmds = require('../redisCommands/redisCore');
+import * as redisCoreCmds from '../redisCommands/redisCore.js';
 
 // Simple RegEx to decide if String or Binary, test for first control characters
 // ref for possible groups https://github.com/slevithan/xregexp/blob/master/tools/output/categories.js
@@ -18,9 +17,8 @@ const ControlCharRegEx = new RegExp('[\0-\x08\x0B\x0C\x0E-\x1F\x7F]');
 
 let rootPattern;
 
-module.exports = function (app) {
+export default function (app) {
   rootPattern = app.locals.rootPattern;
-  const express = require('express');
   const routerV1 = express.Router();
   const routerV2 = express.Router();
 
@@ -122,7 +120,7 @@ module.exports = function (app) {
     apiv1: routerV1,
     apiv2: routerV2,
   };
-};
+}
 
 function notImplemented(req, res) {
   return res.status(501).send('ERROR: function not implemented');

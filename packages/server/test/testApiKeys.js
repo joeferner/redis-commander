@@ -1,10 +1,8 @@
-'use strict';
-
 // API integration tests: keys tree (GET /keystree) and keys listing (GET /keys)
 
-const { expect } = require('chai');
-const { startApp } = require('./helpers/app');
-const { getTestRedis, flushTestDb, closeTestRedis, MARKER_KEY } = require('./helpers/redis');
+import { expect } from 'chai';
+import { startApp } from './helpers/app.js';
+import { getTestRedis, flushTestDb, closeTestRedis, MARKER_KEY } from './helpers/redis.js';
 
 const REQUEST_TIMEOUT_MS = 5000;
 

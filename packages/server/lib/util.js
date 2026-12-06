@@ -1,13 +1,13 @@
-'use strict';
-
-let fs = require('fs');
-let path = require('path');
-let crypto = require('crypto');
+import fs from 'fs';
+import path from 'path';
+import crypto from 'crypto';
+import config from 'config';
+import Redis from 'ioredis';
+import * as ssoKeys from './ssoKeys.js';
 
 // NOTE: this a patch until official support is out
-const prepareIoredis = require('../lib/ioredis-stream.js');
+import prepareIoredis from './ioredis-stream.js';
 prepareIoredis();
-let Redis = require('ioredis');
 
 function split(str) {
   let results = [];
@@ -195,7 +195,7 @@ function migrateDeprecatedConfig(cbEndMigrate) {
             return;
           }
 
-          let c = require('config');
+          let c = config;
           // extendDeep replaces array - need to merge "connections" before manually
           if (newConfig.connections && oldConfig.connections) {
             newConfig.connections.forEach(function (con) {
@@ -272,7 +272,7 @@ function migrateDeprecatedConfig(cbEndMigrate) {
  *  @param {object} clientConfig - configuration to create client from
  */
 function createRedisClient(clientConfig) {
-  let c = require('config');
+  let c = config;
   let client = null;
   let conId = null;
   let conType = null;
@@ -438,7 +438,7 @@ function getDeprecatedConfigPath() {
 }
 
 function getConfigPath(configFile) {
-  const c = require('config');
+  const c = config;
   const configPath = c.util.getEnv('NODE_CONFIG_DIR');
   if (configFile === 'local') {
     return path.join(configPath, 'local.json');
@@ -449,7 +449,7 @@ function getConfigPath(configFile) {
 }
 
 function validateConfig() {
-  const c = require('config');
+  const c = config;
   let errCount = 0;
 
   let hasError = function (msg) {
@@ -692,7 +692,7 @@ function validateConfig() {
 
     const jwksUri = c.get('sso.jwksUri');
     if (jwksUri) {
-      const uriError = require('./ssoKeys').checkJwksUri(jwksUri, c.get('sso.jwksAllowInsecureHttp'));
+      const uriError = ssoKeys.checkJwksUri(jwksUri, c.get('sso.jwksAllowInsecureHttp'));
       if (uriError) {
         hasError(`Config key "sso.jwksUri" - ${uriError}`);
       } else if (new URL(jwksUri).protocol === 'http:') {
@@ -703,7 +703,7 @@ function validateConfig() {
     // load key here already to fail on startup and not on first login attempt
     if (c.get('sso.jwtPublicKey')) {
       try {
-        require('./ssoKeys').loadPublicKey(c.get('sso.jwtPublicKey'));
+        ssoKeys.loadPublicKey(c.get('sso.jwtPublicKey'));
       } catch (e) {
         hasError(
           `Config key "sso.jwtPublicKey" is neither a PEM encoded public key nor the name of a file containing one - ${e.message}`,
@@ -732,7 +732,7 @@ function validateConfig() {
  *  @return {string} default name from config for sentinel groups
  */
 function getRedisSentinelGroupName(sentinelName) {
-  return sentinelName || require('config').get('redis.defaultSentinelGroup');
+  return sentinelName || config.get('redis.defaultSentinelGroup');
 }
 
 /** Parse a string with redis sentinel servers and ports to an objects as needed
@@ -800,22 +800,21 @@ function parseRedisServerList(key, serversString) {
   }
 }
 
-exports.split = split;
-exports.distinct = distinct;
-exports.decodeHTMLEntities = decodeHTMLEntities;
-exports.encodeHTMLEntities = encodeHTMLEntities;
-
-exports.createRedisClient = createRedisClient;
-
-exports.hasDeprecatedConfig = hasDeprecatedConfig;
-exports.getDeprecatedConfig = getDeprecatedConfig;
-exports.getDeprecatedConfigPath = getDeprecatedConfigPath;
-exports.deleteDeprecatedConfig = deleteDeprecatedConfig;
-exports.migrateDeprecatedConfig = migrateDeprecatedConfig;
-
-exports.saveConnections = saveConnections;
-exports.saveLocalConfig = saveLocalConfig;
-exports.deleteConfig = deleteConfig;
-exports.validateConfig = validateConfig;
-exports.getRedisSentinelGroupName = getRedisSentinelGroupName;
-exports.parseRedisServerList = parseRedisServerList;
+export {
+  split,
+  distinct,
+  decodeHTMLEntities,
+  encodeHTMLEntities,
+  createRedisClient,
+  hasDeprecatedConfig,
+  getDeprecatedConfig,
+  getDeprecatedConfigPath,
+  deleteDeprecatedConfig,
+  migrateDeprecatedConfig,
+  saveConnections,
+  saveLocalConfig,
+  deleteConfig,
+  validateConfig,
+  getRedisSentinelGroupName,
+  parseRedisServerList,
+};
