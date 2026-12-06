@@ -4,7 +4,7 @@ import fs from 'fs';
 import path from 'path';
 import express from 'express';
 import { z } from 'zod';
-import { Body, BodyParam, Get, Post, Returns, Route } from 'covenix';
+import { Body, BodyParam, Get, Post, Returns, ReturnsProblem, Route } from 'covenix';
 import { describe, it, beforeAll, afterAll, expect, vi } from 'vitest';
 import { createApi, mountApi } from '../build/lib/api/index.js';
 import { KeyRef, ProblemDetails, RedisValue } from '../build/lib/api/schemas/index.js';
@@ -63,8 +63,11 @@ describe('API v3', function () {
       expect(res.headers.get('content-type')).to.match(/^text\/html/);
       const html = await res.text();
       expect(html).to.include('<title>Redis Commander API</title>');
-      expect(html).to.include('data-url="/api/v3/openapi.json"');
-      expect(html).to.include('<script src="/api/docs/scalar.js"></script>');
+      // urls relative to the page: the docs work below any url prefix and behind proxies
+      expect(html).to.include('data-url="./docs/openapi.json"');
+      expect(html).to.include('<script src="./docs/scalar.js"></script>');
+      const doc = await (await app.fetch('/api/docs/openapi.json')).json();
+      expect(doc).to.deep.equal(await (await app.fetch('/api/v3/openapi.json')).json());
       // no requests to the services of Scalar
       const config = JSON.parse(/data-configuration="([^"]*)"/.exec(html)[1].replace(/&quot;/g, '"'));
       expect(config).to.include({ telemetry: false, withDefaultFonts: false, showDeveloperTools: 'never' });
@@ -85,10 +88,9 @@ describe('API v3', function () {
 
   describe('errors are Problem Details', function () {
     it('unknown routes and methods', async function () {
-      let body = await expectProblem(await app.fetch('/api/v3/does/not/exist'), 404);
-      expect(body).to.include({ title: 'Not Found', detail: 'no route GET /api/v3/does/not/exist' });
-      body = await expectProblem(await app.fetch('/api/v3/openapi.json', { method: 'DELETE' }), 404);
-      expect(body.detail).to.equal('no route DELETE /api/v3/openapi.json');
+      const body = await expectProblem(await app.fetch('/api/v3/does/not/exist'), 404);
+      expect(body).to.deep.equal({ type: 'about:blank', title: 'Not Found', status: 404 });
+      await expectProblem(await app.fetch('/api/v3/openapi.json', { method: 'DELETE' }), 404);
     });
 
     it('invalid JSON body', async function () {
@@ -143,15 +145,14 @@ describe('API v3', function () {
     });
 
     it('answers unknown API routes below the prefix with Problem Details', async function () {
-      const body = await expectProblem(await prefixed.fetch('/rc/api/v3/nope'), 404);
-      expect(body.detail).to.equal('no route GET /rc/api/v3/nope');
+      await expectProblem(await prefixed.fetch('/rc/api/v3/nope'), 404);
     });
 
     it('serves the docs UI below the prefix, with the prefixed urls', async function () {
       const html = await (await prefixed.fetch('/rc/api/docs')).text();
-      expect(html).to.include('data-url="/rc/api/v3/openapi.json"');
-      expect(html).to.include('<script src="/rc/api/docs/scalar.js"></script>');
+      expect(html).to.include('data-url="./docs/openapi.json"');
       expect((await prefixed.fetch('/rc/api/docs/scalar.js')).status).to.equal(200);
+      expect((await prefixed.fetch('/rc/api/docs/openapi.json')).status).to.equal(200);
     });
 
     it('does not serve the API without the prefix', async function () {
@@ -178,6 +179,7 @@ describe('API v3', function () {
     it('the docs UI is public too', async function () {
       expect((await secured.fetch('/api/docs')).status).to.equal(200);
       expect((await secured.fetch('/api/docs/scalar.js')).status).to.equal(200);
+      expect((await secured.fetch('/api/docs/openapi.json')).status).to.equal(200);
     });
 
     it('the legacy routes still need a session', async function () {
@@ -227,7 +229,7 @@ describe('API v3', function () {
     Body(KeyRef)(ValueController.prototype, 'read');
     BodyParam()(ValueController.prototype, 'read', 0);
     Returns(200, RedisValue)(ValueController.prototype, 'read');
-    Returns(422, ProblemDetails)(ValueController.prototype, 'read');
+    ReturnsProblem(422)(ValueController.prototype, 'read');
     Route('value')(ValueController);
 
     let server;
@@ -279,6 +281,34 @@ describe('API v3', function () {
       const res = await post({ connectionId: 'R:localhost:6379:0', key: 'a/b' });
       expect(res.status).to.equal(200);
       expect(await res.json()).to.deep.equal({ type: 'string', value: 'value of a/b', valueEncoding: 'utf8' });
+    });
+
+    it('a known path with another method is 405 with the allowed methods, also below a url prefix', async function () {
+      let res = await fetch(`${baseUrl}/api/v3/value/read`);
+      await expectProblem(res, 405);
+      expect(res.headers.get('allow')).to.equal('POST');
+
+      const api = createApi('1.0.0', '/rc', NO_AUTH);
+      api.group('/api/v3', (v3) => v3.register(new ValueController()));
+      const prefixedApp = express();
+      mountApi(prefixedApp, api, '/rc');
+      const prefixed = prefixedApp.listen(0);
+      try {
+        await new Promise((resolve) => prefixed.once('listening', resolve));
+        res = await fetch(`http://127.0.0.1:${prefixed.address().port}/rc/api/v3/value/read`);
+        await expectProblem(res, 405);
+        expect(res.headers.get('allow')).to.equal('POST');
+        await expectProblem(await fetch(`http://127.0.0.1:${prefixed.address().port}/rc/api/v3/nope`), 404);
+      } finally {
+        prefixed.close();
+      }
+    });
+
+    it('documents error responses as application/problem+json', async function () {
+      const doc = await (await fetch(`${baseUrl}/api/v3/openapi.json`)).json();
+      expect(doc.paths['/api/v3/value/read'].post.responses['422'].content).to.deep.equal({
+        'application/problem+json': { schema: { $ref: '#/components/schemas/ProblemDetails' } },
+      });
     });
 
     it('invalid requests are 422 Problem Details with the invalid fields', async function () {

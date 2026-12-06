@@ -172,6 +172,9 @@ describe('API v3 security', function () {
       expect(Object.keys(read.responses)).to.not.include('403');
       expect(Object.keys(write.responses)).to.include.members(['401', '403']);
       expect(write.responses['403'].description).to.equal('Redis Commander is in read-only mode');
+      for (const response of [read.responses['401'], write.responses['403']]) {
+        expect(Object.keys(response.content)).to.deep.equal(['application/problem+json']);
+      }
     });
 
     it('describes the configured header as API key header', async function () {
