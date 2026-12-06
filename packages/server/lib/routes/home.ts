@@ -6,7 +6,7 @@ import type { ConnectionOptions } from 'tls';
 import { appLocals, bodyOf } from '../express/middlewares.js';
 import type { ConfigWithConnections, ConnectionConfig, RedisConnection } from '../types.js';
 
-/** the config object, the connections in it can be changed (ALLOW_CONFIG_MUTATIONS, see lib/cli.js) */
+/** the config object, the connections in it can be changed (ALLOW_CONFIG_MUTATIONS, see lib/cli.ts) */
 const configWithConnections = config as ConfigWithConnections;
 
 /** a text field of the body: strings as they are, numbers as string (JSON bodies), undefined otherwise */

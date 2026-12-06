@@ -1,4 +1,4 @@
-// The bcrypt-password command: started by bin/bcrypt-password.js from the tsc build (build/lib/bcryptPassword.js).
+// The bcrypt-password command: started by bin/bcrypt-password.js from the build (build/lib/bcryptPassword.js).
 
 /** small helper script to generate a bcrypt hashed password from plain text password
  *  Example:
@@ -24,18 +24,23 @@ import { createRequire } from 'module';
 import yargs from 'yargs';
 import { hideBin } from 'yargs/helpers';
 
+/** the part of bcrypt and bcryptjs used here */
+interface Bcrypt {
+  hashSync(data: string, saltRounds: number): string;
+}
+
 const require = createRequire(import.meta.url);
-let bcrypt;
+let bcrypt: Bcrypt;
 try {
-  bcrypt = require('bcrypt');
+  bcrypt = require('bcrypt') as Bcrypt;
   // console.debug('using native bcrypt implementation');
-} catch (e) {
-  bcrypt = require('bcryptjs');
+} catch {
+  bcrypt = require('bcryptjs') as Bcrypt;
   // console.debug('using javascript bcryptjs implementation');
 }
 
 const parser = yargs(hideBin(process.argv));
-let args = parser
+const args = parser
   .alias('h', 'help')
   .alias('h', '?')
   .options('password', {
@@ -52,11 +57,13 @@ let args = parser
     return true;
   })
   .usage('Usage: $0 [options]')
-  .wrap(parser.terminalWidth()).argv;
+  .wrap(parser.terminalWidth())
+  .parseSync();
 
 if (args.help) {
   parser.help();
   process.exit(0);
 }
 
-console.log(bcrypt.hashSync(args['password'], 10));
+// the check above exits without a password
+console.log(bcrypt.hashSync(args['password'] ?? '', 10));
