@@ -18,6 +18,8 @@
 * ioredis 5 → 6: the connections keep using RESP2 (ioredis 6 defaults to RESP3), idle connections send TCP keep-alive probes after 30 seconds
 * config 3 → 5, yargs 17 → 18, bcryptjs 2 → 3, inflection 1 → 3; the unused `dateformat` dependency is removed (its script was loaded by the page but never called)
 
+* releases: the GitHub Release has the SBOM of the npm package attached (`redis-commander-<version>.cdx.json`, CycloneDX, runtime dependencies only), the Docker images have SBOM and provenance attestations; `sbom.json` is no longer committed
+
 #### Bugfixes
 * any web page visited could change data of a Redis Commander without http auth (e.g. run commands with a form posted to `/apiv2/exec`): requests changing data from other origins are rejected now (CSRF)
 

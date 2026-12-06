@@ -4,10 +4,11 @@ Releases are published by GitHub Actions ([release.yml](../.github/workflows/rel
 version tag is pushed. A release publishes:
 
 - Docker images to `ghcr.io/joeferner/redis-commander` (tags `<version>`, `<major.minor>`, `<major>`
-  and `latest`; prereleases only get `<version>`)
+  and `latest`; prereleases only get `<version>`), with SBOM and provenance attestations
 - the npm package `redis-commander` (`packages/server`, with `README.md` and `LICENSE` of the root copied in), with
   [trusted publishing](https://docs.npmjs.com/trusted-publishers) and provenance (no npm token is stored)
-- a GitHub Release, with the version's `CHANGELOG.md` section as release notes
+- a GitHub Release, with the version's `CHANGELOG.md` section as release notes and the SBOM of the npm
+  package attached (`redis-commander-<version>.cdx.json`)
 - the Helm chart ([helm-publish.yml](../.github/workflows/helm-publish.yml)), with the release version
   as chart version and app version, so it deploys the image of the same version:
   - as OCI artifact `oci://ghcr.io/joeferner/charts/redis-commander`
@@ -23,7 +24,6 @@ version tag is pushed. A release publishes:
      private workspace root and has no version)
    - in `CHANGELOG.md`, rename `## Next Version` to `## Version <version>` and add a new empty
      `## Next Version` above it
-   - regenerate the SBOM: `npm run sbom`
 2. Merge the PR once CI passes.
 3. Tag the merge commit and push the tag:
    ```bash
@@ -37,6 +37,22 @@ version tag is pushed. A release publishes:
 Versions with a suffix, such as `1.0.0-beta.1`, are published as prereleases: npm dist-tag `next`,
 a GitHub prerelease, and no change to the `latest` Docker tag. Helm only installs prerelease charts
 when asked for them with `--devel` or `--version`.
+
+## SBOM and provenance
+
+- **npm package:** `npm run sbom` writes `sbom.cdx.json` (CycloneDX JSON, not committed): the runtime
+  dependencies of `packages/server`, without dev and optional dependencies, with `redis-commander` as main
+  component. The release workflow attaches it to the GitHub Release as `redis-commander-<version>.cdx.json`;
+  CI generates it on every run so a broken SBOM does not show up only at release time. The npm package itself
+  is published with npm provenance.
+- **Docker images:** buildx adds an SBOM (packages of the base image and `node_modules`) and SLSA provenance
+  (`mode=max`: commit, workflow, build parameters) as attestations to every image pushed. Show them with:
+  ```bash
+  docker buildx imagetools inspect ghcr.io/joeferner/redis-commander:<version> --format '{{ json .SBOM }}'
+  docker buildx imagetools inspect ghcr.io/joeferner/redis-commander:<version> --format '{{ json .Provenance }}'
+  ```
+  The attestations are stored as extra manifests of the image index; registries and tools that do not know
+  them list them as platform `unknown/unknown`.
 
 ## One-time setup
 

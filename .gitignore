@@ -30,3 +30,6 @@ k8s/helm-chart/redis-commander/example.values.yaml
 /packages/shared/dist/
 /packages/server/build/
 *.tsbuildinfo
+
+# SBOM written by "npm run sbom", attached to the GitHub Release by the release workflow
+/sbom.cdx.json
