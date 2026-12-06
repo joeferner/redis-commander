@@ -3,9 +3,10 @@
 import fs from 'fs';
 import http from 'http';
 import path from 'path';
+import { packageDir } from '../lib/packageDir.js';
 
 // fix the cwd to project base dir for config loading
-process.chdir(path.join(import.meta.dirname, '..'));
+process.chdir(packageDir);
 
 // same check as docker/entrypoint.sh: if the config directory is not writable (read-only root filesystem)
 // the entrypoint runs redis-commander with a copy of the config files inside RUNTIME_CONFIG_DIR

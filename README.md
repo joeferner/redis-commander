@@ -445,7 +445,9 @@ the shared tooling (ESLint, Prettier, Playwright, TypeScript), the e2e tests, Do
 and the docs. `packages/shared` (TypeScript) holds code for both the server and the web client; it
 may only use the JavaScript standard library, no Node.js or browser APIs. Run all `npm` commands
 from the root, they run the scripts of the packages; `npm run build` builds the TypeScript packages
-(`npx tsc -b`) and the browser bundle.
+(`npx tsc -b`: `packages/shared` to its `dist/`, the server to `packages/server/build/`) and the
+browser bundle. The server is still JavaScript, compiled by `tsc` as is (`allowJs`) until its files
+are converted to TypeScript; `npm run dev`, the tests and the Docker image still run the source.
 
 In dev mode the server restarts automatically when files in `packages/server/lib/`, `bin/` or
 `config/` change. Frontend files (`packages/server/web/static/`) and server views
