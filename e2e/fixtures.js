@@ -1,18 +1,16 @@
-'use strict';
-
 // Fixtures for the e2e tests:
 // - app: redis-commander started once per worker (packages/server/test/helpers/app.js), options per file via
 //   test.use({ appArgs: [...], appEnv: {...} })
 // - redis: client for the test database, flushed before each test (packages/server/test/helpers/redis.js)
 // - page: opened at the app, fails the test on uncaught JavaScript errors in the page
 
-const base = require('@playwright/test');
-const { startApp } = require('../packages/server/test/helpers/app');
-const { getTestRedis, flushTestDb, closeTestRedis, redisTestConfig } = require('../packages/server/test/helpers/redis');
+import { test as baseTest, expect } from '@playwright/test';
+import { startApp } from '../packages/server/test/helpers/app.js';
+import { getTestRedis, flushTestDb, closeTestRedis, redisTestConfig } from '../packages/server/test/helpers/redis.js';
 
 const connectionId = `R:${redisTestConfig.host}:${redisTestConfig.port}:${redisTestConfig.db}`;
 
-const test = base.test.extend({
+const test = baseTest.extend({
   appArgs: [[], { scope: 'worker', option: true }],
   appEnv: [{}, { scope: 'worker', option: true }],
 
@@ -41,7 +39,7 @@ const test = base.test.extend({
     const errors = [];
     page.on('pageerror', (err) => errors.push(err.message));
     await use(page);
-    base.expect(errors, 'uncaught errors in the page').toEqual([]);
+    expect(errors, 'uncaught errors in the page').toEqual([]);
   },
 });
 
@@ -53,8 +51,8 @@ function treeNode(page, label) {
 /** open the app and wait for the keys of the connection to be loaded */
 async function openApp(page) {
   await page.goto('./');
-  await base.expect(treeNode(page, `local (${connectionId.slice(2)})`)).toBeVisible();
-  await base.expect(page.locator('#keyTree .jstree-loading')).toHaveCount(0);
+  await expect(treeNode(page, `local (${connectionId.slice(2)})`)).toBeVisible();
+  await expect(page.locator('#keyTree .jstree-loading')).toHaveCount(0);
 }
 
-module.exports = { test, expect: base.expect, treeNode, openApp, connectionId };
+export { test, expect, treeNode, openApp, connectionId };

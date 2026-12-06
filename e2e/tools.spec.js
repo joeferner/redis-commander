@@ -1,9 +1,7 @@
-'use strict';
-
 // export and import from the "More..." menu
 
-const fs = require('fs');
-const { test, expect, openApp } = require('./fixtures');
+import fs from 'fs';
+import { test, expect, openApp } from './fixtures.js';
 
 async function openTool(page, name) {
   await page.getByRole('button', { name: 'More...' }).or(page.getByText('More...')).first().click();

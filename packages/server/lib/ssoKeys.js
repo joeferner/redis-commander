@@ -1,5 +1,3 @@
-'use strict';
-
 /** Resolve the keys used to validate the signature of external SSO JSON Web Tokens.
  *
  *  Beside a shared secret (HMAC signatures like HS256) tokens signed with a private key
@@ -12,12 +10,12 @@
  *  latter rate limited to not allow flooding the identity provider with requests.
  */
 
-let fs = require('fs');
-let http = require('http');
-let https = require('https');
-let crypto = require('crypto');
+import fs from 'fs';
+import http from 'http';
+import https from 'https';
+import crypto from 'crypto';
 
-let config = require('config');
+import config from 'config';
 
 /** timeout in milliseconds for a single http request to the JWKS endpoint */
 const JWKS_REQUEST_TIMEOUT = 5000;
@@ -274,8 +272,4 @@ function resetKeyCache() {
   staticPublicKey = null;
 }
 
-exports.JwksClient = JwksClient;
-exports.checkJwksUri = checkJwksUri;
-exports.loadPublicKey = loadPublicKey;
-exports.ssoKeyResolver = ssoKeyResolver;
-exports.resetKeyCache = resetKeyCache;
+export { JwksClient, checkJwksUri, loadPublicKey, ssoKeyResolver, resetKeyCache };

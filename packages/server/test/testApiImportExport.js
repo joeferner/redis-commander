@@ -1,10 +1,8 @@
-'use strict';
-
 // API integration tests: export (GET /tools/export) and import (POST /tools/import)
 
-const { expect } = require('chai');
-const { startApp } = require('./helpers/app');
-const { getTestRedis, flushTestDb, closeTestRedis, MARKER_KEY } = require('./helpers/redis');
+import { expect } from 'chai';
+import { startApp } from './helpers/app.js';
+import { getTestRedis, flushTestDb, closeTestRedis, MARKER_KEY } from './helpers/redis.js';
 
 const TIMEOUT_MS = 5000;
 const BINARY = Buffer.from([0x00, 0xff, 0x0a, 0x22, 0x5c, 0x61]); // \0, invalid utf-8, \n, ", \, a

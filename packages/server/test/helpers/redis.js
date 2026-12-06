@@ -1,11 +1,9 @@
-'use strict';
-
 // Redis database used by the integration tests. Configure with env vars, defaults to db 15 on localhost:
 //   REDIS_TEST_HOST, REDIS_TEST_PORT, REDIS_TEST_DB
 // The database is flushed before each test. To not destroy data by accident, a non-empty database is
 // only flushed if it contains the marker key the tests set (i.e. the tests used it before).
 
-const Redis = require('ioredis');
+import Redis from 'ioredis';
 
 const MARKER_KEY = '__redis_commander_test_db__';
 
@@ -60,4 +58,4 @@ async function closeTestRedis() {
   }
 }
 
-module.exports = { redisTestConfig, getTestRedis, flushTestDb, closeTestRedis, MARKER_KEY };
+export { redisTestConfig, getTestRedis, flushTestDb, closeTestRedis, MARKER_KEY };

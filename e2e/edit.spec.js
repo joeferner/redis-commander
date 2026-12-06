@@ -1,8 +1,6 @@
-'use strict';
-
 // edit values of each type, add, rename and delete keys
 
-const { test, expect, treeNode, openApp } = require('./fixtures');
+import { test, expect, treeNode, openApp } from './fixtures.js';
 
 /** accept the next confirm() dialog (Playwright dismisses dialogs by default) */
 function acceptNextDialog(page) {

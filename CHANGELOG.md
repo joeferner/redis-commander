@@ -1,6 +1,10 @@
 # Redis-Commander CHANGELOG
 
 ## Next Version
+#### Upgrade notes
+* the code is ES modules now (`"type": "module"`): `require("redis-commander")` (`lib/app.js`) needs Node.js 22.12 or newer and returns the module, the app function is its `default` export
+* pm2: the config file in the repository is renamed from `ecosystem.config.js` to `ecosystem.config.cjs`
+
 #### Enhancements
 * Docker image: contains only the files of the app (`bin`, `lib`, `config`, `web`, the Docker scripts and the production dependencies), no longer the docs, tests and other repository files; the paths in the image are unchanged
 

@@ -1,13 +1,10 @@
-'use strict';
+import * as myUtils from '../util.js';
+import config from 'config';
+import * as connectionWrapper from '../connections.js';
+import express from 'express';
 
-let myUtils = require('../util');
-let config = require('config');
-const connectionWrapper = require('../connections');
-
-module.exports = function () {
-  const express = require('express');
+export default function () {
   const router = express.Router();
-  const connectionWrapper = require('../connections');
 
   router.get('/connections', getConnections);
   router.post('/login', postLogin);
@@ -336,4 +333,4 @@ module.exports = function () {
   }
 
   return router;
-};
+}

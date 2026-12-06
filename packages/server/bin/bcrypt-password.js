@@ -1,6 +1,4 @@
 #!/usr/bin/env node
-'use strict';
-
 /** small helper script to generate a bcrypt hashed password from plain text password
  *  Example:
  *  <code>
@@ -21,7 +19,11 @@
  *  http auth password from a secrets file too.
  */
 
-const yargs = require('yargs');
+import { createRequire } from 'module';
+import yargs from 'yargs';
+import { hideBin } from 'yargs/helpers';
+
+const require = createRequire(import.meta.url);
 let bcrypt;
 try {
   bcrypt = require('bcrypt');
@@ -31,7 +33,8 @@ try {
   // console.debug('using javascript bcryptjs implementation');
 }
 
-let args = yargs
+const parser = yargs(hideBin(process.argv));
+let args = parser
   .alias('h', 'help')
   .alias('h', '?')
   .options('password', {
@@ -48,11 +51,11 @@ let args = yargs
     return true;
   })
   .usage('Usage: $0 [options]')
-  .wrap(yargs.terminalWidth()).argv;
+  .wrap(parser.terminalWidth()).argv;
 
 if (args.help) {
-  yargs.help();
-  return process.exit(0);
+  parser.help();
+  process.exit(0);
 }
 
 console.log(bcrypt.hashSync(args['password'], 10));

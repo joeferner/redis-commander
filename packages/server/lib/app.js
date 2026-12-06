@@ -1,21 +1,23 @@
-'use strict';
+import path from 'path';
+import express from 'express';
+import * as myUtils from './util.js';
+import bodyParser from 'body-parser';
+import partials from 'express-partials';
+import jwt from 'jsonwebtoken';
+import * as ssoKeys from './ssoKeys.js';
+import crypto from 'crypto';
+import { createRequire } from 'module';
+import config from 'config';
+import routes from './routes/index.js';
 
-let path = require('path');
-let express = require('express');
-let myUtils = require('./util');
-let bodyParser = require('body-parser');
-let partials = require('express-partials');
-let jwt = require('jsonwebtoken');
-let ssoKeys = require('./ssoKeys');
-let crypto = require('crypto');
+// resolves the files of the packages served to the browser, loads the optional native bcrypt
+const require = createRequire(import.meta.url);
 let bcrypt;
 try {
   bcrypt = require('bcrypt');
 } catch (e) {
   bcrypt = require('bcryptjs');
 }
-
-let config = require('config');
 
 function comparePasswords(a, b) {
   // make sure booth buffers have same length and make time comparison attacks to
@@ -142,8 +144,8 @@ function jwtVerifySso(token) {
 /** object of type ConnectionWrapper from lib/connections.js */
 let redisConnections;
 
-let viewsPath = path.join(__dirname, '../web/views');
-let staticPath = path.join(__dirname, '../web/static');
+let viewsPath = path.join(import.meta.dirname, '../web/views');
+let staticPath = path.join(import.meta.dirname, '../web/static');
 let modulesPath = function (module) {
   return require
     .resolve(module)
@@ -151,7 +153,7 @@ let modulesPath = function (module) {
     .match(/.*\/node_modules\/[^/]+\//)[0];
 };
 
-module.exports = function (_redisConnections) {
+export default function (_redisConnections) {
   const urlPrefix = config.get('server.urlPrefix') || '';
   redisConnections = _redisConnections;
 
@@ -178,7 +180,7 @@ module.exports = function (_redisConnections) {
   }
   app.logout = logout;
 
-  app.locals.layoutFilename = path.join(__dirname, '../web/views/layout.ejs');
+  app.locals.layoutFilename = path.join(import.meta.dirname, '../web/views/layout.ejs');
   app.locals.redisConnections = redisConnections;
   app.locals.rootPattern = config.get('redis.rootPattern');
   app.locals.noLogData = config.get('noLogData');
@@ -318,9 +320,9 @@ module.exports = function (_redisConnections) {
   });
   app.use(verifyAuthorizationToken);
 
-  require('./routes')(app, urlPrefix);
+  routes(app, urlPrefix);
   return app;
-};
+}
 
 function getIndexPage(req, res) {
   req.app.locals.sentinelDefaultGroupName = myUtils.getRedisSentinelGroupName();

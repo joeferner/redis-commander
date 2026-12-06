@@ -61,6 +61,4 @@ function _printError(res, next, err, errFuncName) {
   }
 }
 
-exports.checkReadOnlyMode = _checkReadOnlyMode;
-exports.findConnection = _findConnection;
-exports.printError = _printError;
+export { _checkReadOnlyMode as checkReadOnlyMode, _findConnection as findConnection, _printError as printError };

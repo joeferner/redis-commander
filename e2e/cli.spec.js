@@ -1,8 +1,6 @@
-'use strict';
-
 // web CLI at the bottom of the page: run commands, autocomplete commands and key names
 
-const { test, expect, openApp } = require('./fixtures');
+import { test, expect, openApp } from './fixtures.js';
 
 test.describe('CLI', () => {
   const input = (page) => page.locator('#_readline_input');

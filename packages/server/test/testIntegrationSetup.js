@@ -1,11 +1,9 @@
-'use strict';
-
 // Checks the integration test helpers: app process on a free port, isolated config, clean test database.
 
-const { expect } = require('chai');
-const fs = require('fs');
-const { startApp } = require('./helpers/app');
-const { getTestRedis, flushTestDb, closeTestRedis, redisTestConfig, MARKER_KEY } = require('./helpers/redis');
+import { expect } from 'chai';
+import fs from 'fs';
+import { startApp } from './helpers/app.js';
+import { getTestRedis, flushTestDb, closeTestRedis, redisTestConfig, MARKER_KEY } from './helpers/redis.js';
 
 describe('integration test setup', function () {
   this.timeout(20000);

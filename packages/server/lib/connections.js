@@ -1,6 +1,5 @@
-'use static';
-
-const myUtils = require('./util');
+import config from 'config';
+import * as myUtils from './util.js';
 let wrapper;
 
 function setConnectionList(conList) {
@@ -298,7 +297,7 @@ class ConnectionWrapper {
       if (p[0].status === 'fulfilled' && Array.isArray(p[0].value)) {
         // console.debug('Got list of ' + p[0].value.length + ' commands from server ' + redisConnection.options.host + ':' +
         //   redisConnection.options.port);
-        const extraROCmds = require('config').get('redis.extraAllowedReadOnlyCommands');
+        const extraROCmds = config.get('redis.extraAllowedReadOnlyCommands');
         redisConnection.options.commandList = {
           all: p[0].value
             .filter((item) => item && Array.isArray(item) && item.length > 0)
@@ -387,11 +386,11 @@ class ConnectionWrapper {
   }
 }
 
-module.exports = {
-  getConnectionWrapper: getConnectionWrapper,
-  setConnectionList: setConnectionList,
-  findConnection: findConnection,
-  containsConnection: containsConnection,
-  replaceConnection: replaceConnection,
-  ConnectionWrapper: ConnectionWrapper,
+export {
+  getConnectionWrapper,
+  setConnectionList,
+  findConnection,
+  containsConnection,
+  replaceConnection,
+  ConnectionWrapper,
 };

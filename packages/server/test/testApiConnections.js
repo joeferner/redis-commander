@@ -1,13 +1,11 @@
-'use strict';
-
 // API integration tests: connections list, config, login (add a connection), detectDb, logout
 
-const fs = require('fs');
-const net = require('net');
-const path = require('path');
-const { expect } = require('chai');
-const { startApp } = require('./helpers/app');
-const { getTestRedis, flushTestDb, closeTestRedis, redisTestConfig } = require('./helpers/redis');
+import fs from 'fs';
+import net from 'net';
+import path from 'path';
+import { expect } from 'chai';
+import { startApp } from './helpers/app.js';
+import { getTestRedis, flushTestDb, closeTestRedis, redisTestConfig } from './helpers/redis.js';
 
 const TIMEOUT_MS = 15000;
 const OTHER_DB = redisTestConfig.db === 14 ? 13 : 14;

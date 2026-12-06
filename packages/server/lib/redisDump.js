@@ -1,5 +1,3 @@
-'use strict';
-
 /**
  * Export and import of Redis data (replaces node-redis-dump2).
  *
@@ -331,4 +329,4 @@ async function importData(redis, text, { clear = false } = {}) {
   return { inserted, errors: errors.length, errorMsgs: errors.slice(0, MAX_ERROR_MESSAGES) };
 }
 
-module.exports = { EXPORT_TYPES, exportData, importData, parseCommands, quote };
+export { EXPORT_TYPES, exportData, importData, parseCommands, quote };

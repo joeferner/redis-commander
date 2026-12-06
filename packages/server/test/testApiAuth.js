@@ -1,13 +1,11 @@
-'use strict';
-
 // API integration tests: http auth (signin, JWT session tokens), SSO token exchange, read-only mode
 
-const crypto = require('crypto');
-const jwt = require('jsonwebtoken');
-const bcrypt = require('bcryptjs');
-const { expect } = require('chai');
-const { startApp } = require('./helpers/app');
-const { getTestRedis, flushTestDb, closeTestRedis, redisTestConfig } = require('./helpers/redis');
+import crypto from 'crypto';
+import jwt from 'jsonwebtoken';
+import bcrypt from 'bcryptjs';
+import { expect } from 'chai';
+import { startApp } from './helpers/app.js';
+import { getTestRedis, flushTestDb, closeTestRedis, redisTestConfig } from './helpers/redis.js';
 
 const USER = 'admin';
 const PASSWORD = 'secret pw';

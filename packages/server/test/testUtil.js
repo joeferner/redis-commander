@@ -1,10 +1,7 @@
-const chai = require('chai');
-const myUtil = require('../lib/util');
-const expect = chai.expect;
+import { expect } from 'chai';
+import * as myUtil from '../lib/util.js';
 
 describe('Test util.js helpers', function () {
-  const myUtil = require('../lib/util');
-
   describe('Test command split function', function () {
     it('test standard split', function () {
       const result = myUtil.split('set key value');

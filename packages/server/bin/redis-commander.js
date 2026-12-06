@@ -1,24 +1,28 @@
 #!/usr/bin/env node
 
-'use strict';
+import { spawn } from 'child_process';
+import fs from 'fs';
+import path from 'path';
+import Redis from 'ioredis';
+import isEqual from 'lodash.isequal';
+import opener from 'opener';
+import yargs from 'yargs';
+import { hideBin } from 'yargs/helpers';
 
-const yargs = require('yargs');
-const Redis = require('ioredis');
-const isEqual = require('lodash.isequal');
-const myUtils = require('../lib/util');
-const fs = require('fs');
-
-// fix the cwd to project base dir for browserify and config loading
-const path = require('path');
-process.chdir(path.join(__dirname, '..'));
+// fix the cwd to project base dir for config loading
+process.chdir(path.join(import.meta.dirname, '..'));
 
 process.env.ALLOW_CONFIG_MUTATIONS = true;
-const config = require('config');
+// node-config reads the config directory when loaded: import it (and the code using it) after the setup above
+const { default: config } = await import('config');
+const myUtils = await import('../lib/util.js');
+const connectionWrapper = await import('../lib/connections.js');
+const { default: app } = await import('../lib/app.js');
 
-const connectionWrapper = require('../lib/connections');
 let redisConnections;
 
-const args = yargs
+const parser = yargs(hideBin(process.argv));
+const args = parser
   .alias('h', 'help')
   .alias('h', '?')
   .options('redis-port', {
@@ -321,11 +325,11 @@ const args = yargs
     return true;
   })
   .usage('Usage: $0 [options]')
-  .wrap(yargs.terminalWidth()).argv;
+  .wrap(parser.terminalWidth()).argv;
 
 if (args.help) {
-  yargs.help();
-  return process.exit(-1);
+  parser.help();
+  process.exit(-1);
 }
 
 // var to distinguish between commands that exit right after doing some stuff
@@ -356,7 +360,6 @@ if (args['clear-config']) {
       }
 
       // now restart app to reload config files and reapply env vars and cli params
-      const spawn = require('child_process').spawn;
       let processArgs = process.argv.slice(1);
       processArgs.splice(processArgs.indexOf('--clear-config'), 1);
       const subprocess = spawn(process.argv[0], processArgs, { detached: true });
@@ -742,7 +745,7 @@ function startAllConnections() {
       if (config.get('server.address') !== '0.0.0.0' && config.get('server.address') !== '::') {
         address = config.get('server.address');
       }
-      require('opener')('http://' + address + ':' + config.get('server.port'));
+      opener('http://' + address + ':' + config.get('server.port'));
     }, 1000);
   }
 }
@@ -763,7 +766,6 @@ function startDefaultConnections(connections, callback) {
 function startWebApp() {
   let urlPrefix = config.get('server.urlPrefix');
   console.log('No Save: ' + config.get('noSave'));
-  let app = require('../lib/app');
   let appInstance = app(redisConnections);
 
   appInstance.listen(config.get('server.port'), config.get('server.address'), function () {

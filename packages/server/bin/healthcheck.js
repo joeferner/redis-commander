@@ -1,14 +1,14 @@
 #!/usr/bin/env node
 
-'use strict';
+import fs from 'fs';
+import http from 'http';
+import path from 'path';
 
-// fix the cwd to project base dir for browserify and config loading
-const path = require('path');
-process.chdir(path.join(__dirname, '..'));
+// fix the cwd to project base dir for config loading
+process.chdir(path.join(import.meta.dirname, '..'));
 
 // same check as docker/entrypoint.sh: if the config directory is not writable (read-only root filesystem)
 // the entrypoint runs redis-commander with a copy of the config files inside RUNTIME_CONFIG_DIR
-const fs = require('fs');
 const configDir = process.env.NODE_CONFIG_DIR || path.join(process.cwd(), 'config');
 const runtimeConfigDir = process.env.RUNTIME_CONFIG_DIR || '/tmp/redis-commander/config';
 try {
@@ -18,9 +18,9 @@ try {
 }
 
 process.env.ALLOW_CONFIG_MUTATIONS = true;
-const config = require('config');
-const http = require('http');
-const util = require('./../lib/util');
+// node-config reads the config directory when loaded: import it (and the code using it) after the setup above
+const { default: config } = await import('config');
+const util = await import('../lib/util.js');
 
 // will fail if config is invalid - than redis commander itself cannot run too, therefore healthcheck would fail also
 // needed to fix potential problems with port/urlPrefix and so on

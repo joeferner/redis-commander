@@ -1,5 +1,3 @@
-'use strict';
-
 // Starts redis-commander as a separate process on a free port, connected to the test Redis database.
 // The tests only talk to it over HTTP, so they do not depend on the internal structure of the server.
 //
@@ -10,14 +8,14 @@
 // Each app gets its own temporary config dir with only the default config files, and an environment
 // without the caller's env vars, so neither local config files nor env vars like PORT change the tests.
 
-const { spawn } = require('child_process');
-const fs = require('fs');
-const net = require('net');
-const os = require('os');
-const path = require('path');
-const { redisTestConfig } = require('./redis');
+import { spawn } from 'child_process';
+import fs from 'fs';
+import net from 'net';
+import os from 'os';
+import path from 'path';
+import { redisTestConfig } from './redis.js';
 
-const ROOT_DIR = path.join(__dirname, '..', '..');
+const ROOT_DIR = path.join(import.meta.dirname, '..', '..');
 const STARTUP_TIMEOUT_MS = 15000;
 
 function getFreePort() {
@@ -121,4 +119,4 @@ async function startApp(options = {}) {
   return app;
 }
 
-module.exports = { startApp };
+export { startApp };
