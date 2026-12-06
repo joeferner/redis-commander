@@ -22,7 +22,10 @@
 <script type="text/javascript">
 $(function() {
   $('#signinModal').on('shown', function(event) {
-    $(event.target).find('#signinUsername').trigger('focus');
+    // fires at the end of the fade-in: do not move the focus away from a field the user already types in
+    if ($(event.target).find(':focus').length === 0) {
+      $(event.target).find('#signinUsername').trigger('focus');
+    }
   });
 
   $('#signinForm').on('submit', function(event) {
