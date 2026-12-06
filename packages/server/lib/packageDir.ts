@@ -4,7 +4,7 @@
 import fs from 'fs';
 import path from 'path';
 
-function findPackageDir(dir) {
+function findPackageDir(dir: string): string {
   while (!fs.existsSync(path.join(dir, 'package.json'))) {
     const parent = path.dirname(dir);
     if (parent === dir) throw new Error(`no package.json found above ${import.meta.dirname}`);

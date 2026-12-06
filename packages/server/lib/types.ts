@@ -1,7 +1,9 @@
 // Types shared by the server modules: connection settings and the ioredis clients created from them.
 
+import type { IConfig } from 'config';
 import type { Cluster, Redis } from 'ioredis';
 import type { ConnectionOptions } from 'tls';
+import type { ConnectionWrapper } from './connections.js';
 
 /** host and port of a Redis server, sentinel or cluster node */
 export interface ServerAddress {
@@ -63,3 +65,24 @@ export interface RedisCommanderOptions {
 
 /** an ioredis client of a connection, with the label of the connection */
 export type RedisConnection = (Redis | Cluster) & { label?: string; options: RedisCommanderOptions };
+
+/** the config object with the connections (not part of the IConfig type of node-config) */
+export type ConfigWithConnections = IConfig & { connections: ConnectionConfig[] };
+
+/** the app.locals of the Express app (lib/app.ts), also available in the views */
+export interface AppLocals {
+  layoutFilename: string;
+  /** all Redis connections */
+  redisConnections: ConnectionWrapper;
+  rootPattern: string;
+  noLogData: boolean;
+  httpAuthDisabled: boolean;
+  /** secret to sign the session tokens with (HS256) */
+  jwtSecret: string;
+  signinPath: string;
+  httpAuthHeaderName: string;
+  /** read-only mode: no commands that modify data */
+  redisReadOnly: boolean;
+  /** set when the index page is rendered */
+  sentinelDefaultGroupName?: string;
+}
