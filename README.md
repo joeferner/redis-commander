@@ -447,10 +447,14 @@ may only use the JavaScript standard library, no Node.js or browser APIs. Run al
 from the root, they run the scripts of the packages; `npm run build` builds the TypeScript packages
 (`npx tsc -b`: `packages/shared` to its `dist/`, the server to `packages/server/build/`) and the
 browser bundle. The server is still JavaScript, compiled by `tsc` as is (`allowJs`) until its files
-are converted to TypeScript; `npm run dev`, the tests and the Docker image still run the source.
+are converted to TypeScript. The npm package and the Docker image contain the build
+(`build/lib/`), not the source; the commands in `packages/server/bin/` are small launchers of the
+build, so run `npm run build` before starting them from the repository. `npm test` and
+`npm run test:e2e` build first.
 
-In dev mode the server restarts automatically when files in `packages/server/lib/`, `bin/` or
-`config/` change. Frontend files (`packages/server/web/static/`) and server views
+In dev mode (`tsx watch`, runs the source in `packages/server/lib/` without a build) the server
+restarts automatically when its files or the files in `config/` change (except the `local*.json`
+files the app writes itself). Frontend files (`packages/server/web/static/`) and server views
 (`packages/server/web/views/`) are read from disk on each request, so a browser refresh is enough to
 pick up changes there. Run `npm run build` only if the browserified client dependencies
 (`readline-browserify`, `cmdparser`, `lossless-json`) change.

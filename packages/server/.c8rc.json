@@ -1,6 +1,7 @@
 {
   "all": true,
-  "include": ["bin/**/*.js", "lib/**/*.js"],
+  "include": ["lib/**/*.js"],
+  "exclude-after-remap": true,
   "reporter": ["text", "html", "lcov", "json-summary"],
   "reports-dir": "coverage"
 }

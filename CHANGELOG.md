@@ -2,11 +2,12 @@
 
 ## Next Version
 #### Upgrade notes
-* the code is ES modules now (`"type": "module"`): `require("redis-commander")` (`lib/app.js`) needs Node.js 22.12 or newer and returns the module, the app function is its `default` export
+* the code is ES modules now (`"type": "module"`): `require("redis-commander")` needs Node.js 22.12 or newer and returns the module, the app function is its `default` export
 * pm2: the config file in the repository is renamed from `ecosystem.config.js` to `ecosystem.config.cjs`
+* the npm package and the Docker image contain the server compiled by `tsc` in `build/lib/` instead of `lib/`; `bin/redis-commander.js`, `bin/healthcheck.js` and `bin/bcrypt-password.js` stay at their paths, `require("redis-commander")` loads `build/lib/app.js`
 
 #### Enhancements
-* Docker image: contains only the files of the app (`bin`, `lib`, `config`, `web`, the Docker scripts and the production dependencies), no longer the docs, tests and other repository files; the paths in the image are unchanged
+* Docker image: built in two stages, the server is compiled in the first one; the image contains only the files of the app (`bin`, `build/lib`, `config`, `web`, the Docker scripts and the production dependencies), no longer the source, docs, tests and other repository files; `bin`, `config` and `web` keep their paths
 
 #### Bugfixes
 * http auth sign-in: text typed into the password field while the sign-in dialog was still fading in landed in the username field

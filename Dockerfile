@@ -1,3 +1,21 @@
+# ---- build: compile the server with tsc -------------------------------------------------------
+# the output is JavaScript for every platform: runs once on the platform of the build machine
+FROM --platform=$BUILDPLATFORM alpine:3.24 AS build
+
+WORKDIR /src
+RUN apk add --no-cache nodejs npm
+# all dependencies of the workspace (tsc is a dev dependency of the root), no install scripts needed
+# (they would only compile the optional native bcrypt)
+COPY package.json package-lock.json tsconfig.json tsconfig.base.json ./
+COPY packages/shared/package.json packages/shared/
+COPY packages/server/package.json packages/server/
+RUN npm ci --ignore-scripts -s
+COPY packages/shared/ packages/shared/
+COPY packages/server/ packages/server/
+RUN npx tsc -b \
+  && find packages/server/build \( -name '*.d.ts' -o -name '*.map' -o -name '*.tsbuildinfo' \) -delete
+
+# ---- runtime image ------------------------------------------------------------------------------
 FROM alpine:3.24
 
 WORKDIR /redis-commander
@@ -11,9 +29,13 @@ ENV SERVICE_USER=redis
 ENV HOME=/redis-commander
 ENV NODE_ENV=production
 
-# the npm package of the server (packages/server) is installed at /redis-commander, the runtime
-# layout stays /redis-commander/{bin,lib,config,web} with the docker scripts in /redis-commander/docker
-COPY packages/server/ ./
+# the files of the npm package of the server (packages/server) at /redis-commander:
+# /redis-commander/{bin,build/lib,config,web}, with the docker scripts in /redis-commander/docker
+COPY packages/server/package.json ./
+COPY packages/server/bin/ ./bin/
+COPY packages/server/config/ ./config/
+COPY packages/server/web/ ./web/
+COPY --from=build /src/packages/server/build/lib/ ./build/lib/
 COPY docker/ ./docker/
 # npm workspace files to install the exact dependency versions of package-lock.json
 COPY package.json package-lock.json /tmp/workspace/
