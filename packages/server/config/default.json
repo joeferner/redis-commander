@@ -30,6 +30,7 @@
     "httpAuthHeaderName": "Authorization",
     "trustProxy": false,
     "frameAncestors": "'self'",
+    "allowedHosts": [],
     "clientMaxBodySize": "100kb",
     "httpAuth": {
       "username": "",

@@ -79,6 +79,16 @@ Other sites cannot show Redis Commander in a frame (clickjacking), only Redis Co
 Set `server.frameAncestors` (`FRAME_ANCESTORS`) to allow other origins, e.g. a dashboard embedding it.
 See [configuration.md](configuration.md#43-security-headers-and-cross-origin-requests) for the headers set.
 
+### DNS rebinding
+
+A web page of another site can change the address of its own host name to the address of Redis Commander
+(DNS rebinding), e.g. `127.0.0.1` or an address in the internal network. Its requests count as same-origin
+then and pass the cross-site check above; without http auth such a page could read data and run commands.
+Set `server.allowedHosts` (`ALLOWED_HOSTS`) to the host names Redis Commander is opened with, all other
+host names are rejected. This is recommended for every setup without http auth. IP addresses and
+`localhost` are always allowed: a page of another site can only make the browser send its own host name.
+See [configuration.md](configuration.md#43-security-headers-and-cross-origin-requests).
+
 ### Use TLS
 
 Redis commander does not support TLS encryption out-of-the box. To add TLS encryption

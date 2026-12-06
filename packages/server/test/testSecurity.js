@@ -1,5 +1,7 @@
-// Integration tests: security headers of the responses and the protection against cross-site requests (CSRF)
+// Integration tests: security headers of the responses, the protection against cross-site requests (CSRF) and
+// against DNS rebinding (allowed host names)
 
+import http from 'node:http';
 import { describe, it, beforeAll, afterAll, beforeEach, expect } from 'vitest';
 import { startApp } from './helpers/app.js';
 import { getTestRedis, flushTestDb, closeTestRedis } from './helpers/redis.js';
@@ -127,6 +129,105 @@ describe('security', function () {
       const res = await app.fetch('/apiv2/server/info', { headers: { 'sec-fetch-site': 'cross-site' } });
       expect(res.status).to.equal(200);
       expect(res.headers.get('access-control-allow-origin')).to.equal(null);
+    });
+  });
+
+  describe('allowed host names (DNS rebinding)', function () {
+    /** GET request with the given Host header (fetch does not allow to set it) */
+    function getWithHost(targetApp, host, urlPath = '/apiv2/server/info', headers = {}) {
+      return new Promise((resolve, reject) => {
+        const req = http.get(
+          { host: '127.0.0.1', port: targetApp.port, path: urlPath, headers: { host, ...headers } },
+          (res) => {
+            let body = '';
+            res.on('data', (chunk) => (body += chunk));
+            res.on('end', () => resolve({ status: res.statusCode, body }));
+          },
+        );
+        req.on('error', reject);
+      });
+    }
+
+    it('all host names are allowed by default', async function () {
+      expect((await getWithHost(app, 'evil.example.com')).status).to.equal(200);
+    });
+
+    describe('with server.allowedHosts', function () {
+      let restricted;
+
+      beforeAll(async function () {
+        restricted = await startApp({ env: { ALLOWED_HOSTS: ' redis.example.com , .internal.example' } });
+      });
+
+      afterAll(async function () {
+        if (restricted) await restricted.stop();
+      });
+
+      it('allows the listed host names, with port, any case and trailing dot', async function () {
+        for (const host of [
+          'redis.example.com',
+          'redis.example.com:8081',
+          'REDIS.Example.COM.',
+          'redis.example.com:80',
+        ]) {
+          expect((await getWithHost(restricted, host)).status, host).to.equal(200);
+        }
+      });
+
+      it('allows a domain and its subdomains for entries starting with a dot', async function () {
+        for (const host of ['internal.example', 'rc.internal.example:8081', 'a.b.internal.example']) {
+          expect((await getWithHost(restricted, host)).status, host).to.equal(200);
+        }
+      });
+
+      it('always allows IP addresses and localhost', async function () {
+        for (const host of [
+          `127.0.0.1:${restricted.port}`,
+          '[::1]:8081',
+          '10.1.2.3',
+          'localhost:8081',
+          'rc.localhost',
+        ]) {
+          expect((await getWithHost(restricted, host)).status, host).to.equal(200);
+        }
+      });
+
+      it('rejects other host names for all requests, also pages and static files', async function () {
+        for (const host of [
+          'evil.example.com',
+          'xredis.example.com',
+          'redis.example.com.evil.com',
+          'evilinternal.example',
+        ]) {
+          for (const urlPath of ['/', '/healthcheck', '/apiv2/server/info']) {
+            const res = await getWithHost(restricted, host, urlPath);
+            expect(res.status, `${host} ${urlPath}`).to.equal(403);
+            expect(res.body).to.equal('Forbidden - host not allowed');
+          }
+        }
+        expect(restricted.log()).to.include('with host "evil.example.com" rejected, not in server.allowedHosts');
+      });
+
+      it('rejects invalid Host headers', async function () {
+        for (const host of ['redis.example.com@evil.com', 'redis.example.com/x', 'a b']) {
+          expect((await getWithHost(restricted, host)).status, host).to.equal(403);
+        }
+      });
+
+      it('checks the Host header, not X-Forwarded-Host (a rebound page can set it)', async function () {
+        const res = await getWithHost(restricted, 'evil.example.com', '/apiv2/server/info', {
+          'x-forwarded-host': 'redis.example.com',
+        });
+        expect(res.status).to.equal(403);
+      });
+    });
+
+    it('invalid entries are rejected at startup', async function () {
+      for (const value of ['https://redis.example.com', 'redis.example.com:8081', 'redis.example.com/path']) {
+        await expect(startApp({ env: { ALLOWED_HOSTS: value } }), value).rejects.toThrow(
+          /Config key "server.allowedHosts" must be a list of host names without scheme and port/,
+        );
+      }
     });
   });
 });
