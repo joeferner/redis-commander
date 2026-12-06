@@ -1,10 +1,15 @@
 # Redis-Commander CHANGELOG
 
 ## Next Version
+#### Upgrade notes
+* Express 5: apps embedding redis-commander (`require("redis-commander")`) get an Express 5 app; query strings are parsed with the simple parser (`a[b]=1` is no longer an object)
+
 #### Enhancements
 * the info of all servers (`/apiv2/server/info`) lists the connections in their order, no longer in the order their servers answered
 * an old style config file (`~/.redis-commander`) that cannot be read at startup is reported in the log instead of being ignored silently
 * the server code uses async/await instead of callbacks, the `async` dependency is removed
+* Express 4 → 5, the `body-parser` dependency is removed (built into Express 5)
+* a server port already in use is reported with a short error message and exit code 1 instead of an uncaught exception
 
 ## Version 0.11.0
 #### Upgrade notes

@@ -6,7 +6,6 @@ import * as myutil from '../util.js';
 import config from 'config';
 import express, { type Application, type NextFunction, type Request, type Response, type Router } from 'express';
 import * as middlewares from '../express/middlewares.js';
-import { asyncHandler } from '../express/middlewares.js';
 import type { RedisConnection } from '../types.js';
 import * as execService from '../services/exec.js';
 import * as hashService from '../services/hash.js';
@@ -49,32 +48,28 @@ export default function (app: Application): { apiv1: Router; apiv2: Router } {
   const routerV1 = express.Router();
   const routerV2 = express.Router();
 
-  // ATTN: behaviour of (*) in route name will change in Express 5.x
-  //   https://github.com/expressjs/express/issues/2495
-  //
-  // syntax /key/:key(*) is used to allow redis keys with "/" in it too
-  // example: redis key a/b/c -> url /key/a/b/c -> param key='a/b/c'
-  // route tester ui: https://wesleytodd.github.io/express-route-tester/
-  routerV1.get('/server/info', asyncHandler(getServerInfo));
+  // the wildcard {*key} allows redis keys with "/" in it too (Express 5 syntax, optional: matches the empty key)
+  // example: redis key a/b/c -> url /key/a/b/c -> param key=['a', 'b', 'c'], joined by param()
+  routerV1.get('/server/info', getServerInfo);
   // moved index url param to query param to allow keys with '/'
-  routerV1.get('/key/:connectionId/:key(*)', asyncHandler(getKeyDetails));
-  routerV1.post('/key/:connectionId/:key(*)', middlewares.checkReadOnlyMode, asyncHandler(postKey));
-  routerV1.post('/keys/:connectionId/:key(*)', middlewares.checkReadOnlyMode, asyncHandler(postKeys));
+  routerV1.get('/key/:connectionId/{*key}', getKeyDetails);
+  routerV1.post('/key/:connectionId/{*key}', middlewares.checkReadOnlyMode, postKey);
+  routerV1.post('/keys/:connectionId/{*key}', middlewares.checkReadOnlyMode, postKeys);
 
   // modify entries - legacy api
-  routerV1.post('/listvalue/', middlewares.checkReadOnlyMode, asyncHandler(postAddListValueOld));
-  routerV1.post('/setmember/', middlewares.checkReadOnlyMode, asyncHandler(postAddSetMemberOld));
-  routerV1.post('/editListValue', middlewares.checkReadOnlyMode, asyncHandler(postEditListValueOld));
-  routerV1.post('/editSetMember', middlewares.checkReadOnlyMode, asyncHandler(postEditSetMemberOld));
-  routerV1.post('/editZSetMember', middlewares.checkReadOnlyMode, asyncHandler(postEditZSetMemberOld));
-  routerV1.post('/editHashRow', middlewares.checkReadOnlyMode, asyncHandler(postEditHashFieldOld));
+  routerV1.post('/listvalue/', middlewares.checkReadOnlyMode, postAddListValueOld);
+  routerV1.post('/setmember/', middlewares.checkReadOnlyMode, postAddSetMemberOld);
+  routerV1.post('/editListValue', middlewares.checkReadOnlyMode, postEditListValueOld);
+  routerV1.post('/editSetMember', middlewares.checkReadOnlyMode, postEditSetMemberOld);
+  routerV1.post('/editZSetMember', middlewares.checkReadOnlyMode, postEditZSetMemberOld);
+  routerV1.post('/editHashRow', middlewares.checkReadOnlyMode, postEditHashFieldOld);
 
   // helpers and get values
   routerV1.post('/encodeString/:stringValue', encodeString);
-  routerV1.get('/keystree/:connectionId/:keyPrefix(*)', asyncHandler(getKeysTree));
-  routerV1.get('/keystree/:connectionId', asyncHandler(getKeysTree));
-  routerV1.get('/keys/:connectionId/:keyPrefix(*)', asyncHandler(getKeys));
-  routerV1.post('/exec/:connectionId', asyncHandler(postExec));
+  routerV1.get('/keystree/:connectionId/*keyPrefix', getKeysTree);
+  routerV1.get('/keystree/:connectionId', getKeysTree);
+  routerV1.get('/keys/:connectionId/{*keyPrefix}', getKeys);
+  routerV1.post('/exec/:connectionId', postExec);
   routerV1.get('/connection', isConnected);
 
   routerV1.param('connectionId', middlewares.findConnection);
@@ -84,58 +79,58 @@ export default function (app: Application): { apiv1: Router; apiv2: Router } {
   // new version 2 api, routes to modify redis entries has changed
   // ================
   // common functions and key retrieval identical to v1 api
-  routerV2.get('/server/info', asyncHandler(getServerInfo));
-  routerV2.get('/server/:connectionId/info', asyncHandler(getServerInfo));
-  routerV2.get('/server/:connectionId/cluster/nodes', asyncHandler(getClusterNodes));
-  routerV2.get('/key/:connectionId/:key(*)', asyncHandler(getKeyDetails));
-  routerV2.post('/key/:connectionId/:key(*)', middlewares.checkReadOnlyMode, asyncHandler(postKey));
-  routerV2.patch('/key/:connectionId/:key(*)', middlewares.checkReadOnlyMode, asyncHandler(renameKey));
-  routerV2.post('/keys/:connectionId/:key(*)', middlewares.checkReadOnlyMode, asyncHandler(postKeys));
+  routerV2.get('/server/info', getServerInfo);
+  routerV2.get('/server/:connectionId/info', getServerInfo);
+  routerV2.get('/server/:connectionId/cluster/nodes', getClusterNodes);
+  routerV2.get('/key/:connectionId/{*key}', getKeyDetails);
+  routerV2.post('/key/:connectionId/{*key}', middlewares.checkReadOnlyMode, postKey);
+  routerV2.patch('/key/:connectionId/{*key}', middlewares.checkReadOnlyMode, renameKey);
+  routerV2.post('/keys/:connectionId/{*key}', middlewares.checkReadOnlyMode, postKeys);
   // modify entries - newer api with post/put/del and additional POST equivalents
   // and unified form params
 
-  routerV2.post('/list/value', middlewares.checkReadOnlyMode, asyncHandler(postAddListValue));
-  routerV2.put('/list/value', middlewares.checkReadOnlyMode, asyncHandler(postEditListValue));
-  routerV2.delete('/list/value', middlewares.checkReadOnlyMode, asyncHandler(postDeleteListValue));
-  routerV2.post('/list/value/add', middlewares.checkReadOnlyMode, asyncHandler(postAddListValue));
-  routerV2.post('/list/value/edit', middlewares.checkReadOnlyMode, asyncHandler(postEditListValue));
-  routerV2.post('/list/value/delete', middlewares.checkReadOnlyMode, asyncHandler(postDeleteListValue));
+  routerV2.post('/list/value', middlewares.checkReadOnlyMode, postAddListValue);
+  routerV2.put('/list/value', middlewares.checkReadOnlyMode, postEditListValue);
+  routerV2.delete('/list/value', middlewares.checkReadOnlyMode, postDeleteListValue);
+  routerV2.post('/list/value/add', middlewares.checkReadOnlyMode, postAddListValue);
+  routerV2.post('/list/value/edit', middlewares.checkReadOnlyMode, postEditListValue);
+  routerV2.post('/list/value/delete', middlewares.checkReadOnlyMode, postDeleteListValue);
 
-  routerV2.post('/set/member', middlewares.checkReadOnlyMode, asyncHandler(postAddSetMember));
-  routerV2.put('/set/member', middlewares.checkReadOnlyMode, asyncHandler(postEditSetMember));
-  routerV2.delete('/set/member', middlewares.checkReadOnlyMode, asyncHandler(postDeleteSetMember));
-  routerV2.post('/set/member/add', middlewares.checkReadOnlyMode, asyncHandler(postAddSetMember));
-  routerV2.post('/set/member/edit', middlewares.checkReadOnlyMode, asyncHandler(postEditSetMember));
-  routerV2.post('/set/member/delete', middlewares.checkReadOnlyMode, asyncHandler(postDeleteSetMember));
+  routerV2.post('/set/member', middlewares.checkReadOnlyMode, postAddSetMember);
+  routerV2.put('/set/member', middlewares.checkReadOnlyMode, postEditSetMember);
+  routerV2.delete('/set/member', middlewares.checkReadOnlyMode, postDeleteSetMember);
+  routerV2.post('/set/member/add', middlewares.checkReadOnlyMode, postAddSetMember);
+  routerV2.post('/set/member/edit', middlewares.checkReadOnlyMode, postEditSetMember);
+  routerV2.post('/set/member/delete', middlewares.checkReadOnlyMode, postDeleteSetMember);
 
-  routerV2.post('/zset/member', middlewares.checkReadOnlyMode, asyncHandler(postAddZSetMember));
-  routerV2.put('/zset/member', middlewares.checkReadOnlyMode, asyncHandler(postEditZSetMember));
-  routerV2.delete('/zset/member', middlewares.checkReadOnlyMode, asyncHandler(postDeleteZSetMember));
-  routerV2.post('/zset/member/add', middlewares.checkReadOnlyMode, asyncHandler(postAddZSetMember));
-  routerV2.post('/zset/member/edit', middlewares.checkReadOnlyMode, asyncHandler(postEditZSetMember));
-  routerV2.post('/zset/member/delete', middlewares.checkReadOnlyMode, asyncHandler(postDeleteZSetMember));
+  routerV2.post('/zset/member', middlewares.checkReadOnlyMode, postAddZSetMember);
+  routerV2.put('/zset/member', middlewares.checkReadOnlyMode, postEditZSetMember);
+  routerV2.delete('/zset/member', middlewares.checkReadOnlyMode, postDeleteZSetMember);
+  routerV2.post('/zset/member/add', middlewares.checkReadOnlyMode, postAddZSetMember);
+  routerV2.post('/zset/member/edit', middlewares.checkReadOnlyMode, postEditZSetMember);
+  routerV2.post('/zset/member/delete', middlewares.checkReadOnlyMode, postDeleteZSetMember);
 
-  routerV2.post('/xset/member', middlewares.checkReadOnlyMode, asyncHandler(postAddXSetMember));
+  routerV2.post('/xset/member', middlewares.checkReadOnlyMode, postAddXSetMember);
   routerV2.put('/xset/member', middlewares.checkReadOnlyMode, notImplemented);
-  routerV2.delete('/xset/member', middlewares.checkReadOnlyMode, asyncHandler(postDeleteXSetMember));
-  routerV2.post('/xset/member/add', middlewares.checkReadOnlyMode, asyncHandler(postAddXSetMember));
+  routerV2.delete('/xset/member', middlewares.checkReadOnlyMode, postDeleteXSetMember);
+  routerV2.post('/xset/member/add', middlewares.checkReadOnlyMode, postAddXSetMember);
   routerV2.post('/xset/member/edit', middlewares.checkReadOnlyMode, notImplemented);
-  routerV2.post('/xset/member/delete', middlewares.checkReadOnlyMode, asyncHandler(postDeleteXSetMember));
+  routerV2.post('/xset/member/delete', middlewares.checkReadOnlyMode, postDeleteXSetMember);
 
-  routerV2.get('/hash/key/:connectionId/:key(*)', asyncHandler(getHashField));
-  routerV2.post('/hash/field', middlewares.checkReadOnlyMode, asyncHandler(postAddHashField));
-  routerV2.put('/hash/field', middlewares.checkReadOnlyMode, asyncHandler(postEditHashField));
-  routerV2.delete('/hash/field', middlewares.checkReadOnlyMode, asyncHandler(postDeleteHashField));
-  routerV2.post('/hash/field/add', middlewares.checkReadOnlyMode, asyncHandler(postAddHashField));
-  routerV2.post('/hash/field/edit', middlewares.checkReadOnlyMode, asyncHandler(postEditHashField));
-  routerV2.post('/hash/field/delete', middlewares.checkReadOnlyMode, asyncHandler(postDeleteHashField));
+  routerV2.get('/hash/key/:connectionId/{*key}', getHashField);
+  routerV2.post('/hash/field', middlewares.checkReadOnlyMode, postAddHashField);
+  routerV2.put('/hash/field', middlewares.checkReadOnlyMode, postEditHashField);
+  routerV2.delete('/hash/field', middlewares.checkReadOnlyMode, postDeleteHashField);
+  routerV2.post('/hash/field/add', middlewares.checkReadOnlyMode, postAddHashField);
+  routerV2.post('/hash/field/edit', middlewares.checkReadOnlyMode, postEditHashField);
+  routerV2.post('/hash/field/delete', middlewares.checkReadOnlyMode, postDeleteHashField);
 
   // helpers and stuff same as v1 api
   routerV2.post('/encodeString/:stringValue', encodeString);
-  routerV2.get('/keystree/:connectionId/:keyPrefix(*)', asyncHandler(getKeysTree));
-  routerV2.get('/keystree/:connectionId', asyncHandler(getKeysTree));
-  routerV2.get('/keys/:connectionId/:keyPrefix(*)', asyncHandler(getKeys));
-  routerV2.post('/exec/:connectionId', asyncHandler(postExec));
+  routerV2.get('/keystree/:connectionId/*keyPrefix', getKeysTree);
+  routerV2.get('/keystree/:connectionId', getKeysTree);
+  routerV2.get('/keys/:connectionId/{*keyPrefix}', getKeys);
+  routerV2.post('/exec/:connectionId', postExec);
   routerV2.get('/connection', isConnected);
 
   // new to v2
@@ -154,9 +149,11 @@ function connectionOf(res: Response): RedisConnection {
   return middlewares.connectionLocals(res).connection;
 }
 
-/** a route parameter, the empty string if missing */
+/** a route parameter, the empty string if missing. The segments of wildcard parameters (*key) are joined with "/" */
 function param(req: Request, name: string): string {
-  return req.params[name] ?? '';
+  const value: unknown = req.params[name];
+  if (Array.isArray(value)) return value.join('/');
+  return typeof value === 'string' ? value : '';
 }
 
 function notImplemented(req: Request, res: Response): void {
@@ -879,14 +876,14 @@ async function getKeys(req: Request, res: Response): Promise<void> {
 
 async function getKeysTree(req: Request, res: Response): Promise<void> {
   // the route /keystree/:connectionId has no keyPrefix
-  const prefix: string | undefined = req.params['keyPrefix'];
+  const prefix = param(req, 'keyPrefix');
   const { connection: redisConnection, connectionId } = middlewares.connectionLocals(res);
   console.log(`loading keys by prefix "${prefix}"`);
   const search = prefix ? prefix.replace(/[*[\]?\\]/g, '\\$&') + '*' : rootPattern;
 
   let entries;
   try {
-    entries = await keyService.getKeyTree(redisConnection, search, prefix ?? '', redisConnection.options.foldingChar);
+    entries = await keyService.getKeyTree(redisConnection, search, prefix, redisConnection.options.foldingChar);
   } catch (e) {
     if (!(e instanceof keyService.KeyTreeError)) throw e;
     console.log(`Cannot group keys for treeview, used MULTI command before? - ` + e.message);
