@@ -5,6 +5,8 @@
 /config/local.json
 /config/local-*.json
 .DS_Store
+/coverage/
+# output of the old "test-with-lcov" script
 /docs/coverage/
 .nyc_output/
 /test/test-ca/

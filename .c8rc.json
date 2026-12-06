@@ -1,0 +1,6 @@
+{
+  "all": true,
+  "include": ["bin/**/*.js", "lib/**/*.js"],
+  "reporter": ["text", "html", "lcov", "json-summary"],
+  "reports-dir": "coverage"
+}

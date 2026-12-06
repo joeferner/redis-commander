@@ -35,6 +35,30 @@ jobs:
       - name: Check formatting
         run: npm run format:check
       - run: npm test
+        if: matrix.node != 24
+      # coverage of the server code (bin/, lib/), including the app processes started by the
+      # integration tests; report only, no threshold
+      - name: Run tests with coverage
+        if: matrix.node == 24
+        run: npm run coverage
+      - name: Add coverage to the job summary
+        if: matrix.node == 24
+        run: |
+          {
+            echo '### Test coverage (server code)'
+            echo '```'
+            npx c8 report --reporter=text
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+      - name: Upload coverage report
+        if: matrix.node == 24
+        uses: actions/upload-artifact@v7
+        with:
+          name: coverage
+          path: |
+            coverage/
+            !coverage/tmp/
+          retention-days: 14
       - name: Check committed browser bundle is up to date
         run: |
           npm run build

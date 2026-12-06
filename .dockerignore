@@ -20,4 +20,4 @@ dist/
 k8s/
 node_modules/
 test/
-docs/coverage/
+coverage/

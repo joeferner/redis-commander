@@ -69,6 +69,8 @@ async function startApp(options = {}) {
     HOME: configDir,
     NODE_ENV: 'test',
     NODE_CONFIG_DIR: configDir,
+    // set by c8: write coverage data of the app process too
+    ...(process.env.NODE_V8_COVERAGE ? { NODE_V8_COVERAGE: process.env.NODE_V8_COVERAGE } : {}),
     ...(options.env || {}),
   };
   const child = spawn(process.execPath, args, { cwd: ROOT_DIR, env, stdio: ['ignore', 'pipe', 'pipe'] });
