@@ -4,9 +4,11 @@ import fs from 'fs';
 import path from 'path';
 import express from 'express';
 import { z } from 'zod';
-import { Get, Returns, Route } from 'covenix';
+import { Body, BodyParam, Get, Post, Returns, Route } from 'covenix';
 import { describe, it, beforeAll, afterAll, expect, vi } from 'vitest';
 import { createApi, mountApi } from '../build/lib/api/index.js';
+// the shared schemas as the server uses them: bundled into build/shared, zod imported from node_modules
+import { KeyRef, ProblemDetails, RedisValue } from '../build/shared/index.js';
 import { startApp } from './helpers/app.js';
 import { closeTestRedis } from './helpers/redis.js';
 
@@ -210,6 +212,83 @@ describe('API v3', function () {
         errorLog.mockRestore();
         server.close();
       }
+    });
+  });
+
+  describe('shared schemas with covenix (in process, with a test controller)', function () {
+    class ValueController {
+      read(body) {
+        return { type: 'string', value: `value of ${body.key}`, valueEncoding: 'utf8' };
+      }
+    }
+    Post('read')(ValueController.prototype, 'read');
+    Body(KeyRef)(ValueController.prototype, 'read');
+    BodyParam()(ValueController.prototype, 'read', 0);
+    Returns(200, RedisValue)(ValueController.prototype, 'read');
+    Returns(422, ProblemDetails)(ValueController.prototype, 'read');
+    Route('value')(ValueController);
+
+    let server;
+    let baseUrl;
+
+    beforeAll(async function () {
+      const api = createApi('1.0.0', '');
+      api.group('/api/v3', (v3) => v3.register(new ValueController()));
+      const testApp = express();
+      testApp.use(express.json());
+      mountApi(testApp, api, '');
+      server = testApp.listen(0);
+      await new Promise((resolve) => server.once('listening', resolve));
+      baseUrl = `http://127.0.0.1:${server.address().port}`;
+    });
+
+    afterAll(function () {
+      server?.close();
+    });
+
+    const post = (body) =>
+      fetch(`${baseUrl}/api/v3/value/read`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify(body),
+      });
+
+    it('the named schemas are components of the OpenAPI document', async function () {
+      const doc = await (await fetch(`${baseUrl}/api/v3/openapi.json`)).json();
+      expect(Object.keys(doc.components.schemas)).to.include.members([
+        'KeyRef',
+        'ConnectionId',
+        'Encoding',
+        'RedisValue',
+        'StringValue',
+        'ZSetScore',
+        'ProblemDetails',
+      ]);
+      const operation = doc.paths['/api/v3/value/read'].post;
+      expect(operation.requestBody.content['application/json'].schema).to.deep.equal({
+        $ref: '#/components/schemas/KeyRef',
+      });
+      expect(operation.responses['200'].content['application/json'].schema).to.deep.equal({
+        $ref: '#/components/schemas/RedisValue',
+      });
+    });
+
+    it('build/shared imports zod from node_modules instead of bundling a second copy', function () {
+      const bundle = fs.readFileSync(path.join(import.meta.dirname, '..', 'build', 'shared', 'index.js'), 'utf8');
+      expect(bundle).to.match(/from "zod"/);
+      expect(bundle).to.not.include('globalRegistry');
+    });
+
+    it('validates requests with the shared schemas, defaults applied', async function () {
+      const res = await post({ connectionId: 'R:localhost:6379:0', key: 'a/b' });
+      expect(res.status).to.equal(200);
+      expect(await res.json()).to.deep.equal({ type: 'string', value: 'value of a/b', valueEncoding: 'utf8' });
+    });
+
+    it('invalid requests are 422 Problem Details with the invalid fields', async function () {
+      const body = await expectProblem(await post({ connectionId: 'c', key: '%%%', keyEncoding: 'base64' }), 422);
+      expect(body.errors).to.deep.equal([{ path: ['key'], message: 'key is not valid base64' }]);
+      expect(ProblemDetails.safeParse(body).success).to.equal(true);
     });
   });
 });
