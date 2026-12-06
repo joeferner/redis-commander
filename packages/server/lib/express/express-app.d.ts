@@ -7,9 +7,10 @@ declare global {
   namespace Express {
     interface Application {
       /** saves the connections of the config object, does nothing with the config key "noSave" */
-      saveConfig(config: ConfigWithConnections, callback: (err: NodeJS.ErrnoException | null) => void): void;
-      /** closes the connection with this id and removes it from the list of connections */
-      logout(connectionId: string, callback: (err: Error | null) => void): void;
+      saveConfig(config: ConfigWithConnections): Promise<void>;
+      /** closes the connection with this id and removes it from the list of connections,
+       *  false if there is no connection with this id */
+      logout(connectionId: string): boolean;
     }
   }
 }

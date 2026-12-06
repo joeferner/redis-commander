@@ -1,4 +1,4 @@
-import type { Application, NextFunction, Request, Response } from 'express';
+import type { Application, NextFunction, Request, RequestHandler, Response } from 'express';
 import type { AppLocals, RedisConnection } from '../types.js';
 
 /** the res.locals set by findConnection() */
@@ -26,6 +26,14 @@ function bodyOf(req: Request): Record<string, unknown> {
 function queryString(req: Request, name: string): string | undefined {
   const value = req.query[name];
   return typeof value === 'string' ? value : undefined;
+}
+
+/** wraps an async route handler: Express 4 does not handle rejected promises, they are passed to next().
+ *  Not needed anymore with Express 5. */
+function asyncHandler(handler: (req: Request, res: Response, next: NextFunction) => Promise<void>): RequestHandler {
+  return function (req, res, next) {
+    handler(req, res, next).catch(next);
+  };
 }
 
 /** this express middleware checks if the global readOnly flag for redis connections
@@ -94,6 +102,7 @@ function printError(res: Response, next: NextFunction | null | undefined, err: u
 
 export {
   appLocals,
+  asyncHandler,
   bodyOf,
   checkReadOnlyMode,
   connectionLocals,

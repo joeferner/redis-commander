@@ -16,8 +16,6 @@ import type {
 import prepareIoredis from './ioredis-stream.js';
 prepareIoredis();
 
-type ErrorCallback = (err: NodeJS.ErrnoException | null) => void;
-
 /** content of the config file of versions before 0.5 in the home directory, converted to the current format */
 interface DeprecatedConfig {
   ui?: { sidebarWidth: unknown; cliHeight: unknown; cliOpen: unknown; locked: unknown };
@@ -51,13 +49,18 @@ const htmlEntities: Record<string, number> = {
   gt: 62,
 };
 
-function decodeHTMLEntities(string: string, callback: (decoded: string) => void): void {
-  callback(
-    string.replace(/&(\w)*;/g, function (c) {
-      // unknown entities become "\0", as before the conversion to TypeScript
-      return String.fromCharCode(htmlEntities[c.substring(1, c.indexOf(';'))] ?? 0);
-    }),
-  );
+function decodeHTMLEntities(string: string): string {
+  return string.replace(/&(\w)*;/g, function (c) {
+    // unknown entities become "\0", as before the conversion to TypeScript
+    return String.fromCharCode(htmlEntities[c.substring(1, c.indexOf(';'))] ?? 0);
+  });
+}
+
+/** unlinks the file, does nothing if it does not exist */
+async function unlinkIfExists(file: string): Promise<void> {
+  if (fs.existsSync(file)) {
+    await fs.promises.unlink(file);
+  }
 }
 
 // Config Util functions - used for old config file inside home dir
@@ -66,141 +69,110 @@ function hasDeprecatedConfig(): boolean {
   return fs.existsSync(getDeprecatedConfigPath());
 }
 
-function getDeprecatedConfig(
-  callback: (err: NodeJS.ErrnoException | string | null, config?: DeprecatedConfig) => void,
-) {
+/** reads the config file of versions before 0.5, throws an error if it cannot be read or parsed */
+async function getDeprecatedConfig(): Promise<DeprecatedConfig> {
   const configPath = getDeprecatedConfigPath();
-  fs.readFile(configPath, 'utf8', function (err, data) {
-    if (err) {
-      callback(err);
-      return;
-    }
-    const newConfig: DeprecatedConfig = {};
-    try {
-      const oldConfig = JSON.parse(data) as Record<string, unknown>;
-
-      // fallback for old config format - rewrite to new one
-      if (oldConfig['sidebarWidth']) {
-        newConfig.ui = {
-          sidebarWidth: oldConfig['sidebarWidth'],
-          cliHeight: oldConfig['CLIHeight'],
-          cliOpen: oldConfig['CLIOpen'],
-          locked: oldConfig['locked'],
-        };
-      }
-      if (oldConfig['default_connections']) {
-        newConfig.connections = oldConfig['default_connections'];
-      }
-    } catch (e) {
-      callback('Failed to unserialize old configuration at ' + configPath + ': ' + errorMessage(e));
-      return;
-    }
-    callback(null, newConfig);
-  });
+  const data = await fs.promises.readFile(configPath, 'utf8');
+  const newConfig: DeprecatedConfig = {};
+  let oldConfig: Record<string, unknown>;
+  try {
+    oldConfig = JSON.parse(data) as Record<string, unknown>;
+  } catch (e) {
+    throw new Error('Failed to unserialize old configuration at ' + configPath + ': ' + errorMessage(e), { cause: e });
+  }
+  // fallback for old config format - rewrite to new one
+  if (oldConfig['sidebarWidth']) {
+    newConfig.ui = {
+      sidebarWidth: oldConfig['sidebarWidth'],
+      cliHeight: oldConfig['CLIHeight'],
+      cliOpen: oldConfig['CLIOpen'],
+      locked: oldConfig['locked'],
+    };
+  }
+  if (oldConfig['default_connections']) {
+    newConfig.connections = oldConfig['default_connections'];
+  }
+  return newConfig;
 }
 
-function deleteDeprecatedConfig(callback?: ErrorCallback): void {
-  const cfgPath = getDeprecatedConfigPath();
-  if (fs.existsSync(cfgPath)) {
-    fs.unlink(cfgPath, function (err) {
-      if (typeof callback === 'function') callback(err);
-    });
-  } else {
-    if (typeof callback === 'function') callback(null);
+async function deleteDeprecatedConfig(): Promise<void> {
+  await unlinkIfExists(getDeprecatedConfigPath());
+}
+
+/** the local config file of node-config, an empty object if it does not exist */
+async function readNewLocalConfig(newConfigFile: string): Promise<Record<string, unknown>> {
+  if (!fs.existsSync(newConfigFile)) return {};
+  let data;
+  try {
+    data = await fs.promises.readFile(newConfigFile, 'utf8');
+  } catch (e) {
+    // error handling probably not needed as node-config module already tries to read this file and
+    // exits with error on failure...
+    throw new Error('ERROR reading configuration file at ' + newConfigFile + ': ' + errorMessage(e), { cause: e });
+  }
+  try {
+    return JSON.parse(data) as Record<string, unknown>;
+  } catch (e) {
+    throw new Error('ERROR unserialize configuration file at ' + newConfigFile + ': ' + errorMessage(e), { cause: e });
   }
 }
 
-function migrateDeprecatedConfig(cbEndMigrate?: () => void): void {
+/** merges the config file of versions before 0.5 into the local config file and deletes it.
+ *  Errors are logged, never thrown. */
+async function migrateDeprecatedConfig(): Promise<void> {
   const oldConfigFile = getDeprecatedConfigPath();
   const newConfigFile = getConfigPath('local');
 
-  const deleteOldConfigCB = function (errDel: NodeJS.ErrnoException | null) {
-    if (errDel) {
-      console.log('ERROR deleting old config file at ' + oldConfigFile + '. Please delete manually.');
-      console.log('ERROR: ' + errorText(errDel));
-    } else {
-      console.log('SUCCESS: Old config file ' + oldConfigFile + ' deleted.');
-    }
-    if (typeof cbEndMigrate === 'function') cbEndMigrate();
-  };
-
-  const readNewLocalConfig = function (callback: (err: Error | null, config?: Record<string, unknown>) => void) {
-    if (fs.existsSync(newConfigFile)) {
-      fs.readFile(newConfigFile, 'utf8', function (err, data) {
-        // error handling probably not needed as node-config module already tries to read this file and
-        // exits with error on failure...
-        if (err) {
-          err.message = 'ERROR reading configuration file at ' + newConfigFile + ': ' + err.message;
-          callback(err);
-          return;
-        }
-        try {
-          const newConfig = JSON.parse(data) as Record<string, unknown>;
-          callback(null, newConfig);
-        } catch (e) {
-          const error = e instanceof Error ? e : new Error(String(e));
-          error.message = 'ERROR unserialize configuration file at ' + newConfigFile + ': ' + error.message;
-          callback(error);
-        }
-      });
-    } else {
-      callback(null, {});
-    }
-  };
-
-  if (hasDeprecatedConfig()) {
-    getDeprecatedConfig(function (err, oldConfig) {
-      if (err) {
-        console.log('ERROR reading old config file at ' + oldConfigFile + '. Migration aborted.');
-        console.log('ERROR: ' + errorText(err));
-        if (typeof cbEndMigrate === 'function') cbEndMigrate();
-        return;
-      }
-
-      if (oldConfig) {
-        // now read new config file if exists and merge booth before writing back
-        readNewLocalConfig(function (errNew, newConfig) {
-          if (errNew || !newConfig) {
-            console.log('ERROR reading existing new config file at ' + newConfigFile + '. ');
-            console.log('  Please check file and fix syntax and/or delete it. Migration aborted.');
-            console.log('ERROR: ' + errorText(errNew));
-            if (typeof cbEndMigrate === 'function') cbEndMigrate();
-            return;
-          }
-
-          // extendDeep replaces array - need to merge "connections" before manually
-          if (Array.isArray(newConfig['connections']) && Array.isArray(oldConfig.connections)) {
-            const oldConnections: unknown[] = oldConfig.connections;
-            (newConfig['connections'] as unknown[]).forEach(function (con) {
-              oldConnections.push(con);
-            });
-          }
-          const merged = config.util.extendDeep(newConfig, oldConfig) as Record<string, unknown>;
-          saveLocalConfig(merged, function (errSave) {
-            if (errSave) {
-              console.log('ERROR saving new config file to ' + newConfigFile + '. Migration aborted.');
-              console.log('ERROR: ' + errorText(errSave));
-              if (typeof cbEndMigrate === 'function') cbEndMigrate();
-            } else {
-              console.log(
-                'SUCCESS: Old configuration from ' +
-                  oldConfigFile +
-                  ' migrated to new config file ' +
-                  newConfigFile +
-                  '.',
-              );
-              deleteDeprecatedConfig(deleteOldConfigCB);
-            }
-          });
-        });
-      } else {
-        console.log('SUCCESS: Old configuration is empty. Migration ended.');
-        deleteDeprecatedConfig(deleteOldConfigCB);
-      }
-    });
-  } else {
+  if (!hasDeprecatedConfig()) {
     console.log('SUCCESS: No old configuration exists at ' + oldConfigFile + '. Migration ended.');
-    if (typeof cbEndMigrate === 'function') cbEndMigrate();
+    return;
+  }
+
+  let oldConfig;
+  try {
+    oldConfig = await getDeprecatedConfig();
+  } catch (err) {
+    console.log('ERROR reading old config file at ' + oldConfigFile + '. Migration aborted.');
+    console.log('ERROR: ' + errorText(err));
+    return;
+  }
+
+  // now read new config file if exists and merge booth before writing back
+  let newConfig;
+  try {
+    newConfig = await readNewLocalConfig(newConfigFile);
+  } catch (errNew) {
+    console.log('ERROR reading existing new config file at ' + newConfigFile + '. ');
+    console.log('  Please check file and fix syntax and/or delete it. Migration aborted.');
+    console.log('ERROR: ' + errorText(errNew));
+    return;
+  }
+
+  // extendDeep replaces array - need to merge "connections" before manually
+  if (Array.isArray(newConfig['connections']) && Array.isArray(oldConfig.connections)) {
+    const oldConnections: unknown[] = oldConfig.connections;
+    (newConfig['connections'] as unknown[]).forEach(function (con) {
+      oldConnections.push(con);
+    });
+  }
+  const merged = config.util.extendDeep(newConfig, oldConfig) as Record<string, unknown>;
+  try {
+    await saveLocalConfig(merged);
+  } catch (errSave) {
+    console.log('ERROR saving new config file to ' + newConfigFile + '. Migration aborted.');
+    console.log('ERROR: ' + errorText(errSave));
+    return;
+  }
+  console.log(
+    'SUCCESS: Old configuration from ' + oldConfigFile + ' migrated to new config file ' + newConfigFile + '.',
+  );
+
+  try {
+    await deleteDeprecatedConfig();
+    console.log('SUCCESS: Old config file ' + oldConfigFile + ' deleted.');
+  } catch (errDel) {
+    console.log('ERROR deleting old config file at ' + oldConfigFile + '. Please delete manually.');
+    console.log('ERROR: ' + errorText(errDel));
   }
 }
 
@@ -340,9 +312,8 @@ function createRedisClient(clientConfig: ConnectionConfig): RedisConnection {
  *
  *  @see getConfigPath
  *  @param configObject - config object to save configurations from
- *  @param callback - callback after save, error object as first param on failure
  */
-function saveConnections(configObject: ConfigWithConnections, callback?: ErrorCallback): void {
+async function saveConnections(configObject: ConfigWithConnections): Promise<void> {
   // only save "connections" part, nothing else from config object
   const connections = configObject.util.toObject(configObject.connections) as ConnectionConfig[];
   const saveCfg = {
@@ -351,26 +322,15 @@ function saveConnections(configObject: ConfigWithConnections, callback?: ErrorCa
       return c;
     }),
   };
-  fs.writeFile(getConfigPath('connections'), JSON.stringify(saveCfg, null, 2), function (err) {
-    if (typeof callback === 'function') callback(err ? err : null);
-  });
+  await fs.promises.writeFile(getConfigPath('connections'), JSON.stringify(saveCfg, null, 2));
 }
 
-function saveLocalConfig(configObject: Record<string, unknown>, callback?: ErrorCallback): void {
-  fs.writeFile(getConfigPath('local'), JSON.stringify(configObject, null, 2), function (err) {
-    if (typeof callback === 'function') callback(err ? err : null);
-  });
+async function saveLocalConfig(configObject: Record<string, unknown>): Promise<void> {
+  await fs.promises.writeFile(getConfigPath('local'), JSON.stringify(configObject, null, 2));
 }
 
-function deleteConfig(configFile: 'local' | 'connections', callback: ErrorCallback): void {
-  const cfgPath = getConfigPath(configFile);
-  if (fs.existsSync(cfgPath)) {
-    fs.unlink(cfgPath, function (err) {
-      callback(err);
-    });
-  } else {
-    callback(null);
-  }
+async function deleteConfig(configFile: 'local' | 'connections'): Promise<void> {
+  await unlinkIfExists(getConfigPath(configFile));
 }
 
 function getDeprecatedConfigPath(): string {
