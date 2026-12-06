@@ -1,6 +1,16 @@
 # Redis-Commander CHANGELOG
 
 ## Next Version
+
+## Version 0.10.0
+#### Upgrade notes
+* Node.js 22 or newer is required
+* import accepts only commands that write data (`SET`, `RPUSH`, `SADD`, `ZADD`, `HSET`, `XADD`, `JSON.SET`, `RESTOREB64`, ...), other lines are reported as errors
+* export: the key prefix is a plain prefix, `*` and `?` are no longer glob patterns
+* `dump-base64` exports of older versions wrote TTLs in seconds, keys with a TTL imported from them expire 1000 times earlier
+* `sso.jwksUri` must use https (http only for localhost or with `sso.jwksAllowInsecureHttp`)
+* the process exits with code 0 on SIGTERM and SIGINT (before 143 and 130)
+
 #### Bugfixes
 * http auth: session tokens signed in the same second were equal, so a single use token (used for export downloads and imports) could already count as used if another user or browser tab signed in at the same time; each token now has a unique id
 * add new connection: fix server crash on an invalid database index (e.g. "abc"), it was also saved to the config file; database index and port are now checked and saved as numbers
