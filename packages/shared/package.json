@@ -21,8 +21,5 @@
   },
   "devDependencies": {
     "vitest": "^5.1.2"
-  },
-  "dependencies": {
-    "zod": "4.6.7"
   }
 }
