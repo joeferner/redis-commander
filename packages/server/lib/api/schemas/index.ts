@@ -3,6 +3,7 @@
 // by covenix.
 export { AuthStatus, SessionTokens, SignInRequest, SsoSignInRequest } from './auth.js';
 export { JsonViewType, UiConfig } from './config.js';
+export { ClusterNode, ServerInfo } from './server.js';
 export { Encoding, isBase64, checkBase64Fields } from './encoding.js';
 export {
   Connection,
