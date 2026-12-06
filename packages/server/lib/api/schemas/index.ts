@@ -3,7 +3,16 @@
 // by covenix.
 export { AuthStatus, SessionTokens, SignInRequest, SsoSignInRequest } from './auth.js';
 export { Encoding, isBase64, checkBase64Fields } from './encoding.js';
-export { ConnectionId } from './connection.js';
+export {
+  Connection,
+  ConnectionId,
+  ConnectionType,
+  DatabaseInfo,
+  NewConnection,
+  ServerAddress,
+  TlsSettings,
+} from './connection.js';
+export type { NewConnectionInput } from './connection.js';
 export { KeyRef } from './key.js';
 export type { KeyRefInput } from './key.js';
 export { KeyTreeNode, KeyType } from './keyTree.js';

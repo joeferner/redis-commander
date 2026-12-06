@@ -48,6 +48,23 @@ describe('API v3', function () {
       expect(doc.paths).to.be.an('object');
     });
 
+    it('has unique operationIds and OpenAPI path templates', async function () {
+      const doc = await (await app.fetch('/api/v3/openapi.json')).json();
+      const ids = Object.values(doc.paths).flatMap((ops) => Object.values(ops).map((op) => op.operationId));
+      expect(ids.length).to.be.greaterThan(0);
+      expect(new Set(ids).size, ids.join(', ')).to.equal(ids.length);
+      for (const p of Object.keys(doc.paths)) expect(p).to.not.include(':');
+    });
+
+    // TODO: covenix emits named schemas used directly by a route as a $ref to themselves; turn into it() once fixed:
+    // https://github.com/joeferner/covenix/issues/60
+    it.fails('defines every component (no component is a $ref to itself)', async function () {
+      const doc = await (await app.fetch('/api/v3/openapi.json')).json();
+      for (const [name, schema] of Object.entries(doc.components.schemas)) {
+        expect(schema.$ref, name).to.not.equal(`#/components/schemas/${name}`);
+      }
+    });
+
     it('has the security headers of all responses', async function () {
       const res = await app.fetch('/api/v3/openapi.json');
       expect(res.headers.get('content-security-policy')).to.include("default-src 'self'");
