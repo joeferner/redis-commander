@@ -23,7 +23,7 @@
     "redis-gui",
     "redis-node"
   ],
-  "main": "lib/app.js",
+  "main": "build/lib/app.js",
   "type": "module",
   "dependencies": {
     "async": "3.2.6",
@@ -56,7 +56,8 @@
     "chai": "^5.2.1",
     "esbuild": "^0.28.2",
     "events": "^3.3.0",
-    "mocha": "^12.0.3"
+    "mocha": "^12.0.3",
+    "tsx": "^4.23.15"
   },
   "engines": {
     "node": ">=22"
@@ -66,22 +67,22 @@
   },
   "files": [
     "bin/",
+    "build/lib/**/*.js",
     "config/custom-environment-variables.json",
     "config/default.json",
     "dist/",
-    "lib/",
     "web/static/",
     "web/views/"
   ],
   "preferGlobal": true,
   "scripts": {
     "build": "esbuild web/client/vendor.js --tsconfig-raw={} --bundle --minify --target=es2017 --alias:util=./web/client/shims/util.js --outfile=web/static/scripts/vendor.js",
-    "dev": "node --watch-path=lib --watch-path=bin --watch-path=config bin/redis-commander.js",
+    "dev": "tsx watch --include config --exclude 'config/local*.json' lib/cli.js",
     "healthcheck": "./bin/healthcheck.js",
     "postinstall": "echo '==> INFO: Errors with module \"bcrypt\" can be ignored'",
-    "prepack": "node -e \"for (const f of ['README.md', 'LICENSE']) require('fs').copyFileSync('../../' + f, f)\"",
+    "prepack": "tsc -b && node -e \"for (const f of ['README.md', 'LICENSE']) require('fs').copyFileSync('../../' + f, f)\"",
     "postpack": "node -e \"for (const f of ['README.md', 'LICENSE']) require('fs').rmSync(f, { force: true })\"",
-    "test": "mocha",
-    "coverage": "c8 mocha"
+    "test": "tsc -b && mocha",
+    "coverage": "tsc -b && c8 mocha"
   }
 }

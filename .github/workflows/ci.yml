@@ -38,7 +38,7 @@ jobs:
         run: npm run format:check
       - run: npm test
         if: matrix.node != 24
-      # coverage of the server code (bin/, lib/), including the app processes started by the
+      # coverage of the server code (lib/, mapped back from the tsc build), including the app processes started by the
       # integration tests; report only, no threshold
       - name: Run tests with coverage
         if: matrix.node == 24
@@ -111,9 +111,13 @@ jobs:
         with:
           node-version: 24
           cache: npm
+      # npm pack builds the server with tsc (prepack), a dev dependency
+      - run: npm ci
       - name: Pack and install the package as users would
         run: |
           npm pack --workspace packages/server
+          tar -tzf redis-commander-*.tgz | grep -q '^package/build/lib/cli.js$' || { echo "::error::tsc build missing in the npm package"; exit 1; }
+          if tar -tzf redis-commander-*.tgz | grep -q '^package/lib/'; then echo "::error::source lib/ in the npm package"; exit 1; fi
           tar -tzf redis-commander-*.tgz | grep -q '^package/README.md$' || { echo "::error::README.md missing in the npm package"; exit 1; }
           tar -tzf redis-commander-*.tgz | grep -q '^package/LICENSE$' || { echo "::error::LICENSE missing in the npm package"; exit 1; }
           npm install --global ./redis-commander-*.tgz
