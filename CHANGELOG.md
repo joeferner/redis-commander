@@ -3,6 +3,8 @@
 ## Next Version
 #### Upgrade notes
 * Express 5: apps embedding redis-commander (`require("redis-commander")`) get an Express 5 app; query strings are parsed with the simple parser (`a[b]=1` is no longer an object)
+* node-config 5: config files named after `NODE_ENV` must start with it or follow the documented names (`local-<NODE_ENV>.json`, `<NODE_ENV>-<NODE_APP_INSTANCE>.json`, ...), a file like `preprod.json` is no longer loaded for `NODE_ENV=prod`; YAML config files need the `yaml` package installed instead of `js-yaml`
+* bcryptjs 3: `bin/bcrypt-password.js` writes `$2b$` hashes; existing `$2a$` hashes keep working
 
 #### Enhancements
 * the info of all servers (`/apiv2/server/info`) lists the connections in their order, no longer in the order their servers answered
@@ -11,6 +13,7 @@
 * Express 4 → 5, the `body-parser` dependency is removed (built into Express 5)
 * a server port already in use is reported with a short error message and exit code 1 instead of an uncaught exception
 * ioredis 5 → 6: the connections keep using RESP2 (ioredis 6 defaults to RESP3), idle connections send TCP keep-alive probes after 30 seconds
+* config 3 → 5, yargs 17 → 18, bcryptjs 2 → 3, inflection 1 → 3; the unused `dateformat` dependency is removed (its script was loaded by the page but never called)
 
 ## Version 0.11.0
 #### Upgrade notes

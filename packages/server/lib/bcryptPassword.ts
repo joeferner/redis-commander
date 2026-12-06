@@ -20,9 +20,11 @@
  *  http auth password from a secrets file too.
  */
 
+import fs from 'fs';
 import { createRequire } from 'module';
 import yargs from 'yargs';
 import { hideBin } from 'yargs/helpers';
+import { packageDir } from './packageDir.js';
 
 /** the part of bcrypt and bcryptjs used here */
 interface Bcrypt {
@@ -39,7 +41,9 @@ try {
   // console.debug('using javascript bcryptjs implementation');
 }
 
-const parser = yargs(hideBin(process.argv));
+// yargs 18 does not find the version in package.json by itself
+const { version } = JSON.parse(fs.readFileSync(`${packageDir}/package.json`, 'utf8')) as { version: string };
+const parser = yargs(hideBin(process.argv)).version(version);
 const args = parser
   .alias('h', 'help')
   .alias('h', '?')
