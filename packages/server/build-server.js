@@ -1,7 +1,7 @@
 // Builds the server with esbuild into build/, as the workspace package @redis-commander/shared is not
 // published to npm:
 // - build/shared/index.js: @redis-commander/shared bundled into one file
-// - build/lib/: one file per file in lib/; imports of @redis-commander/shared point to build/shared/index.js,
+// - build/lib/: one JavaScript file per .js and .ts file in lib/; imports of @redis-commander/shared point to build/shared/index.js,
 //   imports of npm packages and of other files in lib/ stay as they are, so the modules load in the same
 //   order as the source (lib/cli.js loads node-config only after changing the working directory)
 // Type checks are done by tsc -b (noEmit for the server).
@@ -45,12 +45,18 @@ const externalImports = {
   },
 };
 
+// the source files of lib/ (a glob of esbuild fails once a pattern matches no file)
+const entryPoints = fs
+  .readdirSync(libDir, { recursive: true, encoding: 'utf8' })
+  .filter((file) => /\.(js|ts)$/.test(file) && !file.endsWith('.d.ts'))
+  .map((file) => path.join('lib', file));
+
 fs.rmSync(outDir, { recursive: true, force: true });
 fs.rmSync(path.dirname(sharedOutFile), { recursive: true, force: true });
 await build({ ...common, entryPoints: ['@redis-commander/shared'], outfile: sharedOutFile, logLevel: 'warning' });
 await build({
   ...common,
-  entryPoints: ['lib/**/*.js'],
+  entryPoints,
   outbase: 'lib',
   outdir: outDir,
   plugins: [externalImports],

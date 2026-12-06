@@ -1,51 +1,46 @@
 import fs from 'fs';
 import path from 'path';
 import crypto from 'crypto';
-import config from 'config';
-import Redis from 'ioredis';
+import config, { type IConfig } from 'config';
+import { Cluster, Redis, type ClusterOptions, type RedisOptions } from 'ioredis';
 import * as ssoKeys from './ssoKeys.js';
+import type { ConnectionConfig, ConnectionType, RedisConnection, ServerAddress } from './types.js';
 
 // NOTE: this a patch until official support is out
 import prepareIoredis from './ioredis-stream.js';
 prepareIoredis();
 
-function distinct(items) {
-  let hash = {};
+type ErrorCallback = (err: NodeJS.ErrnoException | null) => void;
+
+/** the config object with the connections (not part of the IConfig type of node-config) */
+type ConfigWithConnections = IConfig & { connections: ConnectionConfig[] };
+
+/** content of the config file of versions before 0.5 in the home directory, converted to the current format */
+interface DeprecatedConfig {
+  ui?: { sidebarWidth: unknown; cliHeight: unknown; cliOpen: unknown; locked: unknown };
+  connections?: unknown;
+}
+
+/** text of an error for log messages: its message, or the error as JSON if it has none */
+function errorText(err: unknown): string {
+  const message = (err as { message?: unknown } | null)?.message;
+  return typeof message === 'string' && message ? message : JSON.stringify(err);
+}
+
+function errorMessage(err: unknown): string {
+  return err instanceof Error ? err.message : String(err);
+}
+
+function distinct(items: string[]): string[] {
+  // object keys: same order as before the conversion to TypeScript (integer-like keys first)
+  const hash: Record<string, true> = {};
   items.forEach(function (item) {
     hash[item] = true;
   });
-  let result = [];
-  for (let item in hash) {
-    if (hash.hasOwnProperty(item)) result.push(item);
-  }
-  return result;
+  return Object.keys(hash);
 }
 
-let encodeHTMLEntities = function (string, callback) {
-  callback(
-    string.replace(/[\u00A0-\u2666<>&]/g, function (c) {
-      return '&' + (encodeHTMLEntities.entityTable[c.charCodeAt(0)] || '#' + c.charCodeAt(0)) + ';';
-    }),
-  );
-};
-
-encodeHTMLEntities.entityTable = {
-  34: 'quot',
-  38: 'amp',
-  39: 'apos',
-  60: 'lt',
-  62: 'gt',
-};
-
-let decodeHTMLEntities = function (string, callback) {
-  callback(
-    string.replace(/&(\w)*;/g, function (c) {
-      return String.fromCharCode(decodeHTMLEntities.entityTable[c.substring(1, c.indexOf('\;'))]);
-    }),
-  );
-};
-
-decodeHTMLEntities.entityTable = {
+const htmlEntities: Record<string, number> = {
   quot: 34,
   amp: 38,
   apos: 39,
@@ -53,22 +48,33 @@ decodeHTMLEntities.entityTable = {
   gt: 62,
 };
 
+function decodeHTMLEntities(string: string, callback: (decoded: string) => void): void {
+  callback(
+    string.replace(/&(\w)*;/g, function (c) {
+      // unknown entities become "\0", as before the conversion to TypeScript
+      return String.fromCharCode(htmlEntities[c.substring(1, c.indexOf(';'))] ?? 0);
+    }),
+  );
+}
+
 // Config Util functions - used for old config file inside home dir
 // ==========
-function hasDeprecatedConfig() {
+function hasDeprecatedConfig(): boolean {
   return fs.existsSync(getDeprecatedConfigPath());
 }
 
-function getDeprecatedConfig(callback) {
-  let configPath = getDeprecatedConfigPath();
+function getDeprecatedConfig(
+  callback: (err: NodeJS.ErrnoException | string | null, config?: DeprecatedConfig) => void,
+) {
+  const configPath = getDeprecatedConfigPath();
   fs.readFile(configPath, 'utf8', function (err, data) {
     if (err) {
       callback(err);
       return;
     }
-    let newConfig = {};
+    const newConfig: DeprecatedConfig = {};
     try {
-      let oldConfig = JSON.parse(data);
+      const oldConfig = JSON.parse(data) as Record<string, unknown>;
 
       // fallback for old config format - rewrite to new one
       if (oldConfig['sidebarWidth']) {
@@ -83,15 +89,15 @@ function getDeprecatedConfig(callback) {
         newConfig.connections = oldConfig['default_connections'];
       }
     } catch (e) {
-      callback('Failed to unserialize old configuration at ' + configPath + ': ' + e.message);
+      callback('Failed to unserialize old configuration at ' + configPath + ': ' + errorMessage(e));
       return;
     }
     callback(null, newConfig);
   });
 }
 
-function deleteDeprecatedConfig(callback) {
-  let cfgPath = getDeprecatedConfigPath();
+function deleteDeprecatedConfig(callback?: ErrorCallback): void {
+  const cfgPath = getDeprecatedConfigPath();
   if (fs.existsSync(cfgPath)) {
     fs.unlink(cfgPath, function (err) {
       if (typeof callback === 'function') callback(err);
@@ -101,15 +107,49 @@ function deleteDeprecatedConfig(callback) {
   }
 }
 
-function migrateDeprecatedConfig(cbEndMigrate) {
-  let oldConfigFile = getDeprecatedConfigPath();
-  let newConfigFile = getConfigPath('local');
+function migrateDeprecatedConfig(cbEndMigrate?: () => void): void {
+  const oldConfigFile = getDeprecatedConfigPath();
+  const newConfigFile = getConfigPath('local');
+
+  const deleteOldConfigCB = function (errDel: NodeJS.ErrnoException | null) {
+    if (errDel) {
+      console.log('ERROR deleting old config file at ' + oldConfigFile + '. Please delete manually.');
+      console.log('ERROR: ' + errorText(errDel));
+    } else {
+      console.log('SUCCESS: Old config file ' + oldConfigFile + ' deleted.');
+    }
+    if (typeof cbEndMigrate === 'function') cbEndMigrate();
+  };
+
+  const readNewLocalConfig = function (callback: (err: Error | null, config?: Record<string, unknown>) => void) {
+    if (fs.existsSync(newConfigFile)) {
+      fs.readFile(newConfigFile, 'utf8', function (err, data) {
+        // error handling probably not needed as node-config module already tries to read this file and
+        // exits with error on failure...
+        if (err) {
+          err.message = 'ERROR reading configuration file at ' + newConfigFile + ': ' + err.message;
+          callback(err);
+          return;
+        }
+        try {
+          const newConfig = JSON.parse(data) as Record<string, unknown>;
+          callback(null, newConfig);
+        } catch (e) {
+          const error = e instanceof Error ? e : new Error(String(e));
+          error.message = 'ERROR unserialize configuration file at ' + newConfigFile + ': ' + error.message;
+          callback(error);
+        }
+      });
+    } else {
+      callback(null, {});
+    }
+  };
 
   if (hasDeprecatedConfig()) {
     getDeprecatedConfig(function (err, oldConfig) {
       if (err) {
         console.log('ERROR reading old config file at ' + oldConfigFile + '. Migration aborted.');
-        console.log('ERROR: ' + (err.message ? err.message : JSON.stringify(err)));
+        console.log('ERROR: ' + errorText(err));
         if (typeof cbEndMigrate === 'function') cbEndMigrate();
         return;
       }
@@ -117,26 +157,26 @@ function migrateDeprecatedConfig(cbEndMigrate) {
       if (oldConfig) {
         // now read new config file if exists and merge booth before writing back
         readNewLocalConfig(function (errNew, newConfig) {
-          if (errNew) {
+          if (errNew || !newConfig) {
             console.log('ERROR reading existing new config file at ' + newConfigFile + '. ');
             console.log('  Please check file and fix syntax and/or delete it. Migration aborted.');
-            console.log('ERROR: ' + (errNew.message ? errNew.message : JSON.stringify(errNew)));
+            console.log('ERROR: ' + errorText(errNew));
             if (typeof cbEndMigrate === 'function') cbEndMigrate();
             return;
           }
 
-          let c = config;
           // extendDeep replaces array - need to merge "connections" before manually
-          if (newConfig.connections && oldConfig.connections) {
-            newConfig.connections.forEach(function (con) {
-              oldConfig.connections.push(con);
+          if (Array.isArray(newConfig['connections']) && Array.isArray(oldConfig.connections)) {
+            const oldConnections: unknown[] = oldConfig.connections;
+            (newConfig['connections'] as unknown[]).forEach(function (con) {
+              oldConnections.push(con);
             });
           }
-          newConfig = c.util.extendDeep(newConfig, oldConfig);
-          saveLocalConfig(newConfig, function (errSave) {
+          const merged = config.util.extendDeep(newConfig, oldConfig) as Record<string, unknown>;
+          saveLocalConfig(merged, function (errSave) {
             if (errSave) {
               console.log('ERROR saving new config file to ' + newConfigFile + '. Migration aborted.');
-              console.log('ERROR: ' + (errSave.message ? errSave.message : JSON.stringify(errSave)));
+              console.log('ERROR: ' + errorText(errSave));
               if (typeof cbEndMigrate === 'function') cbEndMigrate();
             } else {
               console.log(
@@ -155,38 +195,6 @@ function migrateDeprecatedConfig(cbEndMigrate) {
         deleteDeprecatedConfig(deleteOldConfigCB);
       }
     });
-
-    let deleteOldConfigCB = function (errDel) {
-      if (errDel) {
-        console.log('ERROR deleting old config file at ' + oldConfigFile + '. Please delete manually.');
-        console.log('ERROR: ' + (errDel.message ? errDel.message : JSON.stringify(errDel)));
-      } else {
-        console.log('SUCCESS: Old config file ' + oldConfigFile + ' deleted.');
-      }
-      if (typeof cbEndMigrate === 'function') cbEndMigrate();
-    };
-
-    let readNewLocalConfig = function (callback) {
-      if (fs.existsSync(newConfigFile)) {
-        fs.readFile(newConfigFile, 'utf8', function (err, data) {
-          // error handling probably not needed as node-config module already tries to read this file and
-          // exits with error on failure...
-          if (err) {
-            err.message = 'ERROR reading configuration file at ' + newConfigFile + ': ' + err.message;
-            callback(err);
-          }
-          try {
-            let newConfig = JSON.parse(data);
-            callback(null, newConfig);
-          } catch (e) {
-            e.message = 'ERROR unserialize configuration file at ' + newConfigFile + ': ' + e.message;
-            callback(e);
-          }
-        });
-      } else {
-        callback(null, {});
-      }
-    };
   } else {
     console.log('SUCCESS: No old configuration exists at ' + oldConfigFile + '. Migration ended.');
     if (typeof cbEndMigrate === 'function') cbEndMigrate();
@@ -199,20 +207,19 @@ function migrateDeprecatedConfig(cbEndMigrate) {
  *  The redis client created can be either a normal redis client or a sentinel client, base on
  *  configuration given.
  *
- *  @param {object} clientConfig - configuration to create client from
+ *  @param clientConfig - configuration to create client from, its connectionId is set
  */
-function createRedisClient(clientConfig) {
-  let c = config;
-  let client = null;
-  let conId = null;
-  let conType = null;
+function createRedisClient(clientConfig: ConnectionConfig): RedisConnection {
+  let clusterOpts: ClusterOptions | null = null;
+  let conId: string;
+  let conType: ConnectionType;
 
-  let redisOpts = {
+  const redisOpts: RedisOptions = {
     //showFriendlyErrorStack: true,
     db: clientConfig.dbIndex,
     username: clientConfig.username,
     password: clientConfig.password,
-    connectionName: clientConfig.connectionName || c.get('redis.connectionName'),
+    connectionName: clientConfig.connectionName || config.get<string>('redis.connectionName'),
     // resolve host names to IPv4 or IPv6 addresses (ioredis default is IPv4 only), applies to
     // sentinels and cluster nodes too
     family: 0,
@@ -222,7 +229,8 @@ function createRedisClient(clientConfig) {
   };
 
   if (clientConfig.optional) {
-    redisOpts.retryStrategy = null;
+    // ioredis reconnects only if retryStrategy returns a number
+    redisOpts.retryStrategy = () => null;
   }
 
   // add tls support (simple and complex)
@@ -253,10 +261,11 @@ function createRedisClient(clientConfig) {
     } else {
       redisOpts.enableTLSForSentinelMode = false;
     }
-    conId = `S:${redisOpts.sentinels[0].host}:${redisOpts.sentinels[0].port}:${redisOpts.name}-${redisOpts.db}`;
+    const firstSentinel = clientConfig.sentinels[0];
+    conId = `S:${firstSentinel?.host}:${firstSentinel?.port}:${redisOpts.name}-${redisOpts.db}`;
     conType = 'sentinel';
   } else if (clientConfig.clusters || clientConfig.isCluster) {
-    redisOpts = {
+    clusterOpts = {
       scaleReads: clientConfig.clusterScaleReads || 'master',
       redisOptions: redisOpts,
     };
@@ -265,18 +274,19 @@ function createRedisClient(clientConfig) {
     // and active cluster config found
     // no create valid clusters list
     if (clientConfig.isCluster && !clientConfig.clusters) {
-      clientConfig.clusters = [{ host: clientConfig.host, port: clientConfig.port }];
+      clientConfig.clusters = [{ host: clientConfig.host ?? '', port: clientConfig.port ?? 0 }];
     }
     // special setup needed for AWS (and other?) where trying to connect to all nodes
     // a certificate error is thrown about certificate not holding IP addresses of nodes
-    if (clientConfig.clusterNoTlsValidation && clientConfig.tls) {
+    if (clientConfig.clusterNoTlsValidation && typeof clientConfig.tls === 'object') {
       clientConfig.tls.rejectUnauthorized = false;
     }
 
     // cluster does not support SELECT command and different DBs, forced set to 0
-    redisOpts.redisOptions.db = 0;
+    redisOpts.db = 0;
 
-    conId = `C:${clientConfig.clusters[0].host}:${clientConfig.clusters[0].port}:${redisOpts.redisOptions.db}`;
+    const firstNode = clientConfig.clusters?.[0];
+    conId = `C:${firstNode?.host}:${firstNode?.port}:${redisOpts.db}`;
     conType = 'cluster';
   } else {
     Object.assign(redisOpts, {
@@ -289,8 +299,8 @@ function createRedisClient(clientConfig) {
       // no need for strong crypto here, just short string hopefully unique between different socket paths
       // only needed if someone uses this app with multiple different local redis sockets...
       // ATTN: use no hardcoded algorithm as some systems may not support it. just search for a sha-something
-      let hashAlg = crypto.getHashes().find((h) => h.startsWith('sha'));
-      let cid = crypto.createHash(hashAlg).update(clientConfig.path).digest('hex').substring(24);
+      const hashAlg = crypto.getHashes().find((h) => h.startsWith('sha')) ?? 'sha256';
+      const cid = crypto.createHash(hashAlg).update(clientConfig.path).digest('hex').substring(24);
       conId = `U:${cid}:${redisOpts.db}`;
       conType = 'socket';
     } else {
@@ -298,20 +308,21 @@ function createRedisClient(clientConfig) {
       conType = 'standalone';
     }
   }
-  if (conType === 'cluster') {
-    client = new Redis.Cluster(clientConfig.clusters, redisOpts);
+
+  const client = (
+    clusterOpts ? new Cluster(clientConfig.clusters ?? [], clusterOpts) : new Redis(redisOpts)
+  ) as RedisConnection;
+  if (clusterOpts) {
     client.options.clusters = clientConfig.clusters;
-    client.options.db = redisOpts.redisOptions.db;
-    if (redisOpts.redisOptions.tls) client.options.tls = redisOpts.redisOptions.tls;
-  } else {
-    client = new Redis(redisOpts);
+    client.options.db = redisOpts.db;
+    if (redisOpts.tls) client.options.tls = redisOpts.tls;
   }
 
   client.label = clientConfig.label;
   Object.assign(client.options, {
     connectionId: (clientConfig.connectionId = conId),
     type: conType,
-    foldingChar: clientConfig.foldingChar || c.get('ui.foldingChar'),
+    foldingChar: clientConfig.foldingChar || config.get<string>('ui.foldingChar'),
     clusterNoTlsValidation: clientConfig.clusterNoTlsValidation,
   });
   if (clientConfig.optional) client.options.isOptional = true;
@@ -325,13 +336,14 @@ function createRedisClient(clientConfig) {
  *  configuration file for connections
  *
  *  @see getConfigPath
- *  @param {object} config - config object to save configurations from
- *  @param {function} callback - callback after save, error object as first param on failure
+ *  @param configObject - config object to save configurations from
+ *  @param callback - callback after save, error object as first param on failure
  */
-function saveConnections(config, callback) {
+function saveConnections(configObject: ConfigWithConnections, callback?: ErrorCallback): void {
   // only save "connections" part, nothing else from config object
-  let saveCfg = {
-    connections: config.util.toObject(config.connections).map(function (c) {
+  const connections = configObject.util.toObject(configObject.connections) as ConnectionConfig[];
+  const saveCfg = {
+    connections: connections.map(function (c) {
       delete c.connectionId;
       return c;
     }),
@@ -341,13 +353,13 @@ function saveConnections(config, callback) {
   });
 }
 
-function saveLocalConfig(config, callback) {
-  fs.writeFile(getConfigPath('local'), JSON.stringify(config, null, 2), function (err) {
+function saveLocalConfig(configObject: Record<string, unknown>, callback?: ErrorCallback): void {
+  fs.writeFile(getConfigPath('local'), JSON.stringify(configObject, null, 2), function (err) {
     if (typeof callback === 'function') callback(err ? err : null);
   });
 }
 
-function deleteConfig(configFile, callback) {
+function deleteConfig(configFile: 'local' | 'connections', callback: ErrorCallback): void {
   const cfgPath = getConfigPath(configFile);
   if (fs.existsSync(cfgPath)) {
     fs.unlink(cfgPath, function (err) {
@@ -358,7 +370,7 @@ function deleteConfig(configFile, callback) {
   }
 }
 
-function getDeprecatedConfigPath() {
+function getDeprecatedConfigPath(): string {
   let homePath = process.env[process.platform === 'win32' ? 'USERPROFILE' : 'HOME'];
   if (typeof homePath === 'undefined') {
     console.log('Home directory not found for configuration file. Using current directory as fallback.');
@@ -367,29 +379,29 @@ function getDeprecatedConfigPath() {
   return path.join(homePath, '.redis-commander');
 }
 
-function getConfigPath(configFile) {
-  const c = config;
-  const configPath = c.util.getEnv('NODE_CONFIG_DIR');
+/** file of the local config (config key "local") or of the saved connections ("connections") */
+function getConfigPath(configFile: 'local' | 'connections'): string {
+  const configPath = config.util.getEnv('NODE_CONFIG_DIR');
   if (configFile === 'local') {
     return path.join(configPath, 'local.json');
   } else {
     // connections
-    return path.join(configPath, 'local-' + c.util.getEnv('NODE_ENV') + '.json');
+    return path.join(configPath, 'local-' + config.util.getEnv('NODE_ENV') + '.json');
   }
 }
 
-function validateConfig() {
+function validateConfig(): void {
   const c = config;
   let errCount = 0;
 
-  let hasError = function (msg) {
+  const hasError = function (msg: string): void {
     errCount++;
     console.error(msg);
   };
 
-  let convertBoolean = function (key, ignoreError) {
+  const convertBoolean = function (key: string, ignoreError?: boolean): void {
     if (c.has(key)) {
-      const value = c.get(key);
+      const value = c.get<unknown>(key);
       switch (typeof value) {
         case 'boolean':
           return;
@@ -425,27 +437,27 @@ function validateConfig() {
     }
   };
 
-  let convertNumbers = function (key) {
+  const convertNumbers = function (key: string): void {
     if (c.has(key)) {
-      const value = c.get(key);
+      const value = c.get<unknown>(key);
       switch (typeof value) {
         case 'number':
           return;
         case 'string':
-          if (isNaN(value))
+          if (isNaN(Number(value)))
             return hasError(`Config key "${key}" has invalid value (current: ${value}). Value must be a number!`);
 
           c.util.setPath(c, key.split('.'), Number(value));
           break;
         default:
-          return hasError(`Config key "${key}" has invalid value (current: ${value}). Value must be a number!`);
+          return hasError(`Config key "${key}" has invalid value (current: ${String(value)}). Value must be a number!`);
       }
     }
   };
 
-  let validateNumbers = function (key, isInteger, minValue, maxValue) {
+  const validateNumbers = function (key: string, isInteger: boolean, minValue: number, maxValue: number): void {
     if (c.has(key)) {
-      const value = c.get(key);
+      const value = c.get<number>(key);
       if (isInteger && !Number.isInteger(value))
         return hasError(`Config key "${key}" value (current: ${value}) must be an integer number!`);
 
@@ -454,9 +466,9 @@ function validateConfig() {
     }
   };
 
-  let validateFoldingChar = function (key) {
+  const validateFoldingChar = function (key: string): void {
     if (c.has(key)) {
-      switch (c.get(key)) {
+      switch (c.get<unknown>(key)) {
         case '&':
         case '?':
         case '*':
@@ -479,7 +491,7 @@ function validateConfig() {
     'redis.useScan',
     'sso.enabled',
     'sso.jwksAllowInsecureHttp',
-  ].forEach(convertBoolean);
+  ].forEach((key) => convertBoolean(key));
 
   // following config key MAY be a boolean or a real string, throw no error if not a boolean but do convert 0/1/true/..
   convertBoolean('server.trustProxy', true);
@@ -496,7 +508,7 @@ function validateConfig() {
   validateFoldingChar('ui.foldingChar');
 
   // validation of numbers at connections specific settings
-  for (let index = 0; index < c.get('connections').length; ++index) {
+  for (let index = 0; index < c.get<unknown[]>('connections').length; ++index) {
     convertBoolean('connections.' + index + '.isCluster');
     convertBoolean('connections.' + index + '.clusterNoTlsValidation');
     convertNumbers('connections.' + index + '.dbIndex');
@@ -507,19 +519,19 @@ function validateConfig() {
     // check - port needs to be defined for "normal" redis, ignored for sentinel and cluster
     const sentinelsKey = 'connections.' + index + '.sentinels';
     const clustersKey = 'connections.' + index + '.clusters';
-    if (c.has(sentinelsKey) && c.get(sentinelsKey)) {
+    if (c.has(sentinelsKey) && c.get<unknown>(sentinelsKey)) {
       try {
-        c.util.setPath(c, sentinelsKey.split('.'), parseRedisServerList(sentinelsKey, c.get(sentinelsKey)));
+        c.util.setPath(c, sentinelsKey.split('.'), parseRedisServerList(sentinelsKey, c.get<unknown>(sentinelsKey)));
       } catch (e) {
-        hasError(e.message);
+        hasError(errorMessage(e));
       }
       const groupName = 'connections.' + index + '.sentinelName';
-      if (!c.has(groupName)) c.util.setPath(c, groupName.split('.'), c.get('redis.defaultSentinelGroup'));
-    } else if (c.has(clustersKey) && c.get(clustersKey)) {
+      if (!c.has(groupName)) c.util.setPath(c, groupName.split('.'), c.get<string>('redis.defaultSentinelGroup'));
+    } else if (c.has(clustersKey) && c.get<unknown>(clustersKey)) {
       try {
-        c.util.setPath(c, clustersKey.split('.'), parseRedisServerList(clustersKey, c.get(clustersKey)));
+        c.util.setPath(c, clustersKey.split('.'), parseRedisServerList(clustersKey, c.get<unknown>(clustersKey)));
       } catch (e) {
-        hasError(e.message);
+        hasError(errorMessage(e));
       }
     } else {
       convertNumbers('connections.' + index + '.port');
@@ -529,7 +541,7 @@ function validateConfig() {
     // special case tls, can either be a boolean or object or stringified JSON
     const tlsKey = 'connections.' + index + '.tls';
     if (c.has(tlsKey)) {
-      const tlsProp = c.get(tlsKey);
+      const tlsProp = c.get<unknown>(tlsKey);
       switch (typeof tlsProp) {
         case 'boolean':
           break;
@@ -542,7 +554,7 @@ function validateConfig() {
           if (tlsProp.startsWith('{')) {
             try {
               c.util.setPath(c, tlsKey.split('.'), JSON.parse(tlsProp));
-            } catch (e) {
+            } catch {
               hasError(
                 `Invalid type for key ${tlsKey}: must be either boolean or object with tls socket params or json parsable string`,
               );
@@ -556,7 +568,7 @@ function validateConfig() {
   }
 
   // check url prefix - must start with / and must not end with it (just remove it than for easier cases)
-  let urlPrefix = c.get('server.urlPrefix');
+  let urlPrefix = c.get<string>('server.urlPrefix');
   if (urlPrefix === '/' || urlPrefix === '//') {
     c.util.setPath(c, ['server', 'urlPrefix'], '');
     urlPrefix = '';
@@ -570,7 +582,7 @@ function validateConfig() {
   }
 
   // check url signin path - must not be empty and not start with slash
-  let signinPath = c.get('server.signinPath');
+  const signinPath = c.get<string>('server.signinPath');
   if (signinPath === '' || signinPath.startsWith('/')) {
     hasError(
       `Config key "server.signinPath" value must not be empty and not start with leading "/" (current: "${signinPath}")`,
@@ -579,8 +591,8 @@ function validateConfig() {
 
   // check optional list of jwt singing algorithms used for sso from external app - must be a list (or empty string for all)
   // a comma separated string is allowed too to be able to set more than one algorithm via environment variable
-  if (!Array.isArray(c.get('sso.jwtAlgorithms'))) {
-    const algorithms = String(c.get('sso.jwtAlgorithms'))
+  if (!Array.isArray(c.get<unknown>('sso.jwtAlgorithms'))) {
+    const algorithms = String(c.get<unknown>('sso.jwtAlgorithms'))
       .split(',')
       .map((alg) => alg.trim())
       .filter((alg) => alg);
@@ -591,11 +603,13 @@ function validateConfig() {
   }
 
   // check keys used to validate the signature of external SSO JWT tokens
-  if (c.get('sso.enabled')) {
+  if (c.get<boolean>('sso.enabled')) {
     convertNumbers('sso.jwksCacheMaxAge');
     validateNumbers('sso.jwksCacheMaxAge', true, 0, Number.MAX_VALUE);
 
-    const keySources = ['sso.jwtSharedSecret', 'sso.jwtPublicKey', 'sso.jwksUri'].filter((key) => !!c.get(key));
+    const keySources = ['sso.jwtSharedSecret', 'sso.jwtPublicKey', 'sso.jwksUri'].filter(
+      (key) => !!c.get<unknown>(key),
+    );
     if (keySources.length === 0) {
       hasError(
         'SSO login is enabled but no key to validate the JWT signature configured. Set one of the config keys "sso.jwtSharedSecret", "sso.jwtPublicKey" or "sso.jwksUri"',
@@ -607,7 +621,8 @@ function validateConfig() {
     } else if (keySources[0] !== 'sso.jwtSharedSecret') {
       // public keys must never be accepted for HMAC signatures - everybody knowing the public key
       // (it is public...) could use it as shared secret to sign tokens on his own
-      const algorithms = Array.isArray(c.get('sso.jwtAlgorithms')) ? c.get('sso.jwtAlgorithms') : [];
+      const configuredAlgorithms = c.get<unknown>('sso.jwtAlgorithms');
+      const algorithms: unknown[] = Array.isArray(configuredAlgorithms) ? configuredAlgorithms : [];
       const hmacAlgorithms = algorithms.filter((alg) => String(alg).toUpperCase().startsWith('HS'));
       if (algorithms.length === 0) {
         hasError(
@@ -620,9 +635,9 @@ function validateConfig() {
       }
     }
 
-    const jwksUri = c.get('sso.jwksUri');
+    const jwksUri = c.get<string>('sso.jwksUri');
     if (jwksUri) {
-      const uriError = ssoKeys.checkJwksUri(jwksUri, c.get('sso.jwksAllowInsecureHttp'));
+      const uriError = ssoKeys.checkJwksUri(jwksUri, c.get<boolean>('sso.jwksAllowInsecureHttp'));
       if (uriError) {
         hasError(`Config key "sso.jwksUri" - ${uriError}`);
       } else if (new URL(jwksUri).protocol === 'http:') {
@@ -631,19 +646,19 @@ function validateConfig() {
     }
 
     // load key here already to fail on startup and not on first login attempt
-    if (c.get('sso.jwtPublicKey')) {
+    if (c.get<string>('sso.jwtPublicKey')) {
       try {
-        ssoKeys.loadPublicKey(c.get('sso.jwtPublicKey'));
+        ssoKeys.loadPublicKey(c.get<string>('sso.jwtPublicKey'));
       } catch (e) {
         hasError(
-          `Config key "sso.jwtPublicKey" is neither a PEM encoded public key nor the name of a file containing one - ${e.message}`,
+          `Config key "sso.jwtPublicKey" is neither a PEM encoded public key nor the name of a file containing one - ${errorMessage(e)}`,
         );
       }
     }
   }
 
   // check if extra readonly commands is a list, warn and set to empty list if not (be safe here)
-  if (!Array.isArray(c.get('redis.extraAllowedReadOnlyCommands'))) {
+  if (!Array.isArray(c.get<unknown>('redis.extraAllowedReadOnlyCommands'))) {
     console.warn('Attention - config redis.extraAllowedReadOnlyCommands is not a list - ignoring value');
     c.util.setPath(c, ['redis', 'extraAllowedReadOnlyCommands'], []);
   }
@@ -658,11 +673,25 @@ function validateConfig() {
  *  This method checks if a string is given as input and returns this, otherwise
  *  the default value from config files is used
  *
- *  @param {string|null} sentinelName possible sentinel group name to use or null
- *  @return {string} default name from config for sentinel groups
+ *  @param sentinelName possible sentinel group name to use or null
+ *  @return default name from config for sentinel groups
  */
-function getRedisSentinelGroupName(sentinelName) {
-  return sentinelName || config.get('redis.defaultSentinelGroup');
+function getRedisSentinelGroupName(sentinelName?: string | null): string {
+  return sentinelName || config.get<string>('redis.defaultSentinelGroup');
+}
+
+/** "host:port" (port optional) as server address, the host in lower case */
+function parseServerAddress(text: string): ServerAddress {
+  const [host = '', port = ''] = text.trim().split(':');
+  return { host: host.toLowerCase(), port: parseInt(port) };
+}
+
+/** sorts by host (case-insensitive), then by port */
+function compareServerAddresses(a: ServerAddress, b: ServerAddress): number {
+  const hostA = a.host.toLowerCase();
+  const hostB = b.host.toLowerCase();
+  if (hostA !== hostB) return hostA < hostB ? -1 : 1;
+  return a.port - b.port;
 }
 
 /** Parse a string with redis sentinel servers and ports to an objects as needed
@@ -678,23 +707,18 @@ function getRedisSentinelGroupName(sentinelName) {
  *  The return value is a list with sentinel objects, e.g.: <code>{"host":"localhost", "port": 26379}</code>.
  *  The list is sorted (needed for easier comparison if this connection is already known)
  *
- *  @param {string} key configuration key
- *  @param {string} serversString string or list object to check for valid sentinel or cluster connection data
- *  @return {object} ioredis server list as used for Sentinel or Cluster connections
- *  @private
+ *  @param key configuration key
+ *  @param serversString string or list object to check for valid sentinel or cluster connection data
+ *  @return ioredis server list as used for Sentinel or Cluster connections
  */
-function parseRedisServerList(key, serversString) {
+function parseRedisServerList(key: string, serversString: unknown): ServerAddress[] {
   if (!serversString) return [];
 
   // convert array entries from string to object if needed
   if (Array.isArray(serversString)) {
-    serversString.forEach(function (entry, index) {
-      if (typeof entry === 'string') {
-        const tmp = entry.trim().split(':');
-        serversString[index] = { host: tmp[0].toLowerCase(), port: parseInt(tmp[1]) };
-      }
-    });
-    return serversString.sort((i1, i2) => i1.host.toLowerCase() > i2.host.toLowerCase() || i1.port - i2.port);
+    return (serversString as unknown[])
+      .map((entry) => (typeof entry === 'string' ? parseServerAddress(entry) : (entry as ServerAddress)))
+      .sort(compareServerAddresses);
   }
 
   if (typeof serversString !== 'string') {
@@ -704,36 +728,34 @@ function parseRedisServerList(key, serversString) {
   }
 
   try {
-    const servers = [];
+    const servers: ServerAddress[] = [];
     if (serversString.startsWith('[')) {
-      const obj = JSON.parse(serversString);
+      const obj = JSON.parse(serversString) as unknown[];
       obj.forEach(function (sentinel) {
-        if (typeof sentinel === 'object') servers.push(sentinel);
-        else {
-          const tmp = sentinel.trim().split(':');
-          servers.push({ host: tmp[0].toLowerCase(), port: parseInt(tmp[1]) });
-        }
+        if (typeof sentinel === 'object') servers.push(sentinel as ServerAddress);
+        // throws for entries that are neither objects nor strings
+        else servers.push(parseServerAddress(sentinel as string));
       });
     } else {
       // simple string, comma separated list of host:port
       const obj = serversString.split(',');
       obj.forEach(function (server) {
         if (server && server.trim()) {
-          const tmp = server.trim().split(':');
-          servers.push({ host: tmp[0].toLowerCase(), port: parseInt(tmp[1]) });
+          servers.push(parseServerAddress(server));
         }
       });
     }
-    return servers.sort((i1, i2) => i1.host.toLowerCase() > i2.host.toLowerCase() || i1.port - i2.port);
+    return servers.sort(compareServerAddresses);
   } catch (e) {
-    throw new Error(`Invalid type for key ${key}: Cannot parse redis server string - ${e.message}`);
+    throw new Error(`Invalid type for key ${key}: Cannot parse redis server string - ${errorMessage(e)}`, {
+      cause: e,
+    });
   }
 }
 
 export {
   distinct,
   decodeHTMLEntities,
-  encodeHTMLEntities,
   createRedisClient,
   hasDeprecatedConfig,
   getDeprecatedConfig,
@@ -741,7 +763,6 @@ export {
   deleteDeprecatedConfig,
   migrateDeprecatedConfig,
   saveConnections,
-  saveLocalConfig,
   deleteConfig,
   validateConfig,
   getRedisSentinelGroupName,
