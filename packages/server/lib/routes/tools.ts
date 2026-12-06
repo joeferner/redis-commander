@@ -89,13 +89,8 @@ export default function (): Router {
     }
   }
 
-  router.get('/export', _findConnection, function (req, res, next) {
-    exportData(req, res).catch(next);
-  });
-
-  router.post('/import', middlewares.checkReadOnlyMode, _findConnection, function (req, res, next) {
-    importData(req, res).catch(next);
-  });
+  router.get('/export', _findConnection, exportData);
+  router.post('/import', middlewares.checkReadOnlyMode, _findConnection, importData);
 
   /**
    * Export form.

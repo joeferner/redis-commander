@@ -3,7 +3,7 @@ import config from 'config';
 import * as connectionService from '../services/connections.js';
 import express, { type Request, type Response, type Router } from 'express';
 import type { ConnectionOptions } from 'tls';
-import { appLocals, asyncHandler, bodyOf } from '../express/middlewares.js';
+import { appLocals, bodyOf } from '../express/middlewares.js';
 import type { ConnectionConfig } from '../types.js';
 
 /** a text field of the body: strings as they are, numbers as string (JSON bodies), undefined otherwise */
@@ -35,10 +35,10 @@ export default function (): Router {
   const router = express.Router();
 
   router.get('/connections', getConnections);
-  router.post('/login', asyncHandler(postLogin));
-  router.post('/login/detectDb', asyncHandler(postLoginDetectDb));
+  router.post('/login', postLogin);
+  router.post('/login/detectDb', postLoginDetectDb);
   router.get('/config', getConfig);
-  router.post('/logout/:connectionId', asyncHandler(postLogout));
+  router.post('/logout/:connectionId', postLogout);
 
   function getConnections(req: Request, res: Response): void {
     res.json({
@@ -177,7 +177,8 @@ export default function (): Router {
   }
 
   async function postLogout(req: Request, res: Response): Promise<void> {
-    const connectionId = req.params['connectionId'] ?? '';
+    const param: unknown = req.params['connectionId'];
+    const connectionId = typeof param === 'string' ? param : '';
     const removed = await connectionService.removeConnection(appLocals(req.app).redisConnections, connectionId, (cfg) =>
       req.app.saveConfig(cfg),
     );

@@ -1,7 +1,6 @@
 import path from 'path';
 import express, { type NextFunction, type Request, type Response } from 'express';
 import * as myUtils from './util.js';
-import bodyParser from 'body-parser';
 import partials from 'express-partials';
 import jwt, { type Algorithm, type JwtPayload, type VerifyOptions } from 'jsonwebtoken';
 import * as ssoKeys from './ssoKeys.js';
@@ -216,23 +215,19 @@ export default function createApp(redisConnections: ConnectionWrapper): express.
 
   app.get(`${urlPrefix}/`, getIndexPage);
 
-  app.use(bodyParser.urlencoded({ extended: false, limit: config.get<string | number>('server.clientMaxBodySize') }));
-  app.use(bodyParser.json({ limit: config.get<string | number>('server.clientMaxBodySize') }));
+  app.use(express.urlencoded({ extended: false, limit: config.get<string | number>('server.clientMaxBodySize') }));
+  app.use(express.json({ limit: config.get<string | number>('server.clientMaxBodySize') }));
 
-  app.use(`${urlPrefix}/sso`, function (req, res, next) {
+  app.use(`${urlPrefix}/sso`, async function (req, res) {
     if (!(req.method === 'GET' || req.method === 'POST')) {
       res.status(415).end();
       return;
     }
-    signinSso(req, res, urlPrefix).catch(next);
+    await signinSso(req, res, urlPrefix);
   });
 
-  app.post(`${urlPrefix}/${locals.signinPath}`, function (req, res, next) {
-    signin(req, res).catch(next);
-  });
-  app.use(function (req, res, next) {
-    verifyAuthorizationToken(req, res, next).catch(next);
-  });
+  app.post(`${urlPrefix}/${locals.signinPath}`, signin);
+  app.use(verifyAuthorizationToken);
 
   routes(app, urlPrefix);
   return app;

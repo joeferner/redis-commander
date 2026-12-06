@@ -750,7 +750,15 @@ function startWebApp(): void {
   console.log('No Save: ' + config.get<boolean>('noSave'));
   const appInstance = app(redisConnections);
 
-  appInstance.listen(config.get<number>('server.port'), config.get<string>('server.address'), function () {
+  appInstance.listen(config.get<number>('server.port'), config.get<string>('server.address'), function (err) {
+    // Express 5 passes errors of the server (e.g. port in use) to this callback instead of throwing them
+    if (err) {
+      console.error(
+        `Cannot listen on ${config.get<string>('server.address')}:${config.get<number>('server.port')}`,
+        err,
+      );
+      process.exit(1);
+    }
     console.log(`listening on ${config.get<string>('server.address')}:${config.get<number>('server.port')}`);
 
     let msg = `access with browser at http://${browserAddress()}:${config.get<number>('server.port')}`;
