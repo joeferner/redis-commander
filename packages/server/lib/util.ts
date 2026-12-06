@@ -220,7 +220,7 @@ function createRedisClient(clientConfig: ConnectionConfig): RedisConnection {
   const redisOpts: RedisOptions = {
     //showFriendlyErrorStack: true,
     db: clientConfig.dbIndex,
-    username: clientConfig.username,
+    username: clientConfig.username ?? undefined,
     password: clientConfig.password,
     connectionName: clientConfig.connectionName || config.get<string>('redis.connectionName'),
     // resolve host names to IPv4 or IPv6 addresses (ioredis default is IPv4 only), applies to
@@ -758,6 +758,7 @@ function parseRedisServerList(key: string, serversString: unknown): ServerAddres
 
 export {
   distinct,
+  errorMessage,
   decodeHTMLEntities,
   createRedisClient,
   hasDeprecatedConfig,

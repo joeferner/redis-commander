@@ -25,7 +25,8 @@ export interface ConnectionConfig {
   /** unix socket */
   path?: string;
   dbIndex?: number;
-  username?: string;
+  /** null: no username (connections added in the web UI) */
+  username?: string | null;
   password?: string;
   connectionName?: string;
   /** do not reconnect after the connection is lost */
