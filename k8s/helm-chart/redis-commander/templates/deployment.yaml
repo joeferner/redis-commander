@@ -35,6 +35,9 @@ spec:
       {{- end }}
       securityContext:
         {{- toYaml .Values.podSecurityContext | nindent 8 }}
+      # no service env vars: a Service named "redis" would set REDIS_PORT=tcp://<ip>:6379, which redis commander
+      # reads as an additional connection (without password); Redis is found by its DNS name instead
+      enableServiceLinks: false
       containers:
         - name: {{ .Chart.Name }}
           securityContext:

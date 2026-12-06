@@ -19,9 +19,12 @@
 * config 3 → 5, yargs 17 → 18, bcryptjs 2 → 3, inflection 1 → 3; the unused `dateformat` dependency is removed (its script was loaded by the page but never called)
 
 * releases: the GitHub Release has the SBOM of the npm package attached (`redis-commander-<version>.cdx.json`, CycloneDX, runtime dependencies only), the Docker images have SBOM and provenance attestations; `sbom.json` is no longer committed
+* helm chart checks in CI: Helm 4, chart-testing 3.15, helm-docs 1.15, `kubeconform` instead of `kubeval` for Kubernetes 1.34 to 1.37 (`npm run helm-test`), the chart is installed on kind clusters with a Redis and checked (healthcheck, Redis connection, `helm test`); the published chart of a release is pulled from the OCI registry and the helm repo and checked; the chart is published with Helm 4
 
 #### Bugfixes
 * any web page visited could change data of a Redis Commander without http auth (e.g. run commands with a form posted to `/apiv2/exec`): requests changing data from other origins are rejected now (CSRF)
+* helm chart: the HorizontalPodAutoscaler had the CPU target twice and an empty memory target with `autoscaling.targetMemoryUtilizationPercentage`
+* helm chart: a Service named `redis` in the namespace added a second connection without password (Kubernetes service env var `REDIS_PORT=tcp://...`), the pod has `enableServiceLinks: false` now
 
 ## Version 0.11.0
 #### Upgrade notes

@@ -30,7 +30,7 @@ connections:
       - label: "redis-sentinel-service-y"
         sentinels: "20.20.12.11:26379"
         sentinelName: "mymaster"
-        dbIndex": 0
+        dbIndex: 0
       - label: "redis-server-service-xz"
         host: "19.94.12.11"
         port: "6379"
