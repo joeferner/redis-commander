@@ -1,6 +1,10 @@
 # Redis-Commander CHANGELOG
 
 ## Next Version
+#### Enhancements
+* the info of all servers (`/apiv2/server/info`) lists the connections in their order, no longer in the order their servers answered
+* an old style config file (`~/.redis-commander`) that cannot be read at startup is reported in the log instead of being ignored silently
+* the server code uses async/await instead of callbacks, the `async` dependency is removed
 
 ## Version 0.11.0
 #### Upgrade notes

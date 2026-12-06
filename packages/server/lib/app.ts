@@ -179,11 +179,9 @@ export default function createApp(redisConnections: ConnectionWrapper): express.
   if (!config.get<boolean>('noSave')) {
     app.saveConfig = myUtils.saveConnections;
   } else {
-    app.saveConfig = function (cfg, callback) {
-      callback(null);
-    };
+    app.saveConfig = () => Promise.resolve();
   }
-  app.logout = (connectionId, callback) => logout(redisConnections, connectionId, callback);
+  app.logout = (connectionId) => logout(redisConnections, connectionId);
 
   const locals: AppLocals = {
     layoutFilename: path.join(packageDir, 'web/views/layout.ejs'),
@@ -354,20 +352,15 @@ async function verifyAuthorizationToken(req: Request, res: Response, next: NextF
   next();
 }
 
-function logout(
-  redisConnections: ConnectionWrapper,
-  connectionId: string,
-  callback: (err: Error | null) => void,
-): void {
+function logout(redisConnections: ConnectionWrapper, connectionId: string): boolean {
   const list = redisConnections.getList();
   const index = list.findIndex((instance) => instance.options.connectionId === connectionId);
   if (index < 0) {
-    callback(new Error(`Could not remove connection ${connectionId}.`));
-    return;
+    return false;
   }
   const [connectionToClose] = list.splice(index, 1);
   connectionToClose?.quit().catch((err: unknown) => {
     console.error(`closing connection ${connectionId} failed`, err);
   });
-  callback(null);
+  return true;
 }

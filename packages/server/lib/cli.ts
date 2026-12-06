@@ -3,7 +3,7 @@
 import { spawn } from 'child_process';
 import fs from 'fs';
 import type { ConnectionOptions } from 'tls';
-import { Redis, type Callback } from 'ioredis';
+import { Redis } from 'ioredis';
 import isEqual from 'lodash.isequal';
 import opener from 'opener';
 import yargs from 'yargs';
@@ -365,35 +365,12 @@ let startServer = true;
 
 if (args['migrate-config']) {
   startServer = false;
-  myUtils.migrateDeprecatedConfig(function () {
-    process.exit();
-  });
+  void myUtils.migrateDeprecatedConfig().then(() => process.exit());
 }
 
 if (args['clear-config']) {
   startServer = false;
-  myUtils.deleteDeprecatedConfig(function (err) {
-    if (err) {
-      console.log('Failed to delete existing deprecated config file.');
-    }
-  });
-  myUtils.deleteConfig('local', function (err) {
-    if (err) {
-      console.log('Failed to delete existing local.json config file.');
-    }
-    myUtils.deleteConfig('connections', function (err2) {
-      if (err2) {
-        console.log('Failed to delete existing local-<hostname>.json config file.');
-      }
-
-      // now restart app to reload config files and reapply env vars and cli params
-      const processArgs = process.argv.slice(1);
-      processArgs.splice(processArgs.indexOf('--clear-config'), 1);
-      const subprocess = spawn(process.argv[0] ?? process.execPath, processArgs, { detached: true });
-      subprocess.unref();
-      process.exit();
-    });
-  });
+  void clearConfig();
 }
 
 if (args['test']) {
@@ -419,18 +396,28 @@ if (startServer) {
     console.log('  Please delete file or migrate to new format calling app with "--migrate-config" parameter');
     console.log('==================================================================================================');
 
-    myUtils.getDeprecatedConfig(function (err, oldConfig) {
-      // old config only contains some ui parameters or connection definitions
-      config.ui = config.util.extendDeep(config.ui, oldConfig?.ui) as MutableConfig['ui'];
-      if (Array.isArray(oldConfig?.connections) && oldConfig.connections.length > 0) {
-        (oldConfig.connections as ConnectionConfig[]).forEach(function (cfg) {
-          if (!connectionWrapper.containsConnection(config.connections, cfg)) {
-            config.connections.push(cfg);
-          }
-        });
-      }
-      startAllConnections();
-    });
+    myUtils
+      .getDeprecatedConfig()
+      .catch((err: unknown) => {
+        console.log('Failed to read the old style configuration file: ' + myUtils.errorMessage(err));
+        return undefined;
+      })
+      .then((oldConfig) => {
+        // old config only contains some ui parameters or connection definitions
+        config.ui = config.util.extendDeep(config.ui, oldConfig?.ui) as MutableConfig['ui'];
+        if (Array.isArray(oldConfig?.connections) && oldConfig.connections.length > 0) {
+          (oldConfig.connections as ConnectionConfig[]).forEach(function (cfg) {
+            if (!connectionWrapper.containsConnection(config.connections, cfg)) {
+              config.connections.push(cfg);
+            }
+          });
+        }
+        startAllConnections();
+      })
+      .catch((err: unknown) => {
+        console.error(err);
+        process.exit(2);
+      });
   } else {
     startAllConnections();
   }
@@ -614,30 +601,42 @@ function createConnectionObjectFromArgs(argList: Args): ConnectionConfig | null 
   return connObj;
 }
 
-/** the callback of keys(), or resolve and reject of the promise keys() returns */
-type KeysCallback = Callback<string[]> | { resolve: (keys: string[]) => void; reject: (err: Error) => void };
+/** deletes the config files written by redis commander and restarts the app (--clear-config) */
+async function clearConfig(): Promise<void> {
+  await myUtils.deleteDeprecatedConfig().catch(() => {
+    console.log('Failed to delete existing deprecated config file.');
+  });
+  await myUtils.deleteConfig('local').catch(() => {
+    console.log('Failed to delete existing local.json config file.');
+  });
+  await myUtils.deleteConfig('connections').catch(() => {
+    console.log('Failed to delete existing local-<hostname>.json config file.');
+  });
+
+  // now restart app to reload config files and reapply env vars and cli params
+  const processArgs = process.argv.slice(1);
+  processArgs.splice(processArgs.indexOf('--clear-config'), 1);
+  const subprocess = spawn(process.argv[0] ?? process.execPath, processArgs, { detached: true });
+  subprocess.unref();
+  process.exit();
+}
 
 /** keys() of ioredis replaced with SCAN (config redis.useScan): all keys matching the pattern */
-function scanKeys(redis: Redis, pattern: string, cb: KeysCallback): void {
+async function scanKeys(redis: Redis, pattern: string): Promise<string[]> {
   let keys: string[] = [];
-
-  const scanCB = function (err?: Error | null, res?: [cursor: string, elements: string[]]): void {
-    if (err || !res) {
-      const error = err ?? new Error('no SCAN result');
-      if (typeof cb === 'function') cb(error);
-      else cb.reject(error);
-      return;
-    }
-    const [cursor, curKeys] = res;
+  let cursor = '0';
+  do {
+    const [nextCursor, curKeys] = await redis.scan(
+      cursor,
+      'MATCH',
+      pattern,
+      'COUNT',
+      config.get<number>('redis.scanCount'),
+    );
     keys = keys.concat(curKeys);
-    if (Number(cursor) === 0) {
-      if (typeof cb === 'function') cb(null, keys);
-      else cb.resolve(keys);
-    } else {
-      void redis.scan(cursor, 'MATCH', pattern, 'COUNT', config.get<number>('redis.scanCount'), scanCB);
-    }
-  };
-  void redis.scan(0, 'MATCH', pattern, 'COUNT', config.get<number>('redis.scanCount'), scanCB);
+    cursor = nextCursor;
+  } while (Number(cursor) !== 0);
+  return keys;
 }
 
 /** function to start all confugred connections from config and command line
@@ -666,14 +665,8 @@ function startAllConnections(): void {
   if (config.get<boolean>('redis.useScan')) {
     console.log('Using scan instead of keys');
     Object.defineProperty(Redis.prototype, 'keys', {
-      value: function (this: Redis, pattern: string, cb?: Callback<string[]>): Promise<string[]> | undefined {
-        if (!cb) {
-          return new Promise<string[]>((resolve, reject) => {
-            scanKeys(this, pattern, { resolve, reject });
-          });
-        }
-        scanKeys(this, pattern, cb);
-        return undefined;
+      value: function (this: Redis, pattern: string): Promise<string[]> {
+        return scanKeys(this, pattern);
       },
     });
   }
@@ -704,11 +697,9 @@ function startAllConnections(): void {
     }
 
     if (configChanged && !config.get<boolean>('noSave')) {
-      myUtils.saveConnections(config, function (err) {
-        if (err) {
-          console.log('Problem saving connection config.');
-          console.error(err);
-        }
+      myUtils.saveConnections(config).catch((err: unknown) => {
+        console.log('Problem saving connection config.');
+        console.error(err);
       });
     }
   } else if (config.connections.length === 0) {

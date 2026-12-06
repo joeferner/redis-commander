@@ -3,7 +3,7 @@ import config from 'config';
 import * as connectionWrapper from '../connections.js';
 import express, { type NextFunction, type Request, type Response, type Router } from 'express';
 import type { ConnectionOptions } from 'tls';
-import { appLocals, bodyOf } from '../express/middlewares.js';
+import { appLocals, asyncHandler, bodyOf } from '../express/middlewares.js';
 import type { ConfigWithConnections, ConnectionConfig, RedisConnection } from '../types.js';
 
 /** the config object, the connections in it can be changed (ALLOW_CONFIG_MUTATIONS, see lib/cli.ts) */
@@ -38,10 +38,10 @@ export default function (): Router {
   const router = express.Router();
 
   router.get('/connections', getConnections);
-  router.post('/login', postLogin);
+  router.post('/login', asyncHandler(postLogin));
   router.post('/login/detectDb', postLoginDetectDb);
   router.get('/config', getConfig);
-  router.post('/logout/:connectionId', postLogout);
+  router.post('/logout/:connectionId', asyncHandler(postLogout));
 
   function getConnections(req: Request, res: Response): void {
     res.json({
@@ -128,7 +128,7 @@ export default function (): Router {
     return newConnection;
   }
 
-  function postLogin(req: Request, res: Response, next: NextFunction): void {
+  async function postLogin(req: Request, res: Response): Promise<void> {
     const redisConnections = appLocals(req.app).redisConnections;
     // first check if this connection is already known & active - do not create duplicate connections
     let newConnection: ConnectionConfig;
@@ -159,41 +159,32 @@ export default function (): Router {
       console.log('connecting... ', newConnection.host, newConnection.port);
     }
     const client = myUtils.createRedisClient(newConnection);
-    let answered = false;
-    redisConnections.setUpConnection(
-      client,
-      // called on connection errors (ECONNRESET, AUTH failed etc.), used to inform frontend about it
-      function (err) {
-        // errors after the login was answered: ioredis reconnects by itself
-        if (answered) return;
-        answered = true;
-        console.log('Invalid Login: ' + String(err));
-        // stop reconnecting, this client is not added to the list of connections
-        client.disconnect();
-        res.json({
-          ok: false,
-          message: 'invalid login: ' + (err.message ? err.message : JSON.stringify(err)),
-        });
-      },
-      // called if connection was successful, add connection to our lists and configs and send back success to client
-      function () {
-        if (answered) return;
-        answered = true;
-        // add to in-memory connection list
-        redisConnections.push(client);
-        // written config and current in-memory config may differ
-        if (!connectionWrapper.containsConnection(config.get<ConnectionConfig[]>('connections'), newConnection)) {
-          configWithConnections.connections.push(newConnection);
-        }
-        req.app.saveConfig(configWithConnections, function (errSave) {
-          if (errSave) {
-            next(errSave);
-            return;
-          }
-          res.json({ ok: true });
-        });
-      },
-    );
+    try {
+      await new Promise<void>((resolve, reject) => {
+        // reject: called on connection errors (ECONNRESET, AUTH failed etc.), used to inform frontend about it,
+        // errors after the login was answered are ignored, ioredis reconnects by itself
+        redisConnections.setUpConnection(client, reject, resolve);
+      });
+    } catch (e) {
+      const err = e as Error;
+      console.log('Invalid Login: ' + String(err));
+      // stop reconnecting, this client is not added to the list of connections
+      client.disconnect();
+      res.json({
+        ok: false,
+        message: 'invalid login: ' + (err.message ? err.message : JSON.stringify(err)),
+      });
+      return;
+    }
+
+    // connection was successful, add connection to our lists and configs and send back success to client
+    redisConnections.push(client);
+    // written config and current in-memory config may differ
+    if (!connectionWrapper.containsConnection(config.get<ConnectionConfig[]>('connections'), newConnection)) {
+      configWithConnections.connections.push(newConnection);
+    }
+    await req.app.saveConfig(configWithConnections);
+    res.json({ ok: true });
   }
 
   /** the host shown for a connection: socket path, first sentinel or cluster node, or the host */
@@ -255,55 +246,7 @@ export default function (): Router {
       });
     });
     client.on('ready', function () {
-      Promise.allSettled([client.call('info', 'keyspace'), client.call('config', 'get', 'databases')])
-        .then((promises) => {
-          let dbMax = 16;
-          // check which key-spaces aka dbs are holding keys right now
-          if (promises[0].status === 'rejected') {
-            const reason = promises[0].reason as Error | undefined;
-            console.log(
-              'Error calling "info" command to get all databases used.',
-              reason ? reason.message : 'unknown error',
-            );
-            res.json({
-              ok: false,
-              message: reason ? reason.message : 'Error calling "info" command to get all databases used.',
-            });
-            return;
-          }
-          const dbLines = String(promises[0].value)
-            .split('\n')
-            .filter(function (line) {
-              return line.trim().match(/^db\d+:/);
-            })
-            .map(function (line) {
-              const parts = line.trim().split(':');
-              return {
-                dbIndex: (parts[0] ?? '').substring(2),
-                keys: parts[1],
-              };
-            });
-          // check number of max dbs allowed (config get databases), defaults to 16
-          if (promises[1].status === 'rejected') {
-            // ignore errors, often command not allowed for security n stuff
-            console.info(
-              'Cannot query max number of databases allowed, use default 16 instead: ',
-              (promises[1].reason as Error | undefined)?.message,
-            );
-          } else {
-            const value = promises[1].value;
-            dbMax = Array.isArray(value) ? parseInt(String(value[1])) : 16;
-          }
-
-          res.json({
-            ok: true,
-            server: `${client.options.type} ${hostOf(client)}`,
-            dbs: {
-              used: dbLines,
-              max: dbMax,
-            },
-          });
-        })
+      sendDatabases(client, res)
         .finally(() => {
           disconnectClient(client);
         })
@@ -311,35 +254,79 @@ export default function (): Router {
     });
   }
 
-  function postLogout(req: Request, res: Response, next: NextFunction): void {
-    const connectionId = req.params['connectionId'] ?? '';
-    req.app.logout(connectionId, function (err) {
-      if (err) {
-        res.status(404).end(err.message);
-        return;
-      }
-      const connections = config.get<ConnectionConfig[]>('connections');
-      const index = connections.findIndex((connection) => connection.connectionId === connectionId);
-      if (index < 0) {
-        console.log(
-          'postLogout - removeConnectionFromDefaults',
-          'Could not remove ' + connectionId + ' from default connections.',
-        );
-        res.send('OK');
-        return;
-      }
-      connections.splice(index, 1);
-      configWithConnections.connections = connections;
-      req.app.saveConfig(configWithConnections, function (errSave) {
-        if (errSave) {
-          next(errSave);
-          return;
-        }
-        if (!res.headersSent) {
-          res.send('OK');
-        }
+  /** answers with the databases used and the number of databases of the server */
+  async function sendDatabases(client: RedisConnection, res: Response): Promise<void> {
+    const [keyspace, databases] = await Promise.allSettled([
+      client.call('info', 'keyspace'),
+      client.call('config', 'get', 'databases'),
+    ]);
+    let dbMax = 16;
+    // check which key-spaces aka dbs are holding keys right now
+    if (keyspace.status === 'rejected') {
+      const reason = keyspace.reason as Error | undefined;
+      console.log('Error calling "info" command to get all databases used.', reason ? reason.message : 'unknown error');
+      res.json({
+        ok: false,
+        message: reason ? reason.message : 'Error calling "info" command to get all databases used.',
       });
+      return;
+    }
+    const dbLines = String(keyspace.value)
+      .split('\n')
+      .filter(function (line) {
+        return line.trim().match(/^db\d+:/);
+      })
+      .map(function (line) {
+        const parts = line.trim().split(':');
+        return {
+          dbIndex: (parts[0] ?? '').substring(2),
+          keys: parts[1],
+        };
+      });
+    // check number of max dbs allowed (config get databases), defaults to 16
+    if (databases.status === 'rejected') {
+      // ignore errors, often command not allowed for security n stuff
+      console.info(
+        'Cannot query max number of databases allowed, use default 16 instead: ',
+        (databases.reason as Error | undefined)?.message,
+      );
+    } else {
+      const value = databases.value;
+      dbMax = Array.isArray(value) ? parseInt(String(value[1])) : 16;
+    }
+
+    res.json({
+      ok: true,
+      server: `${client.options.type} ${hostOf(client)}`,
+      dbs: {
+        used: dbLines,
+        max: dbMax,
+      },
     });
+  }
+
+  async function postLogout(req: Request, res: Response): Promise<void> {
+    const connectionId = req.params['connectionId'] ?? '';
+    if (!req.app.logout(connectionId)) {
+      res.status(404).end(`Could not remove connection ${connectionId}.`);
+      return;
+    }
+    const connections = config.get<ConnectionConfig[]>('connections');
+    const index = connections.findIndex((connection) => connection.connectionId === connectionId);
+    if (index < 0) {
+      console.log(
+        'postLogout - removeConnectionFromDefaults',
+        'Could not remove ' + connectionId + ' from default connections.',
+      );
+      res.send('OK');
+      return;
+    }
+    connections.splice(index, 1);
+    configWithConnections.connections = connections;
+    await req.app.saveConfig(configWithConnections);
+    if (!res.headersSent) {
+      res.send('OK');
+    }
   }
 
   return router;
