@@ -45,6 +45,7 @@ describe('security', function () {
         expect(csp).to.include("base-uri 'self'");
         expect(csp).to.include("frame-ancestors 'self'");
         expect(csp).to.include('frame-src https://redis.io');
+        expect(csp).to.include("worker-src 'self' blob:");
         expect(res.headers.get('x-content-type-options')).to.equal('nosniff');
         expect(res.headers.get('referrer-policy')).to.equal('same-origin');
         expect(res.headers.get('cross-origin-opener-policy')).to.equal('same-origin');

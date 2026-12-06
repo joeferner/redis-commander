@@ -6,7 +6,8 @@ import type { NextFunction, Request, RequestHandler, Response } from 'express';
  *  The current UI needs 'unsafe-inline' (inline scripts, event handler attributes and styles of the EJS
  *  templates) and 'unsafe-eval' (ejs compiles its templates in the browser with new Function()). The policy
  *  still keeps scripts, styles and requests on the own origin, blocks plugins and <base> injection, and
- *  allows the redis.io command reference in the iframe of the CLI help only.
+ *  allows the redis.io command reference in the iframe of the CLI help only. Web workers may be created
+ *  from blob: urls (jstree), only scripts already running in the page can create them.
  *
  *  @param frameAncestors value of the frame-ancestors directive: who may show redis commander in a frame
  */
@@ -18,6 +19,8 @@ function contentSecurityPolicy(frameAncestors: string): string {
     "img-src 'self' data:",
     "font-src 'self'",
     "connect-src 'self'",
+    // jstree parses the tree data in a web worker created from a blob: url
+    "worker-src 'self' blob:",
     'frame-src https://redis.io',
     "object-src 'none'",
     "base-uri 'self'",
