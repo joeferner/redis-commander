@@ -1,0 +1,5 @@
+{
+  // builds all TypeScript packages in dependency order: npx tsc -b
+  "files": [],
+  "references": [{ "path": "packages/shared" }]
+}

@@ -10,6 +10,8 @@ export default [
       'tmp/',
       'test-results/',
       'playwright-report/',
+      // TypeScript build output
+      'packages/shared/dist/',
       // vendored third-party code and the generated browser bundle
       'packages/server/web/static/bootstrap/',
       'packages/server/web/static/scripts/jquery-*.js',

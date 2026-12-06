@@ -441,8 +441,11 @@ To use the stock Node.js image builder do the following.
 
 The repository is an npm workspace. The published npm package `redis-commander` is
 `packages/server` (server, the current web UI in `web/`, config and the server tests); the root holds
-the shared tooling (ESLint, Prettier, Playwright), the e2e tests, Docker and Helm files and the docs.
-Run all `npm` commands from the root, they run the scripts of the package.
+the shared tooling (ESLint, Prettier, Playwright, TypeScript), the e2e tests, Docker and Helm files
+and the docs. `packages/shared` (TypeScript) holds code for both the server and the web client; it
+may only use the JavaScript standard library, no Node.js or browser APIs. Run all `npm` commands
+from the root, they run the scripts of the packages; `npm run build` builds the TypeScript packages
+(`npx tsc -b`) and the browser bundle.
 
 In dev mode the server restarts automatically when files in `packages/server/lib/`, `bin/` or
 `config/` change. Frontend files (`packages/server/web/static/`) and server views
