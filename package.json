@@ -13,7 +13,7 @@
     "packages/server"
   ],
   "devDependencies": {
-    "@cyclonedx/bom": "^4.1.0",
+    "@cyclonedx/bom": "^4.1.6",
     "@eslint/js": "^10.0.1",
     "@playwright/test": "1.65.2",
     "eslint": "^10.16.0",
