@@ -11,6 +11,9 @@ import { KeyRef, ProblemDetails, RedisValue } from '../build/lib/api/schemas/ind
 import { startApp } from './helpers/app.js';
 import { closeTestRedis } from './helpers/redis.js';
 
+/** auth options of an app without http auth */
+const NO_AUTH = { disabled: true, headerName: 'Authorization', jwtSecret: 'unused' };
+
 const { version } = JSON.parse(fs.readFileSync(path.join(import.meta.dirname, '..', 'package.json'), 'utf8'));
 
 /** expects a RFC 9457 Problem Details response */
@@ -194,7 +197,7 @@ describe('API v3', function () {
     Route('test')(BrokenController);
 
     it('a response not matching its schema is a plain 500, the details are logged and not sent', async function () {
-      const api = createApi('1.0.0', '');
+      const api = createApi('1.0.0', '', NO_AUTH);
       api.group('/api/v3', (v3) => v3.register(new BrokenController()));
       const testApp = express();
       mountApi(testApp, api, '');
@@ -231,7 +234,7 @@ describe('API v3', function () {
     let baseUrl;
 
     beforeAll(async function () {
-      const api = createApi('1.0.0', '');
+      const api = createApi('1.0.0', '', NO_AUTH);
       api.group('/api/v3', (v3) => v3.register(new ValueController()));
       const testApp = express();
       testApp.use(express.json());
