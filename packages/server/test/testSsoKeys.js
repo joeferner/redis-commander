@@ -325,7 +325,7 @@ describe('Test SSO configuration validation', function () {
     console.error = (msg) => messages.push(msg);
     try {
       myUtil.validateConfig();
-    } catch (e) {
+    } catch {
       return messages.join('\n');
     } finally {
       console.error = origError;

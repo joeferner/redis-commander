@@ -65,9 +65,9 @@ export default [
     languageOptions: { globals: { BinaryView: 'readonly' } }, // web/static/scripts/binaryView.js
   },
   {
-    // Code-quality findings in existing code are warnings until the TypeScript conversion
-    // (Phase 2) and the React rewrite (Phase 5) replace that code. New errors still fail CI.
-    files: ['**/*.js', '**/*.cjs'],
+    // Code-quality findings in the legacy browser scripts are warnings until the React rewrite
+    // (Phase 5) replaces them. Everywhere else (server, tests, tooling) these rules are errors.
+    files: ['packages/server/web/static/scripts/*.js'],
     rules: {
       'no-unused-vars': 'warn',
       'no-useless-assignment': 'warn',
