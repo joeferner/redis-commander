@@ -1,17 +1,26 @@
-import inflection from 'inflection';
+// Legacy API (/apiv1, /apiv2): request parsing and the response formats of the old UI. The Redis work
+// is done by the services in lib/services. Quirks of these routes the old UI depends on stay here, not
+// in the services: HTML entities in values are decoded, the value REDISCOMMANDERTOMBSTONE deletes,
+// stream entries show only their first field.
 import * as myutil from '../util.js';
 import config from 'config';
 import express, { type Application, type NextFunction, type Request, type Response, type Router } from 'express';
-import { Cluster, type Redis } from 'ioredis';
-import { splitCommandLine } from '@redis-commander/shared';
 import * as middlewares from '../express/middlewares.js';
 import { asyncHandler } from '../express/middlewares.js';
-import { redisOptionsOf } from '../connections.js';
 import type { RedisConnection } from '../types.js';
+import * as execService from '../services/exec.js';
+import * as hashService from '../services/hash.js';
+import * as keyService from '../services/keys.js';
+import * as listService from '../services/list.js';
+import * as rejsonService from '../services/rejson.js';
+import * as serverService from '../services/server.js';
+import * as setService from '../services/set.js';
+import * as streamService from '../services/stream.js';
+import * as stringService from '../services/string.js';
+import * as zsetService from '../services/zset.js';
 
+/** a value of an edit route meaning: delete the element */
 const tombStone = 'REDISCOMMANDERTOMBSTONE';
-
-import * as redisCoreCmds from '../redisCommands/redisCore.js';
 
 // Simple RegEx to decide if String or Binary, test for first control characters
 // ref for possible groups https://github.com/slevithan/xregexp/blob/master/tools/output/categories.js
@@ -19,25 +28,10 @@ import * as redisCoreCmds from '../redisCommands/redisCore.js';
 // eslint-disable-next-line no-control-regex -- matching control characters is the purpose
 const ControlCharRegEx = new RegExp('[\0-\x08\x0B\x0C\x0E-\x1F\x7F]');
 
+/** number of elements of lists, sorted sets and streams per page */
+const PAGE_SIZE = 20;
+
 let rootPattern: string;
-
-/** a line of "info" or "cluster info" */
-interface InfoEntry {
-  key: string;
-  value: string;
-}
-
-/** answer of /server/info for one connection */
-interface ServerInfo {
-  label: string | undefined;
-  host: string | undefined;
-  port: number | undefined;
-  db: number | undefined;
-  connectionId: string;
-  info?: InfoEntry[];
-  disabled?: boolean;
-  error?: string;
-}
 
 /** a node of the key tree (jstree) */
 interface KeyTreeNode {
@@ -45,13 +39,10 @@ interface KeyTreeNode {
   text: string;
   count: number;
   keyName: string;
-  fullKey?: string;
   children?: boolean;
   rel?: string;
   state?: { opened: boolean };
 }
-
-type HashFields = Record<string, string | null>;
 
 export default function (app: Application): { apiv1: Router; apiv2: Router } {
   rootPattern = middlewares.appLocals(app).rootPattern;
@@ -168,16 +159,6 @@ function param(req: Request, name: string): string {
   return req.params[name] ?? '';
 }
 
-/** awaits a redis command, a failure is logged with the given name before it is passed on */
-async function logged<T>(name: string, command: Promise<T>): Promise<T> {
-  try {
-    return await command;
-  } catch (err) {
-    console.error(name, err);
-    throw err;
-  }
-}
-
 function notImplemented(req: Request, res: Response): void {
   res.status(501).send('ERROR: function not implemented');
 }
@@ -220,10 +201,10 @@ async function getServerInfo(req: Request, res: Response, next: NextFunction): P
   const redisConnections = middlewares.appLocals(req.app).redisConnections;
   if (connection) {
     // only one server requested
-    res.json({ data: [await serverInfo(connection)] });
+    res.json({ data: [await serverService.getServerInfo(connection)] });
   } else if (redisConnections.getList().length > 0) {
     // info of all servers, a server not available is marked as disabled
-    res.json({ data: await Promise.all(redisConnections.getList().map(serverInfo)) });
+    res.json({ data: await Promise.all(redisConnections.getList().map(serverService.getServerInfo)) });
   } else {
     next('No redis connections');
   }
@@ -241,10 +222,9 @@ async function getClusterNodes(req: Request, res: Response, next: NextFunction):
     next('No redis connections');
     return;
   }
-  // only one server requested
   let nodeInfo;
   try {
-    nodeInfo = await clusterNodes(connection);
+    nodeInfo = await serverService.getClusterNodes(connection);
   } catch (err) {
     console.error(`Error checking cluster info for a connection: ${connectionId} - ${JSON.stringify(err)}`);
     res.json({ error: 'error reading cluster node info from server' });
@@ -253,169 +233,23 @@ async function getClusterNodes(req: Request, res: Response, next: NextFunction):
   res.json({ data: nodeInfo });
 }
 
-/** "key:value" lines of "info" and "cluster info", empty lines skipped if skipEmpty is set */
-function parseInfoLine(line: string): InfoEntry {
-  const parts = line.trim().split(':');
-  return {
-    key: inflection.humanize(parts[0] ?? ''),
-    value: parts.slice(1).join(':'),
-  };
-}
-
-/** the output of "info" (and "cluster info" for clusters) of the connection, never throws: if the
- *  server cannot be queried the info is marked as disabled */
-async function serverInfo(redisConnection: RedisConnection): Promise<ServerInfo> {
-  const redisOpt = redisOptionsOf(redisConnection);
-  const connectionInfo: ServerInfo = {
-    label: redisConnection.label,
-    host: redisOpt.host,
-    port: redisOpt.port,
-    db: redisConnection.options.db,
-    connectionId: redisConnection.options.connectionId,
-  };
-
-  // info() function does not return as long this is in connecting state
-  if (redisConnection.status !== 'ready') {
-    return { ...connectionInfo, disabled: true, error: 'Status: ' + redisConnection.status };
-  }
-
-  try {
-    let isCluster = false;
-    const info = await redisConnection.info();
-    const infoEntries = info.split('\n').map(function (line) {
-      const parts = line.trim().split(':');
-      if (parts[0] === 'cluster_enabled' && parts[1] === '1') isCluster = true;
-      return parseInfoLine(line);
-    });
-    connectionInfo.info = infoEntries;
-
-    if (isCluster) {
-      try {
-        const clusterInfo = await redisConnection.cluster('INFO');
-        const infos = clusterInfo
-          .split('\n')
-          .filter((line) => line.trim())
-          .map((line) => parseInfoLine(line));
-        const clusterInfoIdx = infoEntries.findIndex((ci) => ci.key === 'Cluster enabled');
-        infoEntries.splice(clusterInfoIdx + 1, 0, ...infos);
-      } catch (errCI) {
-        // catch this here to return normal "info" output at least
-        console.warn(`Error calling "cluster info" on cluster connection ${connectionInfo.connectionId}`, errCI);
-      }
-    }
-  } catch (errInfo) {
-    console.error('getServerInfo', errInfo);
-    console.error(
-      'Error checking info for a connection: ' + connectionInfo.connectionId + ' - ' + JSON.stringify(errInfo),
-    );
-    connectionInfo.error = myutil.errorMessage(errInfo);
-    // add if basic info is available, mark as unavailable
-    connectionInfo.disabled = true;
-  }
-  return connectionInfo;
-}
-
-/** a node of the output of "cluster nodes" */
-interface ClusterNode {
-  id: string | undefined;
-  node: string | undefined;
-  hostname: string;
-  aux: string;
-  flags: string | undefined;
-  primaryMaster: string | undefined;
-  pingSent: string | undefined;
-  pongReceived: string | undefined;
-  configEpoch: string | undefined;
-  linkState: string | undefined;
-  slots: string;
-}
-
-async function clusterNodes(redisConnection: RedisConnection): Promise<ClusterNode[]> {
-  const cn = await logged('clusterNodes', redisConnection.cluster('NODES'));
-  return String(cn)
-    .split('\n')
-    .map((line): ClusterNode => {
-      const fields = line.trim().split(' ');
-      return {
-        id: fields.shift(),
-        node: fields.shift(),
-        hostname: '',
-        aux: '',
-        flags: fields.shift(),
-        primaryMaster: fields.shift(),
-        pingSent: fields.shift(),
-        pongReceived: fields.shift(),
-        configEpoch: fields.shift(),
-        linkState: fields.shift(),
-        slots: fields.join(' '),
-      };
-    })
-    .filter((n) => n.node !== undefined);
-}
-
 // this needs special handling for read-only mode. Must check all commands and classify
 // if command to view or manipulate data...
 async function postExec(req: Request, res: Response): Promise<void> {
   const cmd = middlewares.bodyOf(req)['cmd'];
-  const connection = connectionOf(res);
   if (typeof cmd !== 'string' || cmd.trim() === '') {
     res.status(400).json({ data: 'ERROR: Missing command, expected parameter "cmd"' });
     return;
   }
-  const parts = splitCommandLine(cmd.trim());
-  const commandName = (parts[0] ?? '').toLowerCase();
-
-  // must be in our white list to be allowed in read only mode
-  if (middlewares.appLocals(req.app).redisReadOnly) {
-    if (!isReadOnlyCommand(commandName, connection)) {
-      res.json({ data: 'ERROR: Command not read-only' });
-      return;
-    }
-  }
-
-  // block MULTI command as long as no support implemented. breaks too many things currently
-  // same for MONITOR (#424)
-  if (commandName === 'multi' || commandName === 'monitor') {
-    res.json({ data: `ERROR: Command ${commandName} not supported via web cli` });
-    return;
-  }
-
-  // check if command is valid is done by ioredis if called with
-  // 'connection.call(command, ...)', an unknown command rejects the promise
-  // but throws Error if called via 'connection[commandName].apply(connection, ...)'
   let results;
   try {
-    results = await connection.call(commandName, parts.slice(1));
+    results = await execService.runCommand(connectionOf(res), cmd, middlewares.appLocals(req.app).redisReadOnly);
   } catch (err) {
-    res.json({ data: myutil.errorMessage(err) });
+    const message = myutil.errorMessage(err);
+    res.json({ data: err instanceof execService.CommandRefusedError ? `ERROR: ${message}` : message });
     return;
   }
   res.json({ data: results });
-}
-
-/** check if given command is a read-only command for the connection.
- *  If server supports listing all commands this list includes all commands the server
- *  understands (also plugin commands). If server does not support "command" commando
- *  this check is done again a hardcoded list of read-only commands, therefore may miss
- *  some legit commands for newer servers or servers with extra plugins enabled.
- *
- *  @param command command name in lower case to check
- *  @param connection active redis connection object with optional additional command list attached
- *  @return true if command does not modify state of server
- */
-function isReadOnlyCommand(command: string, connection: RedisConnection): boolean {
-  // check dynamic command list for this connection if available
-  const commandList = connection.options.commandList;
-  if (commandList && commandList.ro.length > 0) {
-    return commandList.ro.some((cmd) => cmd === command);
-  } else {
-    // fallback hardcoded list
-    const commandUpper = command.toUpperCase();
-    const commandSpace = commandUpper + ' ';
-    return redisCoreCmds.readCmds.some(function (roCmd) {
-      return roCmd === commandUpper || roCmd.startsWith(commandSpace);
-    });
-  }
 }
 
 /** this method returns a list with a list of active redis commands that can be sent
@@ -426,18 +260,14 @@ function isReadOnlyCommand(command: string, connection: RedisConnection): boolea
  *  @param res express response object
  */
 function getRedisCommands(req: Request, res: Response): void {
-  if (middlewares.appLocals(req.app).redisReadOnly) {
-    res.json({ data: redisCoreCmds.readCmds });
-  } else {
-    res.json({ data: [...redisCoreCmds.readCmds, ...redisCoreCmds.writeCmds] });
-  }
+  res.json({ data: execService.commandNames(middlewares.appLocals(req.app).redisReadOnly) });
 }
 
 async function getKeyDetails(req: Request, res: Response): Promise<void> {
   const key = param(req, 'key');
   const redisConnection = connectionOf(res);
   console.log(`loading key "${key}" from "${middlewares.connectionLocals(res).connectionId}"`);
-  const type = await logged('getKeyDetails', redisConnection.type(key));
+  const type = await keyService.getKeyType(redisConnection, key);
 
   switch (type) {
     case 'string':
@@ -472,7 +302,7 @@ async function sendWithTTL(
 ): Promise<void> {
   let ttl: number | undefined;
   try {
-    ttl = await redisConnection.ttl(key);
+    ttl = await keyService.getKeyTTL(redisConnection, key);
   } catch (err) {
     // TTL is not fatal
     console.error(err);
@@ -482,7 +312,7 @@ async function sendWithTTL(
 
 async function getKeyDetailsString(key: string, res: Response): Promise<void> {
   const redisConnection = connectionOf(res);
-  const val = await logged('getKeyDetailsString', redisConnection.get(key));
+  const val = await stringService.getString(redisConnection, key);
 
   const details = {
     key: key,
@@ -508,21 +338,12 @@ function startIndex(req: Request): number {
 async function getKeyDetailsList(key: string, req: Request, res: Response): Promise<void> {
   const redisConnection = connectionOf(res);
   const startIdx = startIndex(req);
-  const endIdx = startIdx + 19;
-  const values = await logged('getKeyDetailsList', redisConnection.lrange(key, startIdx, endIdx));
-
-  let i = startIdx;
-  const items = values.map(function (item) {
-    return {
-      number: i++,
-      value: item,
-    };
-  });
-  const length = await logged('getKeyDetailsList', redisConnection.llen(key));
+  const endIdx = startIdx + PAGE_SIZE - 1;
+  const { items, length } = await listService.getListPage(redisConnection, key, startIdx, PAGE_SIZE);
   const details = {
     key: key,
     type: 'list',
-    items: items,
+    items: items.map((value, i) => ({ number: startIdx + i, value })),
     beginning: startIdx <= 0,
     end: endIdx >= length - 1,
     length: length,
@@ -532,10 +353,11 @@ async function getKeyDetailsList(key: string, req: Request, res: Response): Prom
 
 async function getKeyDetailsHash(key: string, res: Response): Promise<void> {
   const redisConnection = connectionOf(res);
-  const fieldRetrievalStrategy =
-    config.get<number>('ui.maxHashFieldSize') > 0 ? getSizeLimitedHashFields : getAllHashFields;
-
-  const fieldsAndValues = await logged('getKeyDetailsHash', fieldRetrievalStrategy(redisConnection, key));
+  const fieldsAndValues = await hashService.getHashFields(
+    redisConnection,
+    key,
+    config.get<number>('ui.maxHashFieldSize'),
+  );
   const details = {
     key: key,
     type: 'hash',
@@ -544,70 +366,22 @@ async function getKeyDetailsHash(key: string, res: Response): Promise<void> {
   await sendWithTTL(details, key, redisConnection, res);
 }
 
-function getAllHashFields(redisConnection: RedisConnection, key: string): Promise<HashFields> {
-  return redisConnection.hgetall(key);
-}
-
-async function getSizeLimitedHashFields(
-  redisConnection: RedisConnection,
-  key: string,
-): Promise<HashFields | undefined> {
-  const fieldNames = await logged('getKeyDetailsHash:keys', redisConnection.hkeys(key));
-  const fieldsAndValues: HashFields = {};
-  for (const fieldName of fieldNames) {
-    const result = await getKeyDetailsHashField(key, fieldName, redisConnection);
-    if (!result) return undefined;
-    // if the strlen > 0 and the result value is undefined then we want to return an explicit
-    // null value, so it can be interpreted as a deferred lookup value
-    fieldsAndValues[fieldName] = result[0] < config.get<number>('ui.maxHashFieldSize') ? result[1] : null;
-  }
-  return fieldsAndValues;
-}
-
-// redis script to check the size of a hash field before retrieving it.
-const checkAndHGetScript = `
-local function checkAndGet(k, f)
-  local vlen=redis.call('hstrlen', k, f)
-  if (vlen > 0 and vlen < tonumber(ARGV[1])) then
-    return {vlen, redis.call('hget', k, f)}
-  else
-    return {vlen, nil}
-  end
-end
-return {(checkAndGet(KEYS[1], KEYS[2]))}
-`;
-
-async function getKeyDetailsHashField(
-  key: string,
-  field: string,
-  redisConnection: RedisConnection,
-): Promise<[number, string | null] | undefined> {
-  const data = await logged(
-    'getKeyDetailsHashField',
-    redisConnection.eval(checkAndHGetScript, 2, key, field, config.get<number>('ui.maxHashFieldSize')),
-  );
-  // the script returns [[valueLength, value?]]
-  return (data as [number, string | null][])[0];
-}
-
 async function getKeyDetailsReJSON(key: string, res: Response): Promise<void> {
   const redisConnection = connectionOf(res);
-  const result = await logged('getKeyDetailsReJSON', redisConnection.call('JSON.GET', key));
   const details = {
     key: key,
     type: 'ReJSON-RL',
-    value: result,
+    value: await rejsonService.getJson(redisConnection, key),
   };
   await sendWithTTL(details, key, redisConnection, res);
 }
 
 async function getKeyDetailsSet(key: string, res: Response): Promise<void> {
   const redisConnection = connectionOf(res);
-  const members = await logged('getKeyDetailsSet', redisConnection.smembers(key));
   const details = {
     key: key,
     type: 'set',
-    members: members,
+    members: await setService.getSetMembers(redisConnection, key),
   };
   await sendWithTTL(details, key, redisConnection, res);
 }
@@ -615,27 +389,12 @@ async function getKeyDetailsSet(key: string, res: Response): Promise<void> {
 async function getKeyDetailsZSet(key: string, req: Request, res: Response): Promise<void> {
   const redisConnection = connectionOf(res);
   const startIdx = startIndex(req);
-  const endIdx = startIdx + 19;
-  const values = await logged(
-    'getKeyDetailsZSet - zrevrange',
-    redisConnection.zrevrange(key, startIdx, endIdx, 'WITHSCORES'),
-  );
-  const items = mapZSetItems(values);
-
-  let i = startIdx;
-  items.forEach(function (item) {
-    item.number = i++;
-  });
-  let length = 0;
-  try {
-    length = await redisConnection.zcount(key, '-inf', '+inf');
-  } catch (errCount) {
-    console.error('getKeyDetailsZSet - zcount', errCount);
-  }
+  const endIdx = startIdx + PAGE_SIZE - 1;
+  const { items, length } = await zsetService.getZSetPage(redisConnection, key, startIdx, PAGE_SIZE);
   const details = {
     key: key,
     type: 'zset',
-    items: items,
+    items: items.map((item, i) => ({ score: item.score, value: item.value, number: startIdx + i })),
     beginning: startIdx <= 0,
     end: endIdx >= length - 1,
     length: length,
@@ -663,31 +422,19 @@ async function getKeyDetailsXSet(key: string, req: Request, res: Response): Prom
     }
   }
 
-  // get 19 values, just like in zset implementation
-  const itemCount = 19 + 1;
-  const result = await logged(
-    'getKeyDetailsXSet - xrange',
-    redisConnection.call('XRANGE', [key, startIdx, '+', 'COUNT', itemCount]),
-  );
-  const items = mapXSetItems(result as [string, string[]][]);
-
-  let i = 1;
-  items.forEach(function (item) {
-    item.number = i++;
-  });
-
-  let length = 0;
-  try {
-    length = await redisConnection.xlen(key);
-  } catch (errLen) {
-    console.error('getKeyDetailsXSet - xlen', errLen);
-  }
+  const { entries, length } = await streamService.getStreamPage(redisConnection, key, startIdx, PAGE_SIZE);
   const details = {
     key: key,
     type: 'stream',
-    items: items,
+    // the old UI shows only the first field of an entry
+    items: entries.map((entry, i) => ({
+      timestamp: entry.id,
+      field: entry.fields[0]?.[0],
+      value: entry.fields[0]?.[1],
+      number: i + 1,
+    })),
     beginning: startIdx,
-    end: itemCount, // endIdx >= length - 1, TODO: last item's timestamp?
+    end: PAGE_SIZE, // endIdx >= length - 1, TODO: last item's timestamp?
     length: length,
   };
   await sendWithTTL(details, key, redisConnection, res);
@@ -842,7 +589,11 @@ async function postAddXSetMember(req: Request, res: Response): Promise<void> {
 async function postDeleteXSetMember(req: Request, res: Response): Promise<void> {
   const body = bodyFields(req, res, ['key', 'timestamp']);
   if (!body) return;
-  await withBodyConnection(req, res, 'connectionId', () => deleteXSetMember(body.key, body.timestamp, res));
+  await withBodyConnection(req, res, 'connectionId', async () => {
+    await streamService.removeStreamEntry(connectionOf(res), body.key, body.timestamp);
+    console.log(`deleted from xset ${body.key} timestamp ${body.timestamp}`);
+    res.send('ok');
+  });
 }
 
 // hash
@@ -855,16 +606,13 @@ async function getHashField(req: Request, res: Response): Promise<void> {
     return;
   }
 
-  const redisConnection = connectionOf(res);
   console.log(
     `loading hash field "${field}" for key "${key}" from "${middlewares.connectionLocals(res).connectionId}"`,
   );
-
-  const data = await logged('getHashField', redisConnection.hget(key, field));
   res.json({
     key: key,
     field: field,
-    data: data,
+    data: await hashService.getHashField(connectionOf(res), key, field),
   });
 }
 
@@ -907,63 +655,43 @@ async function postDeleteSetMember(req: Request, res: Response): Promise<void> {
 // ========
 
 async function addSetMember(key: string, member: string, res: Response): Promise<void> {
-  const redisConnection = connectionOf(res);
-  await logged('addSetMember', redisConnection.sadd(key, myutil.decodeHTMLEntities(member)));
+  await setService.addSetMember(connectionOf(res), key, myutil.decodeHTMLEntities(member));
   res.send('ok');
 }
 
 async function addListValue(key: string, value: string, type: string, res: Response): Promise<void> {
-  const redisConnection = connectionOf(res);
-  const decodedString = myutil.decodeHTMLEntities(value);
-  switch (type) {
-    case 'lpush':
-      await logged('addListValue', redisConnection.lpush(key, decodedString));
-      break;
-    case 'rpush':
-      await logged('addListValue', redisConnection.rpush(key, decodedString));
-      break;
-    default: {
-      const err = new Error('invalid type');
-      console.error('addListValue', err);
-      throw err;
-    }
+  if (type !== 'lpush' && type !== 'rpush') {
+    const err = new Error('invalid type');
+    console.error('addListValue', err);
+    throw err;
   }
+  const end = type === 'lpush' ? 'head' : 'tail';
+  await listService.pushListValue(connectionOf(res), key, myutil.decodeHTMLEntities(value), end);
   res.send('ok');
 }
 
 async function editListValue(key: string, index: string, value: string, res: Response): Promise<void> {
-  const redisConnection = connectionOf(res);
   const decodedString = myutil.decodeHTMLEntities(value);
-  // for deletion - first set this specific index to TOMBSTONE and then delete all TOMBSTONES
-  // otherwise all list entries with this old value will be deleted...
-  await logged('editListValue', redisConnection.lset(key, index, decodedString));
   if (decodedString === tombStone) {
-    await logged('removeListValue', redisConnection.lrem(key, 0, decodedString));
+    await listService.removeListValue(connectionOf(res), key, index);
+  } else {
+    await listService.setListValue(connectionOf(res), key, index, decodedString);
   }
   res.send('ok');
 }
 
 async function editSetMember(key: string, member: string, oldMember: string, res: Response): Promise<void> {
-  const redisConnection = connectionOf(res);
   const decodedOld = myutil.decodeHTMLEntities(oldMember);
   if (member === tombStone) {
-    await logged('editSetMember - srem', redisConnection.srem(key, decodedOld));
-    res.send('ok');
-    return;
-  }
-  // add the new member first and remove the old one only afterwards, so the old member is
-  // kept if the new one cannot be added
-  const decodedMember = myutil.decodeHTMLEntities(member);
-  await logged('editSetMember - sadd', redisConnection.sadd(key, decodedMember));
-  if (decodedMember !== decodedOld) {
-    await logged('editSetMember - srem', redisConnection.srem(key, decodedOld));
+    await setService.removeSetMember(connectionOf(res), key, decodedOld);
+  } else {
+    await setService.replaceSetMember(connectionOf(res), key, decodedOld, myutil.decodeHTMLEntities(member));
   }
   res.send('ok');
 }
 
 async function addZSetMember(key: string, score: number | string, value: string, res: Response): Promise<void> {
-  const redisConnection = connectionOf(res);
-  await logged('addZSetMember', redisConnection.zadd(key, score, myutil.decodeHTMLEntities(value)));
+  await zsetService.addZSetMember(connectionOf(res), key, score, myutil.decodeHTMLEntities(value));
   res.send('ok');
 }
 
@@ -974,26 +702,14 @@ async function editZSetMember(
   oldValue: string,
   res: Response,
 ): Promise<void> {
-  const redisConnection = connectionOf(res);
   const decodedOld = myutil.decodeHTMLEntities(oldValue);
   if (value === tombStone) {
-    await logged('editZSetMember', redisConnection.zrem(key, decodedOld));
-    res.send('ok');
-    return;
-  }
-  // add the new member first and remove the old one only afterwards, so the old member is
-  // kept if the new one cannot be added (e.g. invalid score)
-  const decodedValue = myutil.decodeHTMLEntities(value);
-  await logged('editZSetMember', redisConnection.zadd(key, score, decodedValue));
-  if (decodedValue !== decodedOld) {
-    await logged('editZSetMember', redisConnection.zrem(key, decodedOld));
+    await zsetService.removeZSetMember(connectionOf(res), key, decodedOld);
+  } else {
+    await zsetService.replaceZSetMember(connectionOf(res), key, decodedOld, myutil.decodeHTMLEntities(value), score);
   }
   res.send('ok');
 }
-
-/**
- *  Stream related functions (XSet) - only add and delete allowed, no edit
- */
 
 async function addXSetMember(
   key: string,
@@ -1002,37 +718,24 @@ async function addXSetMember(
   value: string,
   res: Response,
 ): Promise<void> {
-  const redisConnection = connectionOf(res);
-  const decodedField = myutil.decodeHTMLEntities(field);
-  const decodedValue = myutil.decodeHTMLEntities(value);
-  await logged('addXSetMember', redisConnection.xadd(key, timestamp, decodedField, decodedValue));
-  res.send('ok');
-}
-
-async function deleteXSetMember(key: string, timestamp: string, res: Response): Promise<void> {
-  const redisConnection = connectionOf(res);
-  /* WARNING:
-   * InRedis 5.0.4, deleting the latest key screws up XREAD clients!
-   * See this thread:
-   * https://stackoverflow.com/questions/55497990/redis-streams-inconsistent-behavior-of-blocking-xread-after-xdel
-   *
-   * Posible solution: use a LUA script to check if we're deleting the latest and call XSETID in an atomic delete call?
-   */
-  await logged('deleteXSetMember', redisConnection.xdel(key, timestamp));
-  console.log(`deleted from xset ${key} timestamp ${timestamp}`);
+  const fields: [string, string][] = [[myutil.decodeHTMLEntities(field), myutil.decodeHTMLEntities(value)]];
+  await streamService.addStreamEntry(connectionOf(res), key, timestamp, fields);
   res.send('ok');
 }
 
 async function editHashField(key: string, field: string, value: string, res: Response): Promise<void> {
-  const redisConnection = connectionOf(res);
   const decodedField = myutil.decodeHTMLEntities(field);
-  const decodedValue = myutil.decodeHTMLEntities(value);
   if (value === tombStone) {
-    await logged('editHashField - hdel error: ', redisConnection.hdel(key, decodedField));
+    await hashService.removeHashField(connectionOf(res), key, decodedField);
     console.debug(`key ${key} attribute ${decodedField} deleted`);
   } else {
-    const count = await logged('editHashField - hset error: ', redisConnection.hset(key, decodedField, decodedValue));
-    console.debug(`key ${key} attribute ${decodedField} ${count === 0 ? 'modified' : 'added'}`);
+    const added = await hashService.setHashField(
+      connectionOf(res),
+      key,
+      decodedField,
+      myutil.decodeHTMLEntities(value),
+    );
+    console.debug(`key ${key} attribute ${decodedField} ${added ? 'added' : 'modified'}`);
   }
   res.send('ok');
 }
@@ -1061,7 +764,7 @@ async function saveKey(req: Request, res: Response): Promise<void> {
   }
 
   console.log(`saving key "${key}"`);
-  const keyType = await logged('saveKey', redisConnection.type(key));
+  const keyType = await keyService.getKeyType(redisConnection, key);
   const value = myutil.decodeHTMLEntities(stringValue);
   const score = parseInt(String(body['keyScore']), 10);
   const formType = body['keyType'];
@@ -1079,7 +782,10 @@ async function saveKey(req: Request, res: Response): Promise<void> {
   switch (type) {
     case 'string':
     case 'none':
-      return posKeyDetailsString(key, value, req, res);
+      if (!middlewares.appLocals(req.app).noLogData) console.log('new value for key: ', value);
+      await stringService.setString(redisConnection, key, value);
+      res.send('OK');
+      return;
     case 'list':
       return addListValue(key, value, 'lpush', res);
     case 'set':
@@ -1091,7 +797,10 @@ async function saveKey(req: Request, res: Response): Promise<void> {
     case 'hash':
       return editHashField(key, field, value, res);
     case 'ReJSON-RL':
-      return editReJSONData(key, value, req, res);
+      if (!middlewares.appLocals(req.app).noLogData) console.log('new value for key: ', value);
+      await rejsonService.setJson(redisConnection, key, value);
+      res.send('OK');
+      return;
     default:
       throw new Error('Unhandled type ' + (typeof type === 'string' ? type : JSON.stringify(type)));
   }
@@ -1099,15 +808,12 @@ async function saveKey(req: Request, res: Response): Promise<void> {
 
 async function decodeKey(req: Request, res: Response): Promise<void> {
   const key = param(req, 'key');
-  const redisConnection = connectionOf(res);
-
-  const val = await logged('decodeKey', redisConnection.get(key));
+  const val = await stringService.getString(connectionOf(res), key);
   if (val === null) {
     res.status(404).send(`Key "${key}" not found`);
     return;
   }
-  const decoded = Buffer.from(val, 'base64').toString('ascii');
-  res.send(decoded);
+  res.send(Buffer.from(val, 'base64').toString('ascii'));
 }
 
 function encodeString(req: Request, res: Response): void {
@@ -1118,9 +824,8 @@ function encodeString(req: Request, res: Response): void {
 
 async function deleteKey(req: Request, res: Response): Promise<void> {
   const key = param(req, 'key');
-  const redisConnection = connectionOf(res);
   console.log(`deleting key "${key}"`);
-  await logged('deleteKey', redisConnection.del(key));
+  await keyService.deleteKey(connectionOf(res), key);
   res.send('ok');
 }
 
@@ -1129,7 +834,6 @@ async function renameKey(req: Request, res: Response): Promise<void> {
   const body = middlewares.bodyOf(req);
   const keyNew = String(body['key']);
   const force = body['force'];
-  const redisConnection = connectionOf(res);
 
   console.log(`rename key "${keyOld}" to "${keyNew}" (force=${String(force)})`);
   if (keyOld.localeCompare(keyNew) === 0) {
@@ -1137,31 +841,12 @@ async function renameKey(req: Request, res: Response): Promise<void> {
     return;
   }
 
-  if (force === true || force === 'true') {
-    await logged('renameKey::rename', redisConnection.rename(keyOld, keyNew));
-    res.json('ok');
-    return;
-  }
-  const renamed = await logged('renameKey::renamenx', redisConnection.renamenx(keyOld, keyNew));
-  if (renamed === 0) {
+  const renamed = await keyService.renameKey(connectionOf(res), keyOld, keyNew, force === true || force === 'true');
+  if (!renamed) {
     res.json({ error: { code: 'ERR_KEY_EXISTS', title: `Key with name "${keyNew}" already exists` } });
   } else {
     res.json('ok');
   }
-}
-
-async function posKeyDetailsString(key: string, value: string, req: Request, res: Response): Promise<void> {
-  if (!middlewares.appLocals(req.app).noLogData) console.log('new value for key: ', value);
-  const redisConnection = connectionOf(res);
-  await logged('posKeyDetailsString', redisConnection.set(key, value));
-  res.send('OK');
-}
-
-async function editReJSONData(key: string, value: string, req: Request, res: Response): Promise<void> {
-  if (!middlewares.appLocals(req.app).noLogData) console.log('new value for key: ', value);
-  const redisConnection = connectionOf(res);
-  await logged('editReJSONData', redisConnection.call('JSON.SET', key, '.', value));
-  res.send('OK');
 }
 
 async function getKeys(req: Request, res: Response): Promise<void> {
@@ -1169,7 +854,7 @@ async function getKeys(req: Request, res: Response): Promise<void> {
   const limit = Number(req.params['limit']) || 100;
   const redisConnection = connectionOf(res);
   console.log(`loading keys by prefix "${prefix}"`);
-  const found = await logged('getKeys', redisConnection.keys(prefix));
+  const found = await keyService.findKeys(redisConnection, prefix);
   console.log(`found ${found.length} keys for "${prefix}"`);
 
   let keys = found;
@@ -1192,216 +877,62 @@ async function getKeys(req: Request, res: Response): Promise<void> {
   res.json({ data: keys.sort() });
 }
 
-async function getKeysTree(req: Request, res: Response, next: NextFunction): Promise<void> {
+async function getKeysTree(req: Request, res: Response): Promise<void> {
   // the route /keystree/:connectionId has no keyPrefix
   const prefix: string | undefined = req.params['keyPrefix'];
   const { connection: redisConnection, connectionId } = middlewares.connectionLocals(res);
-  const foldingChar = redisConnection.options.foldingChar;
   console.log(`loading keys by prefix "${prefix}"`);
-  let search;
-  if (prefix) {
-    search = prefix.replace(/[*[\]?\\]/g, '\\$&') + '*';
-  } else {
-    search = rootPattern;
+  const search = prefix ? prefix.replace(/[*[\]?\\]/g, '\\$&') + '*' : rootPattern;
+
+  let entries;
+  try {
+    entries = await keyService.getKeyTree(redisConnection, search, prefix ?? '', redisConnection.options.foldingChar);
+  } catch (e) {
+    if (!(e instanceof keyService.KeyTreeError)) throw e;
+    console.log(`Cannot group keys for treeview, used MULTI command before? - ` + e.message);
+    res.status(400).send({ success: false, message: 'Error getting sub keys for this tree' + e.message });
+    return;
   }
 
-  // for cluster setup need to query all nodes, not only one as for all other...
-  const nodes: Redis[] = redisConnection instanceof Cluster ? redisConnection.nodes('master') : [redisConnection];
-  const promises = await Promise.allSettled(nodes.map((node) => node.keys(search)));
-  // especially for cluster special handling needed
-  // might have 3 nodes, must iterate result of every node as there might be some follow-up
-  // calls to the server (TTL, number of hash keys and similar) for "leaf-keys" within this virtual tree level
-  // afterward these lists can be unified to one -> there might be keys from different nodes from different server
-  // for the same level:
-  // e.g. node 1: /blah: one sub-key group "blub/" and one string "yammy"
-  //      node 2: /blah: two sub-key groups "blub/" "blubber/" and one string "yo"
-  // must be merged into "/blah" with:
-  //      - two sub-key group "blub/" "blubber/"
-  //      - two strings "yammy" "yo"
-  const nodeResults: KeyTreeNode[] = [];
-  for (let idxPromise = 0; idxPromise < promises.length; ++idxPromise) {
-    const result = promises[idxPromise];
-    const node = nodes[idxPromise];
-    if (!result || !node) continue;
-    const nodeName = `${node.options.host}:${node.options.port}`;
-    if (result.status === 'rejected') {
-      console.error(`getKeys failed for "${prefix}" on node ${idxPromise} (${nodeName})`, result.reason);
-      next(result.reason);
-      return;
-    }
-    console.log(`found ${result.value.length} keys for "${prefix}" on node ${idxPromise} (${nodeName})`);
+  const nodes = entries.map((entry): KeyTreeNode => {
+    // must provide unique id over all connections for jstree to work correctly
+    const node: KeyTreeNode = {
+      id: connectionId + ':' + (prefix ? prefix : '') + entry.name,
+      text: entry.name,
+      count: entry.count,
+      keyName: entry.name,
+    };
+    if (entry.folder) node.children = true;
+    if (entry.type !== undefined) node.rel = entry.type;
+    if (entry.size) node.text += ' (' + entry.size + ')';
+    return node;
+  });
 
-    const lookup: Record<string, KeyTreeNode> = {};
-    const reducedKeys: KeyTreeNode[] = [];
-
-    try {
-      result.value.forEach(function (fullKey) {
-        let key = fullKey;
-        if (prefix) {
-          key = key.substring(prefix.length);
-        }
-        const parts = key.split(foldingChar);
-        let firstPart = '';
-
-        // attn: key may begin with folding char - then add string after folding char too
-        // otherwise will get endless loop with ui
-        // distinguish between entire key starting with folding char and subkey having multiple
-        // folding chars next to each other (e.g. :main vs main::sub)
-        if (key.startsWith(foldingChar) && !prefix) {
-          parts.shift(); // remove empty first entry due to key starting with folding char
-          firstPart = foldingChar;
-        }
-        firstPart += parts[0];
-        if (parts.length > 1) {
-          firstPart += foldingChar;
-        }
-
-        const known = lookup[firstPart];
-        if (known && Object.hasOwn(lookup, firstPart)) {
-          known.count++;
-        } else {
-          // must provide unique id over all connections for jstree to work correctly
-          const keyData: KeyTreeNode = {
-            id: connectionId + ':' + (prefix ? prefix : '') + firstPart,
-            text: firstPart,
-            count: parts.length === 1 ? 0 : 1,
-            keyName: firstPart,
-            fullKey: fullKey,
-          };
-          if (parts.length !== 1) {
-            keyData.children = true;
-          }
-          lookup[firstPart] = keyData;
-          reducedKeys.push(keyData);
-        }
-      });
-    } catch (e) {
-      console.log(`Cannot group keys for treeview, used MULTI command before? - ` + myutil.errorMessage(e));
-      res
-        .status(400)
-        .send({ success: false, message: 'Error getting sub keys for this tree' + myutil.errorMessage(e) });
-      return;
-    }
-
-    for (const keyData of reducedKeys) {
-      // add additional information for non-folders / full keys
-      if (!keyData.children && keyData.fullKey !== undefined) {
-        const fullKey = keyData.fullKey;
-        let type;
-        try {
-          type = await node.type(fullKey);
-          keyData.rel = type;
-        } catch (errType) {
-          // log error and assign string for now but do not stop further key scanning
-          console.warn(`Got error retrieving key type for ${fullKey} from ${nodeName}: ${String(errType)}`);
-          type = 'string';
-        }
-        // string may be binary too, cannot validate without reading value?
-        try {
-          let count;
-          if (type === 'list') {
-            count = await node.llen(fullKey);
-          } else if (type === 'set') {
-            count = await node.scard(fullKey);
-          } else if (type === 'zset') {
-            count = await node.zcard(fullKey);
-          } else if (type === 'stream') {
-            count = await node.xlen(fullKey);
-          }
-          if (count) {
-            keyData.text += ' (' + count + ')';
-          }
-        } catch (errSize) {
-          // just ignore size, nothing added than...
-          console.warn(`Got error retrieving key size for ${type} ${fullKey} from ${nodeName}: ${String(errSize)}`);
-        }
-      }
-      delete keyData.fullKey;
-
-      // all data from first node are directly copied, all additional nodes must check if
-      // this "folder" is already known and needs to be merged into result
-      if (idxPromise > 0 && keyData.count !== 0) {
-        const folder = nodeResults.find((item) => item.id === keyData.id);
-        if (folder) {
-          folder.count += keyData.count;
-        } else {
-          nodeResults.push(keyData);
-        }
-      } else {
-        nodeResults.push(keyData);
-      }
-    }
-  }
-
-  nodeResults
+  nodes
     .sort(function (a, b) {
       return a.text > b.text ? 1 : -1;
     })
-    .forEach(function (keyData) {
+    .forEach(function (node) {
       // add count text if it is a "folder" (key prefix with multiple sub keys)
-      if (keyData.count !== 0) {
-        keyData.text += '* (' + keyData.count + ')';
-        keyData.state = {
+      if (node.count !== 0) {
+        node.text += '* (' + node.count + ')';
+        node.state = {
           opened: false,
         };
       }
     });
 
-  res.json({ data: nodeResults });
+  res.json({ data: nodes });
 }
 
 async function postKeys(req: Request, res: Response, next: NextFunction): Promise<void> {
   const action: unknown = req.query['action'];
   if (action === 'delete') {
-    await deleteKeys(param(req, 'key'), res);
+    const keyQuery = param(req, 'key');
+    console.log(`deleting keys by prefix "${keyQuery}"`);
+    await keyService.deleteKeys(connectionOf(res), keyQuery);
+    res.send('ok');
   } else {
     next(new Error("Invalid action '" + String(action) + "'"));
   }
-}
-
-async function deleteKeys(keyQuery: string, res: Response): Promise<void> {
-  const redisConnection = connectionOf(res);
-  console.log(`deleting keys by prefix "${keyQuery}"`);
-  const keys = await logged('deleteKeys', redisConnection.keys(keyQuery));
-  // at most 10 keys deleted at the same time
-  for (let i = 0; i < keys.length; i += 10) {
-    await logged('deleteKeys', Promise.all(keys.slice(i, i + 10).map((key) => redisConnection.del(key))));
-  }
-  res.send('ok');
-}
-
-/** an entry of a sorted set, with its number in the list shown */
-interface ZSetItem {
-  score: string | undefined;
-  value: string | undefined;
-  number?: number;
-}
-
-function mapZSetItems(items: string[]): ZSetItem[] {
-  const results: ZSetItem[] = [];
-  for (let i = 0; i < items.length; i += 2) {
-    results.push({
-      score: items[i + 1],
-      value: items[i],
-    });
-  }
-  return results;
-}
-
-/** an entry of a stream (only its first field and value), with its number in the list shown */
-interface XSetItem {
-  timestamp: string;
-  field: string | undefined;
-  value: string | undefined;
-  number?: number;
-}
-
-// 1554806507854-0,ccm:group:join,{"groups":[groupX]} ....aaand:[["1554806507854-0",["ccm:group:join","{\"groups\":[groupX]}"]]]
-
-function mapXSetItems(items: [string, string[]][]): XSetItem[] {
-  return items.map(([timestamp, fields]) => ({
-    timestamp,
-    field: fields[0],
-    value: fields[1],
-  }));
 }

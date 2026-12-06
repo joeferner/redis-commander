@@ -181,7 +181,6 @@ export default function createApp(redisConnections: ConnectionWrapper): express.
   } else {
     app.saveConfig = () => Promise.resolve();
   }
-  app.logout = (connectionId) => logout(redisConnections, connectionId);
 
   const locals: AppLocals = {
     layoutFilename: path.join(packageDir, 'web/views/layout.ejs'),
@@ -350,17 +349,4 @@ async function verifyAuthorizationToken(req: Request, res: Response, next: NextF
     return;
   }
   next();
-}
-
-function logout(redisConnections: ConnectionWrapper, connectionId: string): boolean {
-  const list = redisConnections.getList();
-  const index = list.findIndex((instance) => instance.options.connectionId === connectionId);
-  if (index < 0) {
-    return false;
-  }
-  const [connectionToClose] = list.splice(index, 1);
-  connectionToClose?.quit().catch((err: unknown) => {
-    console.error(`closing connection ${connectionId} failed`, err);
-  });
-  return true;
 }

@@ -13,7 +13,7 @@
  * like redis-cli does, a newline outside quotes ends a command.
  *
  * All Redis commands are sent with upper case names via callBuffer(): this keeps binary data and
- * skips the reply transformers of ioredis and lib/ioredis-stream.js (they are registered for the
+ * skips the reply transformers of ioredis and lib/ioredis-stream.ts (they are registered for the
  * lower case names).
  *
  * Commands are read and quoted by parseCommands() and quote() of @redis-commander/shared.
