@@ -28,4 +28,5 @@ k8s/helm-chart/redis-commander/example.values.yaml
 
 # TypeScript build output (packages/server/dist holds tracked install helpers, not build output)
 /packages/shared/dist/
+/packages/server/build/
 *.tsbuildinfo

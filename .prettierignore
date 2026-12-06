@@ -2,6 +2,7 @@ node_modules/
 **/coverage/
 tmp/
 dist/
+build/
 package-lock.json
 sbom.json
 test-results/

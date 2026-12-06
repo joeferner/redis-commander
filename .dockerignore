@@ -19,6 +19,9 @@ kubeval
 .nyc_output/
 .s2i/
 packages/server/dist/
+# tsc output, the image still runs the source (see Dockerfile)
+packages/server/build/
+packages/server/tsconfig.json
 k8s/
 **/node_modules/
 packages/*/test/

@@ -1,0 +1,20 @@
+{
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    "composite": true,
+    "rootDir": ".",
+    "outDir": "build",
+    // inside build: deleting build forces a full rebuild
+    "tsBuildInfoFile": "build/tsconfig.tsbuildinfo",
+    // the server is still JavaScript: compiled as is, type checks apply to the files converted to TypeScript
+    "allowJs": true,
+    "checkJs": false,
+    // covenix controllers (Phase 4)
+    "experimentalDecorators": true,
+    // Node.js 22, without DOM types
+    "lib": ["ES2023"],
+    "types": ["node"]
+  },
+  "include": ["bin", "lib"],
+  "references": [{ "path": "../shared" }]
+}

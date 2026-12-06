@@ -2,15 +2,15 @@
 
 import { spawn } from 'child_process';
 import fs from 'fs';
-import path from 'path';
 import Redis from 'ioredis';
 import isEqual from 'lodash.isequal';
 import opener from 'opener';
 import yargs from 'yargs';
 import { hideBin } from 'yargs/helpers';
+import { packageDir } from '../lib/packageDir.js';
 
 // fix the cwd to project base dir for config loading
-process.chdir(path.join(import.meta.dirname, '..'));
+process.chdir(packageDir);
 
 process.env.ALLOW_CONFIG_MUTATIONS = true;
 // node-config reads the config directory when loaded: import it (and the code using it) after the setup above

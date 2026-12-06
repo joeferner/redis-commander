@@ -9,6 +9,7 @@ import crypto from 'crypto';
 import { createRequire } from 'module';
 import config from 'config';
 import routes from './routes/index.js';
+import { packageDir } from './packageDir.js';
 
 // resolves the files of the packages served to the browser, loads the optional native bcrypt
 const require = createRequire(import.meta.url);
@@ -144,8 +145,8 @@ function jwtVerifySso(token) {
 /** object of type ConnectionWrapper from lib/connections.js */
 let redisConnections;
 
-let viewsPath = path.join(import.meta.dirname, '../web/views');
-let staticPath = path.join(import.meta.dirname, '../web/static');
+let viewsPath = path.join(packageDir, 'web/views');
+let staticPath = path.join(packageDir, 'web/static');
 let modulesPath = function (module) {
   return require
     .resolve(module)
@@ -180,7 +181,7 @@ export default function (_redisConnections) {
   }
   app.logout = logout;
 
-  app.locals.layoutFilename = path.join(import.meta.dirname, '../web/views/layout.ejs');
+  app.locals.layoutFilename = path.join(packageDir, 'web/views/layout.ejs');
   app.locals.redisConnections = redisConnections;
   app.locals.rootPattern = config.get('redis.rootPattern');
   app.locals.noLogData = config.get('noLogData');
