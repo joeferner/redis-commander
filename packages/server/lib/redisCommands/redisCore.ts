@@ -1,6 +1,6 @@
 // first start - may be reworked to use 'COMMANDS' or 'COMMAND INFO' command if available (redis >=2.8.13)
 // but this will be fallback if they are not working (for whatever reason)
-const _readCmdsV3 = [
+const _readCmdsV3: readonly string[] = [
   'REFRESH',
   'AUTH password',
   'BITCOUNT key [start] [end]',
@@ -120,29 +120,9 @@ const _readCmdsV5 = _readCmdsV4.concat([
   'XPENDING key group [start end count] [consumer]',
 ]);
 
-// redis v6 with redis stack add loadable module support with
-// redisjson redissearch, redisgraph, redistimeseries, redisbloom
-// https://redis.io/docs/stack/
-const _readCmdsV6 = _readCmdsV4.concat([
-  'JSON.ARRINDEX key path value [start [stop]]',
-  'JSON.ARRLEN key [path]',
-  'JSON.GET key [INDENT indent] [NEWLINE newline] [SPACE space] [paths [paths ...]]',
-  'JSON.MGET key [key ...] path',
-  'JSON.OBJKEYS key [path]',
-  'JSON.OBJLEN key [path]',
-  'JSON.RESP key [path]',
-  'JSON.STRLEN key [path]',
-  'JSON.TYPE key [path]',
-  'GRAPH.CONFIG GET name',
-  'GRAPH.EXPLAIN graph query',
-  'GRAPH.LIST',
-  'GRAPH.RO_QUERY graph query',
-  'GRAPH.SLOWLOG graph',
-]);
+export const readCmds: readonly string[] = _readCmdsV5;
 
-export const readCmds = _readCmdsV5;
-
-export const writeCmds = [
+export const writeCmds: readonly string[] = [
   'APPEND key value',
   'BGREWRITEAOF',
   'BGSAVE',
