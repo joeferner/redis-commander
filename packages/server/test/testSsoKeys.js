@@ -8,8 +8,9 @@ import os from 'os';
 import path from 'path';
 import jwt from 'jsonwebtoken';
 import config from 'config';
-import * as ssoKeys from '../lib/ssoKeys.js';
-import * as myUtil from '../lib/util.js';
+// the build (npm test builds first), as the source contains TypeScript files
+import * as ssoKeys from '../build/lib/ssoKeys.js';
+import * as myUtil from '../build/lib/util.js';
 
 /** set some sso config values and invalidate all keys cached for the old config */
 function setSsoConfig(values) {
