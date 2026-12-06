@@ -7,8 +7,7 @@ import { z } from 'zod';
 import { Body, BodyParam, Get, Post, Returns, Route } from 'covenix';
 import { describe, it, beforeAll, afterAll, expect, vi } from 'vitest';
 import { createApi, mountApi } from '../build/lib/api/index.js';
-// the shared schemas as the server uses them: bundled into build/shared, zod imported from node_modules
-import { KeyRef, ProblemDetails, RedisValue } from '../build/shared/index.js';
+import { KeyRef, ProblemDetails, RedisValue } from '../build/lib/api/schemas/index.js';
 import { startApp } from './helpers/app.js';
 import { closeTestRedis } from './helpers/redis.js';
 
@@ -215,7 +214,7 @@ describe('API v3', function () {
     });
   });
 
-  describe('shared schemas with covenix (in process, with a test controller)', function () {
+  describe('API schemas with covenix (in process, with a test controller)', function () {
     class ValueController {
       read(body) {
         return { type: 'string', value: `value of ${body.key}`, valueEncoding: 'utf8' };
@@ -273,13 +272,7 @@ describe('API v3', function () {
       });
     });
 
-    it('build/shared imports zod from node_modules instead of bundling a second copy', function () {
-      const bundle = fs.readFileSync(path.join(import.meta.dirname, '..', 'build', 'shared', 'index.js'), 'utf8');
-      expect(bundle).to.match(/from "zod"/);
-      expect(bundle).to.not.include('globalRegistry');
-    });
-
-    it('validates requests with the shared schemas, defaults applied', async function () {
+    it('validates requests with the schemas, defaults applied', async function () {
       const res = await post({ connectionId: 'R:localhost:6379:0', key: 'a/b' });
       expect(res.status).to.equal(200);
       expect(await res.json()).to.deep.equal({ type: 'string', value: 'value of a/b', valueEncoding: 'utf8' });

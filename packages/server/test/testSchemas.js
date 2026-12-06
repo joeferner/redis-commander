@@ -1,3 +1,5 @@
+// Unit tests of the zod schemas of the API v3 (lib/api/schemas)
+
 import { describe, expect, it } from 'vitest';
 import { z } from 'zod';
 import {
@@ -9,7 +11,7 @@ import {
   RedisValue,
   ZSetScore,
   isBase64,
-} from '../src/schemas/index.js';
+} from '../build/lib/api/schemas/index.js';
 
 describe('Encoding and base64', () => {
   it('accepts utf8 and base64 only', () => {
@@ -154,11 +156,11 @@ describe('ProblemDetails', () => {
 
 describe('JSON Schema', () => {
   it('names the schemas, so they become components of the OpenAPI document', () => {
-    const schema = z.toJSONSchema(RedisValue, { io: 'output' }) as { $defs?: Record<string, unknown> };
+    const schema = z.toJSONSchema(RedisValue, { io: 'output' });
     expect(Object.keys(schema.$defs ?? {})).toEqual(
       expect.arrayContaining(['StringValue', 'ListValue', 'ZSetValue', 'ZSetScore', 'StreamEntry', 'Encoding']),
     );
-    const keyRef = z.toJSONSchema(KeyRef, { io: 'input' }) as { $defs?: Record<string, unknown> };
+    const keyRef = z.toJSONSchema(KeyRef, { io: 'input' });
     expect(Object.keys(keyRef.$defs ?? {})).toEqual(expect.arrayContaining(['ConnectionId', 'Encoding']));
   });
 });

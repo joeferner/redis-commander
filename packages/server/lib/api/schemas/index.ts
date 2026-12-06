@@ -1,5 +1,6 @@
-// zod schemas of the API v3 (packages/server/lib/api), shared with the web client. Named schemas (.meta({ id }))
-// become components of the OpenAPI document.
+// zod schemas of the API v3, used by its covenix controllers. Named schemas (.meta({ id })) become components of the
+// OpenAPI document. The web client does not import them: it gets the types (and validators) from the client generated
+// by covenix.
 export { Encoding, isBase64, checkBase64Fields } from './encoding.js';
 export { ConnectionId } from './connection.js';
 export { KeyRef } from './key.js';

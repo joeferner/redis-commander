@@ -1,6 +1,6 @@
 // Builds the server with esbuild into build/, as the workspace package @redis-commander/shared is not
 // published to npm:
-// - build/shared/index.js: @redis-commander/shared bundled into one file, without zod (imported from node_modules)
+// - build/shared/index.js: @redis-commander/shared bundled into one file
 // - build/lib/: one JavaScript file per .js and .ts file in lib/; imports of @redis-commander/shared point to build/shared/index.js,
 //   imports of npm packages and of other files in lib/ stay as they are, so the modules load in the same
 //   order as the source (lib/cli.ts loads node-config only after changing the working directory)
@@ -89,14 +89,7 @@ fs.rmSync(outDir, { recursive: true, force: true });
 fs.rmSync(path.dirname(sharedOutFile), { recursive: true, force: true });
 fs.rmSync(path.join(buildDir, 'docs'), { recursive: true, force: true });
 copyScalarBundle();
-// zod stays external: one zod for the server, covenix and the schemas (no second copy, instanceof checks work)
-await build({
-  ...common,
-  entryPoints: ['@redis-commander/shared'],
-  outfile: sharedOutFile,
-  external: ['zod'],
-  logLevel: 'warning',
-});
+await build({ ...common, entryPoints: ['@redis-commander/shared'], outfile: sharedOutFile, logLevel: 'warning' });
 await build({
   ...common,
   entryPoints,
