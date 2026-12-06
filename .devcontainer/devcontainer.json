@@ -8,6 +8,13 @@
     "ghcr.io/devcontainers/features/docker-outside-of-docker:1": {
       // the typescript-node base image has no Moby packages; use Docker CE CLI
       "moby": false
+    },
+    // Helm for the chart in k8s/helm-chart (npm run helm-lint / helm-test, helm template, helm install);
+    // kubectl and minikube are not needed
+    "ghcr.io/devcontainers/features/kubectl-helm-minikube:1": {
+      "version": "none",
+      "helm": "latest",
+      "minikube": "none"
     }
   },
   // Mount the project at the same path as on the host so Claude Code
