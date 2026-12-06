@@ -1,6 +1,8 @@
 # Redis-Commander CHANGELOG
 
 ## Next Version
+#### Enhancements
+* start of the REST API v3 built with covenix (no endpoints yet): OpenAPI document at `/api/v3/openapi.json`, API docs (Scalar) at `/api/docs`, errors as RFC 9457 Problem Details
 
 ## Version 0.12.0
 #### Upgrade notes

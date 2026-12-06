@@ -44,6 +44,7 @@ function createConfigDir() {
  * @param {string[]} [options.args] extra command line arguments
  * @param {object} [options.env] extra env vars, e.g. HTTP_USER / HTTP_PASSWORD
  * @param {boolean} [options.connect=true] connect to the test Redis database
+ * @param {string} [options.urlPrefix] url prefix (--url-prefix), the startup check uses it too
  * @returns {Promise<{port: number, baseUrl: string, configDir: string, fetch: Function, log: Function, stop: Function}>}
  */
 async function startApp(options = {}) {
@@ -60,6 +61,7 @@ async function startApp(options = {}) {
       String(redisTestConfig.db),
     );
   }
+  if (options.urlPrefix) args.push('--url-prefix', options.urlPrefix);
   args.push(...(options.args || []));
 
   const env = {
@@ -105,7 +107,7 @@ async function startApp(options = {}) {
       throw new Error(`redis-commander exited with code ${child.exitCode} during startup:\n${output}`);
     }
     try {
-      const res = await fetch(`${baseUrl}/healthcheck`);
+      const res = await fetch(`${baseUrl}${options.urlPrefix || ''}/healthcheck`);
       if (res.ok) break;
     } catch {
       // not listening yet
