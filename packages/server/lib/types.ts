@@ -55,6 +55,10 @@ export interface RedisCommanderOptions {
   clusters?: ServerAddress[];
   db?: number;
   tls?: ConnectionOptions;
+  /** names of all commands and of the read-only commands the server knows (lib/connections.ts) */
+  commandList?: { all: string[]; ro: string[] };
+  /** modules installed on the server, from "module list": { name: ..., ver: ... } */
+  moduleList?: Record<string, unknown>[];
 }
 
 /** an ioredis client of a connection, with the label of the connection */
