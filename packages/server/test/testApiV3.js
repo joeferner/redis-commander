@@ -52,6 +52,33 @@ describe('API v3', function () {
     });
   });
 
+  describe('docs UI', function () {
+    it('is served at /api/docs and renders the OpenAPI document with Scalar', async function () {
+      const res = await app.fetch('/api/docs');
+      expect(res.status).to.equal(200);
+      expect(res.headers.get('content-type')).to.match(/^text\/html/);
+      const html = await res.text();
+      expect(html).to.include('<title>Redis Commander API</title>');
+      expect(html).to.include('data-url="/api/v3/openapi.json"');
+      expect(html).to.include('<script src="/api/docs/scalar.js"></script>');
+      // no requests to the services of Scalar
+      const config = JSON.parse(/data-configuration="([^"]*)"/.exec(html)[1].replace(/&quot;/g, '"'));
+      expect(config).to.include({ telemetry: false, withDefaultFonts: false, showDeveloperTools: 'never' });
+      expect(config.agent).to.deep.equal({ disabled: true });
+      expect(config.mcp).to.deep.equal({ disabled: true });
+    });
+
+    it('serves the vendored Scalar bundle with its license notices', async function () {
+      const res = await app.fetch('/api/docs/scalar.js');
+      expect(res.status).to.equal(200);
+      expect(res.headers.get('content-type')).to.match(/javascript/);
+      const js = await res.text();
+      expect(js.startsWith('/*! @scalar/api-reference ')).to.equal(true);
+      expect(js).to.include('MIT License');
+      expect(js.length).to.be.greaterThan(1000000);
+    });
+  });
+
   describe('errors are Problem Details', function () {
     it('unknown routes and methods', async function () {
       let body = await expectProblem(await app.fetch('/api/v3/does/not/exist'), 404);
@@ -116,6 +143,13 @@ describe('API v3', function () {
       expect(body.detail).to.equal('no route GET /rc/api/v3/nope');
     });
 
+    it('serves the docs UI below the prefix, with the prefixed urls', async function () {
+      const html = await (await prefixed.fetch('/rc/api/docs')).text();
+      expect(html).to.include('data-url="/rc/api/v3/openapi.json"');
+      expect(html).to.include('<script src="/rc/api/docs/scalar.js"></script>');
+      expect((await prefixed.fetch('/rc/api/docs/scalar.js')).status).to.equal(200);
+    });
+
     it('does not serve the API without the prefix', async function () {
       const res = await prefixed.fetch('/api/v3/openapi.json');
       expect(res.status).to.not.equal(200);
@@ -135,6 +169,11 @@ describe('API v3', function () {
 
     it('the OpenAPI document is public (it describes the open source API, no data)', async function () {
       expect((await secured.fetch('/api/v3/openapi.json')).status).to.equal(200);
+    });
+
+    it('the docs UI is public too', async function () {
+      expect((await secured.fetch('/api/docs')).status).to.equal(200);
+      expect((await secured.fetch('/api/docs/scalar.js')).status).to.equal(200);
     });
 
     it('the legacy routes still need a session', async function () {

@@ -51,6 +51,7 @@
     "bcrypt": "~6.0.0"
   },
   "devDependencies": {
+    "@scalar/api-reference": "1.87.0",
     "@types/express": "~5.0.6",
     "@types/jsonwebtoken": "~9.0.10",
     "@types/lodash.isequal": "~4.5.8",

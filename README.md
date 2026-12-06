@@ -111,6 +111,12 @@ The connection can be established either via direct connection to redis server o
 via a sentinel instance. Most of this command line parameters map onto configuration params read from
 the config file - see [docs/configuration.md](docs/configuration.md) and [docs/connections.md](docs/connections.md).
 
+## REST API
+
+A new REST API (v3) is being built with [covenix](https://github.com/joeferner/covenix), it will replace the
+legacy `/apiv1` and `/apiv2` routes. Its OpenAPI document is served at `/api/v3/openapi.json` and the API
+docs at `/api/docs` (both below `server.urlPrefix` if set). The API has no endpoints yet.
+
 ## Configuration
 
 Redis Commander can be configured by configuration files, environment variables or using command line
