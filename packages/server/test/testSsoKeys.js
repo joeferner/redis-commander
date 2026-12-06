@@ -1,6 +1,6 @@
 // allow changing the config at runtime to check the different sso key configurations
 import './helpers/allowConfigMutations.js';
-import { expect } from 'chai';
+import { describe, it, beforeAll, afterAll, beforeEach, afterEach, expect } from 'vitest';
 import crypto from 'crypto';
 import fs from 'fs';
 import http from 'http';
@@ -39,20 +39,18 @@ describe('Test ssoKeys.js', function () {
   let jwksDocument = null;
   let jwksStatus = 200;
 
-  before(function (done) {
+  beforeAll(async function () {
     jwksServer = http.createServer(function (req, res) {
       jwksRequests++;
       res.writeHead(jwksStatus, { 'content-type': 'application/json' });
       res.end(JSON.stringify(jwksDocument));
     });
-    jwksServer.listen(0, '127.0.0.1', function () {
-      jwksUri = `http://127.0.0.1:${jwksServer.address().port}/jwks.json`;
-      done();
-    });
+    await new Promise((resolve) => jwksServer.listen(0, '127.0.0.1', resolve));
+    jwksUri = `http://127.0.0.1:${jwksServer.address().port}/jwks.json`;
   });
 
-  after(function (done) {
-    jwksServer.close(done);
+  afterAll(async function () {
+    await new Promise((resolve, reject) => jwksServer.close((err) => (err ? reject(err) : resolve())));
   });
 
   beforeEach(function () {

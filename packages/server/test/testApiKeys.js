@@ -1,6 +1,6 @@
 // API integration tests: keys tree (GET /keystree) and keys listing (GET /keys)
 
-import { expect } from 'chai';
+import { describe, it, beforeAll, afterAll, afterEach, expect } from 'vitest';
 import { startApp } from './helpers/app.js';
 import { getTestRedis, flushTestDb, closeTestRedis, MARKER_KEY } from './helpers/redis.js';
 
@@ -46,18 +46,17 @@ async function seedKeys() {
 }
 
 describe('api: keys', function () {
-  this.timeout(20000);
   let app;
   let connId;
 
-  before(async function () {
+  beforeAll(async function () {
     await flushTestDb();
     await seedKeys();
     app = await startApp();
     connId = await getConnectionId(app);
   });
 
-  after(async function () {
+  afterAll(async function () {
     if (app) await app.stop();
     await closeTestRedis();
   });
@@ -66,7 +65,7 @@ describe('api: keys', function () {
     let nodes;
     let tree;
 
-    before(async function () {
+    beforeAll(async function () {
       tree = await getJson(app, `/apiv2/keystree/${connId}`);
       nodes = byKeyName(tree);
     });
@@ -228,14 +227,14 @@ describe('api: keys', function () {
     let noScanApp;
     let noScanId;
 
-    before(async function () {
+    beforeAll(async function () {
       const redis = await getTestRedis();
       await redis.call('ACL', 'SETUSER', user, 'reset', 'on', '>pw', '~*', '+@all', '-scan', '-keys');
       noScanApp = await startApp({ args: ['--redis-username', user, '--redis-password', 'pw'] });
       noScanId = await getConnectionId(noScanApp);
     });
 
-    after(async function () {
+    afterAll(async function () {
       if (noScanApp) await noScanApp.stop();
       const redis = await getTestRedis();
       await redis.call('ACL', 'DELUSER', user);

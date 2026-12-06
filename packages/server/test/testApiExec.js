@@ -1,13 +1,12 @@
 // API integration tests: POST /exec (web CLI)
 
-import { expect } from 'chai';
+import { describe, it, beforeAll, afterAll, beforeEach, afterEach, expect } from 'vitest';
 import { startApp } from './helpers/app.js';
 import { getTestRedis, flushTestDb, closeTestRedis, redisTestConfig } from './helpers/redis.js';
 
 const TIMEOUT_MS = 5000;
 
 describe('api: exec (web CLI)', function () {
-  this.timeout(20000);
   let app;
   let connId;
   let redis;
@@ -36,14 +35,14 @@ describe('api: exec (web CLI)', function () {
     return body.data;
   }
 
-  before(async function () {
+  beforeAll(async function () {
     await flushTestDb();
     redis = await getTestRedis();
     app = await startApp();
     connId = await getConnId(app);
   });
 
-  after(async function () {
+  afterAll(async function () {
     if (app) await app.stop();
     await closeTestRedis();
   });
@@ -149,11 +148,11 @@ describe('api: exec (web CLI)', function () {
   describe('read-only mode', function () {
     let readOnlyApp;
 
-    before(async function () {
+    beforeAll(async function () {
       readOnlyApp = await startApp({ args: ['--read-only'] });
     });
 
-    after(async function () {
+    afterAll(async function () {
       if (readOnlyApp) await readOnlyApp.stop();
     });
 

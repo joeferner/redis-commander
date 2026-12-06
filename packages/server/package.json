@@ -53,11 +53,10 @@
   "devDependencies": {
     "@types/node": "^22.20.7",
     "c8": "^12.0.0",
-    "chai": "^5.2.1",
     "esbuild": "^0.28.2",
     "events": "^3.3.0",
-    "mocha": "^12.0.3",
-    "tsx": "^4.23.15"
+    "tsx": "^4.23.15",
+    "vitest": "^5.1.2"
   },
   "engines": {
     "node": ">=22"
@@ -84,7 +83,7 @@
     "postinstall": "echo '==> INFO: Errors with module \"bcrypt\" can be ignored'",
     "prepack": "npm run build:server && node -e \"for (const f of ['README.md', 'LICENSE']) require('fs').copyFileSync('../../' + f, f)\"",
     "postpack": "node -e \"for (const f of ['README.md', 'LICENSE']) require('fs').rmSync(f, { force: true })\"",
-    "test": "npm run build:server && mocha",
-    "coverage": "npm run build:server && c8 mocha"
+    "test": "npm run build:server && vitest run",
+    "coverage": "npm run build:server && c8 vitest run"
   }
 }

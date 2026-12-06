@@ -1,6 +1,6 @@
 // API integration tests: export (GET /tools/export) and import (POST /tools/import)
 
-import { expect } from 'chai';
+import { describe, it, beforeAll, afterAll, beforeEach, expect } from 'vitest';
 import { startApp } from './helpers/app.js';
 import { getTestRedis, flushTestDb, closeTestRedis, MARKER_KEY } from './helpers/redis.js';
 
@@ -8,7 +8,6 @@ const TIMEOUT_MS = 5000;
 const BINARY = Buffer.from([0x00, 0xff, 0x0a, 0x22, 0x5c, 0x61]); // \0, invalid utf-8, \n, ", \, a
 
 describe('api: import/export', function () {
-  this.timeout(20000);
   let app;
   let connId;
   let redis;
@@ -70,14 +69,14 @@ describe('api: import/export', function () {
     return (await redis.client('LIST')).split('\n').filter(Boolean).length;
   }
 
-  before(async function () {
+  beforeAll(async function () {
     await flushTestDb();
     redis = await getTestRedis();
     app = await startApp();
     connId = await getConnId(app);
   });
 
-  after(async function () {
+  afterAll(async function () {
     if (app) await app.stop();
     await closeTestRedis();
   });
@@ -143,13 +142,13 @@ describe('api: import/export', function () {
       expect(text).to.include('RPUSH "list" "3"\nRPUSH "list" "1"\nRPUSH "list" "2"\n');
     });
 
-    it('writes ReJSON keys as JSON.SET', async function () {
-      if ((await redis.call('JSON.SET', 'json', '$', '{"a":[1,"x"]}').catch(() => null)) !== 'OK') this.skip();
+    it('writes ReJSON keys as JSON.SET', async function (ctx) {
+      if ((await redis.call('JSON.SET', 'json', '$', '{"a":[1,"x"]}').catch(() => null)) !== 'OK') ctx.skip();
       expect(await exportLines()).to.deep.equal(['JSON.SET "json" $ "{\\"a\\":[1,\\"x\\"]}"']);
     });
 
-    it('writes keys of other module types as RESTOREB64', async function () {
-      if ((await redis.call('TS.CREATE', 'ts').catch(() => null)) !== 'OK') this.skip();
+    it('writes keys of other module types as RESTOREB64', async function (ctx) {
+      if ((await redis.call('TS.CREATE', 'ts').catch(() => null)) !== 'OK') ctx.skip();
       expect(await exportLines()).to.match(/^RESTOREB64 "ts" 0 "[A-Za-z0-9+/=]+"$/);
     });
 
@@ -208,8 +207,8 @@ describe('api: import/export', function () {
       });
     });
 
-    it('writes ReJSON values as JSON', async function () {
-      if ((await redis.call('JSON.SET', 'json', '$', '{"a":[1,"x"]}').catch(() => null)) !== 'OK') this.skip();
+    it('writes ReJSON values as JSON', async function (ctx) {
+      if ((await redis.call('JSON.SET', 'json', '$', '{"a":[1,"x"]}').catch(() => null)) !== 'OK') ctx.skip();
       expect(JSON.parse(await exportText({ type: 'json' })).json).to.deep.equal({ a: [1, 'x'] });
     });
 
@@ -268,8 +267,8 @@ describe('api: import/export', function () {
       });
     }
 
-    it('imports an export of ReJSON keys', async function () {
-      if ((await redis.call('JSON.SET', 'json', '$', '{"a":[1,"x"]}').catch(() => null)) !== 'OK') this.skip();
+    it('imports an export of ReJSON keys', async function (ctx) {
+      if ((await redis.call('JSON.SET', 'json', '$', '{"a":[1,"x"]}').catch(() => null)) !== 'OK') ctx.skip();
       const exported = await exportText();
       await redis.flushdb();
       await importOk(exported);
@@ -452,11 +451,11 @@ describe('api: import/export', function () {
   describe('read-only mode', function () {
     let readOnlyApp;
 
-    before(async function () {
+    beforeAll(async function () {
       readOnlyApp = await startApp({ args: ['--read-only'] });
     });
 
-    after(async function () {
+    afterAll(async function () {
       if (readOnlyApp) await readOnlyApp.stop();
     });
 

@@ -1,13 +1,12 @@
 // API integration tests: key details, create, rename, delete, decode for every type
 
-import { expect } from 'chai';
+import { describe, it, beforeAll, afterAll, beforeEach, expect } from 'vitest';
 import { startApp } from './helpers/app.js';
 import { getTestRedis, flushTestDb, closeTestRedis } from './helpers/redis.js';
 
 const TIMEOUT_MS = 5000;
 
 describe('api: key details, create, rename, delete', function () {
-  this.timeout(20000);
   let app;
   let connId;
   let redis;
@@ -41,7 +40,7 @@ describe('api: key details, create, rename, delete', function () {
     if (text !== undefined) expect(body).to.equal(text);
   }
 
-  before(async function () {
+  beforeAll(async function () {
     await flushTestDb();
     redis = await getTestRedis();
     // JSON is built into Redis 8, older servers need the RedisJSON module
@@ -52,7 +51,7 @@ describe('api: key details, create, rename, delete', function () {
     connId = encodeURIComponent(body.connections[0].conId);
   });
 
-  after(async function () {
+  afterAll(async function () {
     if (app) await app.stop();
     await closeTestRedis();
   });
@@ -168,8 +167,8 @@ describe('api: key details, create, rename, delete', function () {
       expect((await getKey('stream')).items).to.deep.equal([{ timestamp: '1-1', field: 'f1', value: 'v1', number: 1 }]);
     });
 
-    it('ReJSON: the JSON document as string', async function () {
-      if (!hasJsonModule) this.skip();
+    it('ReJSON: the JSON document as string', async function (ctx) {
+      if (!hasJsonModule) ctx.skip();
       await redis.call('JSON.SET', 'json', '.', '{"a":[1,2],"b":"x"}');
       expect(await getKey('json')).to.deep.equal({
         ttl: -1,
@@ -210,11 +209,11 @@ describe('api: key details, create, rename, delete', function () {
     describe('--max-hash-field-size', function () {
       let limitedApp;
 
-      before(async function () {
+      beforeAll(async function () {
         limitedApp = await startApp({ args: ['--max-hash-field-size', '10'] });
       });
 
-      after(async function () {
+      afterAll(async function () {
         if (limitedApp) await limitedApp.stop();
       });
 
@@ -278,8 +277,8 @@ describe('api: key details, create, rename, delete', function () {
       expect(entry.timestamp).to.match(/^\d+-\d+$/);
     });
 
-    it('ReJSON', async function () {
-      if (!hasJsonModule) this.skip();
+    it('ReJSON', async function (ctx) {
+      if (!hasJsonModule) ctx.skip();
       await expectOk(send('POST', keyUrl('json'), { keyType: 'ReJSON-RL', stringValue: '{"a":[1,2]}' }), 'OK');
       expect(await redis.call('JSON.GET', 'json')).to.equal('{"a":[1,2]}');
     });
@@ -444,11 +443,11 @@ describe('api: key details, create, rename, delete', function () {
   describe('read-only mode', function () {
     let readOnlyApp;
 
-    before(async function () {
+    beforeAll(async function () {
       readOnlyApp = await startApp({ args: ['--read-only'] });
     });
 
-    after(async function () {
+    afterAll(async function () {
       if (readOnlyApp) await readOnlyApp.stop();
     });
 

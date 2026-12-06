@@ -36,10 +36,6 @@ export default [
     languageOptions: { ecmaVersion: 2022, sourceType: 'commonjs', globals: { ...globals.node } },
   },
   {
-    files: ['packages/server/test/**/*.js'],
-    languageOptions: { globals: { ...globals.mocha } },
-  },
-  {
     // esbuild entry for the browser bundle
     files: ['packages/server/web/client/**/*.js'],
     languageOptions: { globals: { ...globals.browser } },
