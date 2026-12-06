@@ -24,6 +24,7 @@
 #### Bugfixes
 * any web page visited could change data of a Redis Commander without http auth (e.g. run commands with a form posted to `/apiv2/exec`): requests changing data from other origins are rejected now (CSRF)
 * helm chart: the HorizontalPodAutoscaler had the CPU target twice and an empty memory target with `autoscaling.targetMemoryUtilizationPercentage`
+* helm chart: a Service named `redis` in the namespace added a second connection without password (Kubernetes service env var `REDIS_PORT=tcp://...`), the pod has `enableServiceLinks: false` now
 
 ## Version 0.11.0
 #### Upgrade notes

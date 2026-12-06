@@ -22,12 +22,17 @@ retry() {
 }
 
 kubectl rollout status "${DEPLOYMENT}" --timeout=180s
+# the pod of the current rollout: pods of the previous one may still be terminating after an upgrade
+POD="pod/$(kubectl get pods --selector "app.kubernetes.io/instance=${RELEASE},app.kubernetes.io/name=redis-commander" \
+  --output go-template='{{range .items}}{{if not .metadata.deletionTimestamp}}{{.metadata.name}}{{"\n"}}{{end}}{{end}}' |
+  head -1)"
+echo "checking ${POD}"
 
 echo "healthcheck"
-retry kubectl exec "${DEPLOYMENT}" -- /redis-commander/bin/healthcheck.js
+retry kubectl exec "${POD}" -- /redis-commander/bin/healthcheck.js
 
 echo "redis connections"
-retry kubectl exec "${DEPLOYMENT}" -- node -e '
+retry kubectl exec "${POD}" -- node -e '
 fetch("http://127.0.0.1:8081/apiv2/server/info")
   .then((res) => res.json())
   .then(({ data }) => {
