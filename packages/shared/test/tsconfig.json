@@ -1,0 +1,15 @@
+{
+  // type checks of the vitest tests (vitest runs them from the source, nothing is emitted)
+  "extends": "../../../tsconfig.base.json",
+  "compilerOptions": {
+    "composite": true,
+    "noEmit": true,
+    "rootDir": ".",
+    "tsBuildInfoFile": "../dist/test.tsbuildinfo",
+    "lib": ["ES2022"],
+    "types": []
+  },
+  // encoding.d.ts: TextEncoder/TextDecoder, also used by the tests
+  "include": [".", "../src/encoding.d.ts"],
+  "references": [{ "path": ".." }]
+}
