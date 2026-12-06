@@ -42,6 +42,26 @@ describe('api: server', function () {
     await closeTestRedis();
   });
 
+  describe('static files of the web UI', function () {
+    it('serves the scripts and styles loaded by the page, including those from dependencies', async function () {
+      const page = await (await app.fetch('/')).text();
+      const assets = [...page.matchAll(/(?:src|href)="([^"]+\.(?:js|css|png))"/g)].map((m) => m[1]);
+      // files served from node_modules (jstree, clipboard, json-viewer, ejs, dateformat)
+      expect(assets).to.include.members([
+        'jstree/jstree.js',
+        'clipboard/clipboard.min.js',
+        'json-viewer/jquery.json-viewer.js',
+        'json-viewer/jquery.json-viewer.css',
+        'scripts/ejs.min.js',
+        'dateformat/dateformat.js',
+      ]);
+      for (const asset of assets) {
+        const res = await app.fetch(`/${asset}`);
+        expect(res.status, asset).to.equal(200);
+      }
+    });
+  });
+
   describe('GET /server/info', function () {
     for (const api of ['apiv1', 'apiv2']) {
       it(`${api}: returns info of all connections`, async function () {

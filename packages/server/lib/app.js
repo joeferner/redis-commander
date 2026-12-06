@@ -201,10 +201,11 @@ module.exports = function (_redisConnections) {
   app.use(`${urlPrefix}/clipboard`, express.static(path.join(modulesPath('clipboard'), 'dist')));
   app.use(`${urlPrefix}/dateformat`, express.static(path.join(modulesPath('dateformat'), 'lib')));
   app.use(`${urlPrefix}/scripts/ejs.min.js`, express.static(path.join(modulesPath('ejs'), 'ejs.min.js')));
-  // modulesPath() does not work on following plugin as this is not real npm module wih main script
+  // modulesPath() does not work on following plugin as this is not real npm module wih main script,
+  // resolve its package.json instead (node_modules may be in a parent directory, e.g. npm workspaces)
   app.use(
     `${urlPrefix}/json-viewer`,
-    express.static(path.join(__dirname, '..', 'node_modules', 'jquery.json-viewer', 'json-viewer')),
+    express.static(path.join(path.dirname(require.resolve('jquery.json-viewer/package.json')), 'json-viewer')),
   );
 
   // removed unmaintained browserify-middleware as it has some insecure dependencies by now

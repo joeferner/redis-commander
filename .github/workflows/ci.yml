@@ -47,7 +47,7 @@ jobs:
           {
             echo '### Test coverage (server code)'
             echo '```'
-            npx c8 report --reporter=text
+            (cd packages/server && npx c8 report --reporter=text)
             echo '```'
           } >> "$GITHUB_STEP_SUMMARY"
       - name: Upload coverage report
@@ -56,14 +56,14 @@ jobs:
         with:
           name: coverage
           path: |
-            coverage/
-            !coverage/tmp/
+            packages/server/coverage/
+            !packages/server/coverage/tmp/
           retention-days: 14
       - name: Check committed browser bundle is up to date
         run: |
           npm run build
-          git diff --exit-code -- web/static/scripts/vendor.js \
-            || { echo "::error::web/static/scripts/vendor.js is out of date, run 'npm run build' and commit it"; exit 1; }
+          git diff --exit-code -- packages/server/web/static/scripts/vendor.js \
+            || { echo "::error::packages/server/web/static/scripts/vendor.js is out of date, run 'npm run build' and commit it"; exit 1; }
       - name: Audit production dependencies
         run: npm audit --omit=dev
 
@@ -111,7 +111,9 @@ jobs:
           cache: npm
       - name: Pack and install the package as users would
         run: |
-          npm pack
+          npm pack --workspace packages/server
+          tar -tzf redis-commander-*.tgz | grep -q '^package/README.md$' || { echo "::error::README.md missing in the npm package"; exit 1; }
+          tar -tzf redis-commander-*.tgz | grep -q '^package/LICENSE$' || { echo "::error::LICENSE missing in the npm package"; exit 1; }
           npm install --global ./redis-commander-*.tgz
       - name: Start redis-commander and check it responds
         run: |
@@ -122,7 +124,35 @@ jobs:
           done
           curl -sf http://127.0.0.1:8081/ | grep -q 'scripts/vendor.js'
           curl -sf http://127.0.0.1:8081/scripts/vendor.js > /dev/null
+          curl -sf http://127.0.0.1:8081/json-viewer/jquery.json-viewer.js > /dev/null
           curl -sf http://127.0.0.1:8081/apiv2/server/info | grep -q '"connectionId"'
       - name: Show app log
         if: always()
         run: cat app.log
+
+  docker:
+    name: Docker image
+    runs-on: ubuntu-latest
+    services:
+      redis:
+        image: redis
+        ports:
+          - 6379:6379
+    steps:
+      - uses: actions/checkout@v7
+      - name: Build the image (linux/amd64 only, the release builds all platforms)
+        run: docker build -t redis-commander:ci .
+      - name: Start the container and check it responds
+        run: |
+          docker run -d --name rc --network host -e REDIS_HOSTS=local:127.0.0.1:6379 redis-commander:ci
+          for _ in $(seq 1 30); do
+            curl -sf http://127.0.0.1:8081/healthcheck > /dev/null && break
+            sleep 1
+          done
+          curl -sf http://127.0.0.1:8081/ | grep -q 'scripts/vendor.js'
+          curl -sf http://127.0.0.1:8081/json-viewer/jquery.json-viewer.js > /dev/null
+          curl -sf http://127.0.0.1:8081/apiv2/server/info | grep -q '"connectionId"'
+          docker exec rc /redis-commander/bin/healthcheck.js
+      - name: Show container log
+        if: always()
+        run: docker logs rc

@@ -6,15 +6,15 @@ export default [
   {
     ignores: [
       'node_modules/',
-      'coverage/',
+      '**/coverage/',
       'tmp/',
       'test-results/',
       'playwright-report/',
       // vendored third-party code and the generated browser bundle
-      'web/static/bootstrap/',
-      'web/static/scripts/jquery-*.js',
-      'web/static/scripts/jquery.*.js',
-      'web/static/scripts/vendor.js',
+      'packages/server/web/static/bootstrap/',
+      'packages/server/web/static/scripts/jquery-*.js',
+      'packages/server/web/static/scripts/jquery.*.js',
+      'packages/server/web/static/scripts/vendor.js',
     ],
   },
   js.configs.recommended,
@@ -28,17 +28,17 @@ export default [
     },
   },
   {
-    files: ['test/**/*.js'],
+    files: ['packages/server/test/**/*.js'],
     languageOptions: { globals: { ...globals.mocha } },
   },
   {
     // esbuild entry for the browser bundle: CommonJS require() in the browser
-    files: ['web/client/**/*.js'],
+    files: ['packages/server/web/client/**/*.js'],
     languageOptions: { globals: { ...globals.browser, ...globals.commonjs } },
   },
   {
-    // classic browser scripts loaded by web/views/layout.ejs, sharing globals with each other
-    files: ['web/static/scripts/*.js'],
+    // classic browser scripts loaded by packages/server/web/views/layout.ejs, sharing globals with each other
+    files: ['packages/server/web/static/scripts/*.js'],
     languageOptions: {
       sourceType: 'script',
       globals: {
@@ -54,7 +54,7 @@ export default [
     },
   },
   {
-    files: ['web/static/scripts/redisCommander.js'],
+    files: ['packages/server/web/static/scripts/redisCommander.js'],
     languageOptions: { globals: { BinaryView: 'readonly' } }, // web/static/scripts/binaryView.js
   },
   {

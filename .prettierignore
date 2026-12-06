@@ -1,5 +1,5 @@
 node_modules/
-coverage/
+**/coverage/
 tmp/
 dist/
 package-lock.json
@@ -11,7 +11,7 @@ CHANGELOG.md
 # changes in the chart also need a chart version bump
 k8s/helm-chart/
 # vendored third-party code and the generated browser bundle
-web/static/bootstrap/
-web/static/scripts/jquery-*.js
-web/static/scripts/jquery.*.js
-web/static/scripts/vendor.js
+packages/server/web/static/bootstrap/
+packages/server/web/static/scripts/jquery-*.js
+packages/server/web/static/scripts/jquery.*.js
+packages/server/web/static/scripts/vendor.js

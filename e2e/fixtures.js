@@ -1,14 +1,14 @@
 'use strict';
 
 // Fixtures for the e2e tests:
-// - app: redis-commander started once per worker (test/helpers/app.js), options per file via
+// - app: redis-commander started once per worker (packages/server/test/helpers/app.js), options per file via
 //   test.use({ appArgs: [...], appEnv: {...} })
-// - redis: client for the test database, flushed before each test (test/helpers/redis.js)
+// - redis: client for the test database, flushed before each test (packages/server/test/helpers/redis.js)
 // - page: opened at the app, fails the test on uncaught JavaScript errors in the page
 
 const base = require('@playwright/test');
-const { startApp } = require('../test/helpers/app');
-const { getTestRedis, flushTestDb, closeTestRedis, redisTestConfig } = require('../test/helpers/redis');
+const { startApp } = require('../packages/server/test/helpers/app');
+const { getTestRedis, flushTestDb, closeTestRedis, redisTestConfig } = require('../packages/server/test/helpers/redis');
 
 const connectionId = `R:${redisTestConfig.host}:${redisTestConfig.port}:${redisTestConfig.db}`;
 
