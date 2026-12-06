@@ -2,6 +2,7 @@
 // OpenAPI document. The web client does not import them: it gets the types (and validators) from the client generated
 // by covenix.
 export { AuthStatus, SessionTokens, SignInRequest, SsoSignInRequest } from './auth.js';
+export { JsonViewType, UiConfig } from './config.js';
 export { Encoding, isBase64, checkBase64Fields } from './encoding.js';
 export {
   Connection,

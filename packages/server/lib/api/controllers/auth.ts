@@ -41,7 +41,12 @@ export class AuthController {
         () => false,
       );
     }
-    return { signInRequired: !this.auth.disabled, ssoEnabled: ssoEnabled(), authenticated };
+    return {
+      signInRequired: !this.auth.disabled,
+      ssoEnabled: ssoEnabled(),
+      authenticated,
+      sessionHeader: this.auth.headerName,
+    };
   }
 
   @Post('signin')

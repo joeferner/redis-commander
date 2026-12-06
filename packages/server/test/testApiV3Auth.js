@@ -84,7 +84,12 @@ describe('API v3 auth', function () {
       it('is public and tells whether the request is signed in', async function () {
         const res = await get(app, '/api/v3/auth/status');
         expect(res.status).to.equal(200);
-        expect(await res.json()).to.deep.equal({ signInRequired: true, ssoEnabled: true, authenticated: false });
+        expect(await res.json()).to.deep.equal({
+          signInRequired: true,
+          ssoEnabled: true,
+          authenticated: false,
+          sessionHeader: 'Authorization',
+        });
         const { bearerToken, queryToken } = await signIn();
         expect((await (await get(app, '/api/v3/auth/status', bearerToken)).json()).authenticated).to.equal(true);
         // single use tokens are not for the header
@@ -229,7 +234,12 @@ describe('API v3 auth', function () {
 
     it('needs no sign-in, every sign-in and renewal succeeds', async function () {
       const res = await get(app, '/api/v3/auth/status');
-      expect(await res.json()).to.deep.equal({ signInRequired: false, ssoEnabled: false, authenticated: false });
+      expect(await res.json()).to.deep.equal({
+        signInRequired: false,
+        ssoEnabled: false,
+        authenticated: false,
+        sessionHeader: 'Authorization',
+      });
       await expectTokens(await post(app, '/api/v3/auth/signin', { username: 'any', password: 'thing' }));
       await expectTokens(await post(app, '/api/v3/auth/sso', { accessToken: 'anything' }));
       await expectTokens(await post(app, '/api/v3/auth/token'));

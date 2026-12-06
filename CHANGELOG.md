@@ -5,6 +5,7 @@
 * start of the REST API v3 built with covenix: OpenAPI document at `/api/v3/openapi.json`, API docs (Scalar) at `/api/docs`, errors as RFC 9457 Problem Details
 * API v3 sign-in: auth status, sign-in with username and password or an SSO token, renewal of the session token (`/api/v3/auth`); the session token is sent as `Bearer` token, read-only mode answers write requests with 403
 * API v3 connections: list, add, detect the databases of a server, remove (`/api/v3/connections`)
+* API v3 UI settings (`/api/v3/config`); the auth status tells the header to send the session token in
 
 ## Version 0.12.0
 #### Upgrade notes

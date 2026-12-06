@@ -115,10 +115,11 @@ the config file - see [docs/configuration.md](docs/configuration.md) and [docs/c
 
 A new REST API (v3) is being built with [covenix](https://github.com/joeferner/covenix), it will replace the
 legacy `/apiv1` and `/apiv2` routes. Its OpenAPI document is served at `/api/v3/openapi.json` and the API
-docs at `/api/docs` (both below `server.urlPrefix` if set). Endpoints so far: the sign-in (`/api/v3/auth`) and the connections (`/api/v3/connections`).
-With http auth configured, sign in with `POST /api/v3/auth/signin` and send the returned `bearerToken` as
-`Authorization: Bearer <token>` (or in the header set by `server.httpAuthHeaderName`); it is valid for 60
-seconds, renew it with `POST /api/v3/auth/token`.
+docs at `/api/docs` (both below `server.urlPrefix` if set). Endpoints so far: the sign-in (`/api/v3/auth`),
+the connections (`/api/v3/connections`) and the UI settings (`/api/v3/config`). With http auth configured,
+sign in with `POST /api/v3/auth/signin` and send the returned `bearerToken` as `Authorization: Bearer <token>`
+(or in the header set by `server.httpAuthHeaderName`); it is valid for 60 seconds, renew it with
+`POST /api/v3/auth/token`.
 
 ## Configuration
 
