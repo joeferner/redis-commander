@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { parseCommands, quote, splitCommandLine } from './redisCli.js';
+import { parseCommands, quote, splitCommandLine } from '../src/redisCli.js';
 
 const bytes = (...values: number[]): Uint8Array => Uint8Array.from(values);
 const utf8 = (text: string): Uint8Array => new TextEncoder().encode(text);

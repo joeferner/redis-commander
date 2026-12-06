@@ -461,7 +461,7 @@ pick up changes there. Run `npm run build` only if the browserified client depen
 (`readline-browserify`, `cmdparser`, `lossless-json`) change.
 
 Run the tests with `npm test`: the [vitest](https://vitest.dev) tests of `packages/shared`
-(`src/*.test.ts`) and of the server (`packages/server/test/`). The integration tests of the server start the app as a separate process on a free
+(`test/`, type checked by `tsc -b` too) and of the server (`packages/server/test/`). The integration tests of the server start the app as a separate process on a free
 port and need Redis (the one started above): they use database 15 and flush it before each test.
 In the dev container run `REDIS_TEST_HOST=172.17.0.1 npm test`. Set `REDIS_TEST_HOST`,
 `REDIS_TEST_PORT` and `REDIS_TEST_DB` to use another server or database; the tests refuse to flush
@@ -475,7 +475,8 @@ against the same Redis database. Install the browser once with
 `REDIS_TEST_HOST=172.17.0.1 npm run test:e2e`). Failed tests keep a trace in `test-results/`, open it
 with `npx playwright show-trace <path to trace.zip>`; in CI the report is attached to the workflow run.
 
-Before committing, run `npm run lint` and `npm run format` (Prettier); CI checks both. The dev
+Before committing, run `npm run lint` and `npm run format` (Prettier); CI checks both. ESLint
+checks TypeScript files with the type-checked rules of [typescript-eslint](https://typescript-eslint.io). The dev
 container formats files on save. To hide the bulk reformatting commit from `git blame`, run
 `git config blame.ignoreRevsFile .git-blame-ignore-revs` once.
 

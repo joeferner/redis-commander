@@ -1,6 +1,9 @@
 import js from '@eslint/js';
 import globals from 'globals';
 import prettier from 'eslint-config-prettier';
+import tseslint from 'typescript-eslint';
+
+const tsFiles = ['**/*.ts'];
 
 export default [
   {
@@ -64,6 +67,7 @@ export default [
   {
     // Code-quality findings in existing code are warnings until the TypeScript conversion
     // (Phase 2) and the React rewrite (Phase 5) replace that code. New errors still fail CI.
+    files: ['**/*.js', '**/*.cjs'],
     rules: {
       'no-unused-vars': 'warn',
       'no-useless-assignment': 'warn',
@@ -71,6 +75,15 @@ export default [
       'no-prototype-builtins': 'warn',
       'no-case-declarations': 'warn',
       'preserve-caught-error': 'warn',
+    },
+  },
+  // TypeScript: recommended rules including the ones that need type information, each file checked with
+  // the tsconfig.json it belongs to (project service)
+  ...tseslint.configs.recommendedTypeChecked.map((config) => ({ ...config, files: tsFiles })),
+  {
+    files: tsFiles,
+    languageOptions: {
+      parserOptions: { projectService: true, tsconfigRootDir: import.meta.dirname },
     },
   },
   prettier,
