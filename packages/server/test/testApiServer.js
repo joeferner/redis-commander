@@ -43,14 +43,13 @@ describe('api: server', function () {
     it('serves the scripts and styles loaded by the page, including those from dependencies', async function () {
       const page = await (await app.fetch('/')).text();
       const assets = [...page.matchAll(/(?:src|href)="([^"]+\.(?:js|css|png))"/g)].map((m) => m[1]);
-      // files served from node_modules (jstree, clipboard, json-viewer, ejs, dateformat)
+      // files served from node_modules (jstree, clipboard, json-viewer, ejs)
       expect(assets).to.include.members([
         'jstree/jstree.js',
         'clipboard/clipboard.min.js',
         'json-viewer/jquery.json-viewer.js',
         'json-viewer/jquery.json-viewer.css',
         'scripts/ejs.min.js',
-        'dateformat/dateformat.js',
       ]);
       for (const asset of assets) {
         const res = await app.fetch(`/${asset}`);

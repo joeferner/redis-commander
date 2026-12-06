@@ -18,6 +18,8 @@ process.chdir(packageDir);
 process.env['ALLOW_CONFIG_MUTATIONS'] = 'true';
 // node-config reads the config directory when loaded: import it (and the code using it) after the setup above
 const { default: nodeConfig } = await import('config');
+// extendDeep() is no longer part of config.util since node-config 4.2
+const { Util: configUtil } = await import('config/lib/util.js');
 const myUtils = await import('./util.js');
 const connectionWrapper = await import('./connections.js');
 const { default: app } = await import('./app.js');
@@ -46,7 +48,9 @@ const config = nodeConfig as MutableConfig;
 
 let redisConnections: ConnectionWrapper;
 
-const parser = yargs(hideBin(process.argv));
+// yargs 18 does not find the version in package.json by itself
+const { version } = JSON.parse(fs.readFileSync(`${packageDir}/package.json`, 'utf8')) as { version: string };
+const parser = yargs(hideBin(process.argv)).version(version);
 const args = parser
   .alias('h', 'help')
   .alias('h', '?')
@@ -404,7 +408,7 @@ if (startServer) {
       })
       .then((oldConfig) => {
         // old config only contains some ui parameters or connection definitions
-        config.ui = config.util.extendDeep(config.ui, oldConfig?.ui) as MutableConfig['ui'];
+        config.ui = configUtil.extendDeep(config.ui, oldConfig?.ui) as MutableConfig['ui'];
         if (Array.isArray(oldConfig?.connections) && oldConfig.connections.length > 0) {
           (oldConfig.connections as ConnectionConfig[]).forEach(function (cfg) {
             if (!connectionWrapper.containsConnection(config.connections, cfg)) {

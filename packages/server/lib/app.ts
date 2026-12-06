@@ -204,7 +204,6 @@ export default function createApp(redisConnections: ConnectionWrapper): express.
   app.use(urlPrefix, express.static(staticPath));
   app.use(`${urlPrefix}/jstree`, express.static(path.join(modulesPath('jstree'), 'dist')));
   app.use(`${urlPrefix}/clipboard`, express.static(path.join(modulesPath('clipboard'), 'dist')));
-  app.use(`${urlPrefix}/dateformat`, express.static(path.join(modulesPath('dateformat'), 'lib')));
   app.use(`${urlPrefix}/scripts/ejs.min.js`, express.static(path.join(modulesPath('ejs'), 'ejs.min.js')));
   // modulesPath() does not work on following plugin as this is not real npm module wih main script,
   // resolve its package.json instead (node_modules may be in a parent directory, e.g. npm workspaces)

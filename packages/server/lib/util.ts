@@ -3,6 +3,8 @@ import type { ConnectionOptions } from 'tls';
 import path from 'path';
 import crypto from 'crypto';
 import config from 'config';
+// extendDeep() and setPath() are no longer part of config.util since node-config 4.2
+import { Util as configUtil } from 'config/lib/util.js';
 import { Cluster, Redis, type ClusterOptions, type RedisOptions } from 'ioredis';
 import * as ssoKeys from './ssoKeys.js';
 import type {
@@ -156,7 +158,7 @@ async function migrateDeprecatedConfig(): Promise<void> {
       oldConnections.push(con);
     });
   }
-  const merged = config.util.extendDeep(newConfig, oldConfig) as Record<string, unknown>;
+  const merged = configUtil.extendDeep(newConfig, oldConfig) as Record<string, unknown>;
   try {
     await saveLocalConfig(merged);
   } catch (errSave) {
@@ -376,8 +378,8 @@ function validateConfig(): void {
           return;
 
         case 'number':
-          if (value === 0) c.util.setPath(c, key.split('.'), false);
-          else if (value === 1) c.util.setPath(c, key.split('.'), true);
+          if (value === 0) configUtil.setPath(c, key.split('.'), false);
+          else if (value === 1) configUtil.setPath(c, key.split('.'), true);
           else if (ignoreError !== true) hasError(`Config key "${key}" has invalid value. Value must be boolean!`);
           break;
 
@@ -387,13 +389,13 @@ function validateConfig(): void {
             case 'yes':
             case 'on':
             case '1':
-              c.util.setPath(c, key.split('.'), true);
+              configUtil.setPath(c, key.split('.'), true);
               break;
             case 'false':
             case 'no':
             case 'off':
             case '0':
-              c.util.setPath(c, key.split('.'), false);
+              configUtil.setPath(c, key.split('.'), false);
               break;
             default:
               if (ignoreError !== true) hasError(`Config key "${key}" has invalid value. Value must be boolean!`);
@@ -416,7 +418,7 @@ function validateConfig(): void {
           if (isNaN(Number(value)))
             return hasError(`Config key "${key}" has invalid value (current: ${value}). Value must be a number!`);
 
-          c.util.setPath(c, key.split('.'), Number(value));
+          configUtil.setPath(c, key.split('.'), Number(value));
           break;
         default:
           return hasError(`Config key "${key}" has invalid value (current: ${String(value)}). Value must be a number!`);
@@ -490,15 +492,15 @@ function validateConfig(): void {
     const clustersKey = 'connections.' + index + '.clusters';
     if (c.has(sentinelsKey) && c.get<unknown>(sentinelsKey)) {
       try {
-        c.util.setPath(c, sentinelsKey.split('.'), parseRedisServerList(sentinelsKey, c.get<unknown>(sentinelsKey)));
+        configUtil.setPath(c, sentinelsKey.split('.'), parseRedisServerList(sentinelsKey, c.get<unknown>(sentinelsKey)));
       } catch (e) {
         hasError(errorMessage(e));
       }
       const groupName = 'connections.' + index + '.sentinelName';
-      if (!c.has(groupName)) c.util.setPath(c, groupName.split('.'), c.get<string>('redis.defaultSentinelGroup'));
+      if (!c.has(groupName)) configUtil.setPath(c, groupName.split('.'), c.get<string>('redis.defaultSentinelGroup'));
     } else if (c.has(clustersKey) && c.get<unknown>(clustersKey)) {
       try {
-        c.util.setPath(c, clustersKey.split('.'), parseRedisServerList(clustersKey, c.get<unknown>(clustersKey)));
+        configUtil.setPath(c, clustersKey.split('.'), parseRedisServerList(clustersKey, c.get<unknown>(clustersKey)));
       } catch (e) {
         hasError(errorMessage(e));
       }
@@ -522,7 +524,7 @@ function validateConfig(): void {
         case 'string':
           if (tlsProp.startsWith('{')) {
             try {
-              c.util.setPath(c, tlsKey.split('.'), JSON.parse(tlsProp));
+              configUtil.setPath(c, tlsKey.split('.'), JSON.parse(tlsProp));
             } catch {
               hasError(
                 `Invalid type for key ${tlsKey}: must be either boolean or object with tls socket params or json parsable string`,
@@ -539,7 +541,7 @@ function validateConfig(): void {
   // check url prefix - must start with / and must not end with it (just remove it than for easier cases)
   let urlPrefix = c.get<string>('server.urlPrefix');
   if (urlPrefix === '/' || urlPrefix === '//') {
-    c.util.setPath(c, ['server', 'urlPrefix'], '');
+    configUtil.setPath(c, ['server', 'urlPrefix'], '');
     urlPrefix = '';
   }
   if (urlPrefix && !urlPrefix.startsWith('/')) {
@@ -547,7 +549,7 @@ function validateConfig(): void {
   } else if (urlPrefix.length > 1 && urlPrefix.endsWith('/')) {
     if (urlPrefix.endsWith('//'))
       hasError(`Config key "server.urlPrefix" value must not end with "/" (current: "${urlPrefix}")`);
-    else c.util.setPath(c, ['server', 'urlPrefix'], urlPrefix.slice(0, -1));
+    else configUtil.setPath(c, ['server', 'urlPrefix'], urlPrefix.slice(0, -1));
   }
 
   // check url signin path - must not be empty and not start with slash
@@ -568,7 +570,7 @@ function validateConfig(): void {
     if (algorithms.length === 0 || algorithms.some((alg) => alg.toLowerCase() === 'none')) {
       console.warn('Attention - insecure "none" algorithm allowed to check external SSO JWT token');
     }
-    c.util.setPath(c, ['sso', 'jwtAlgorithms'], algorithms.length ? algorithms : '');
+    configUtil.setPath(c, ['sso', 'jwtAlgorithms'], algorithms.length ? algorithms : '');
   }
 
   // check keys used to validate the signature of external SSO JWT tokens
@@ -629,7 +631,7 @@ function validateConfig(): void {
   // check if extra readonly commands is a list, warn and set to empty list if not (be safe here)
   if (!Array.isArray(c.get<unknown>('redis.extraAllowedReadOnlyCommands'))) {
     console.warn('Attention - config redis.extraAllowedReadOnlyCommands is not a list - ignoring value');
-    c.util.setPath(c, ['redis', 'extraAllowedReadOnlyCommands'], []);
+    configUtil.setPath(c, ['redis', 'extraAllowedReadOnlyCommands'], []);
   }
 
   // evaluate errors - exit if there are some critical ones...
