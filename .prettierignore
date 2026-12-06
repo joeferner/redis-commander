@@ -1,5 +1,5 @@
 node_modules/
-docs/coverage/
+coverage/
 tmp/
 dist/
 package-lock.json

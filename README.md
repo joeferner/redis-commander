@@ -448,7 +448,9 @@ Run the tests with `npm test`. The integration tests start the app as a separate
 port and need Redis (the one started above): they use database 15 and flush it before each test.
 In the dev container run `REDIS_TEST_HOST=172.17.0.1 npm test`. Set `REDIS_TEST_HOST`,
 `REDIS_TEST_PORT` and `REDIS_TEST_DB` to use another server or database; the tests refuse to flush
-a database that contains keys they did not create.
+a database that contains keys they did not create. `npm run coverage` runs them with
+[c8](https://github.com/bcoe/c8) and writes a coverage report of the server code to `coverage/`
+(open `coverage/index.html`); CI adds it to the summary of the test job.
 
 The end-to-end tests in `e2e/` drive the web UI in Chromium with [Playwright](https://playwright.dev),
 against the same Redis database. Install the browser once with

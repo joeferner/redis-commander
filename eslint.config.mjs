@@ -6,7 +6,7 @@ export default [
   {
     ignores: [
       'node_modules/',
-      'docs/coverage/',
+      'coverage/',
       'tmp/',
       'test-results/',
       'playwright-report/',

@@ -31,6 +31,7 @@
 * Docker healthcheck: wait 30s after container start before failing, checking every 2s during that time, #603
 
 #### Enhancements
+* exit with code 0 on SIGTERM and SIGINT (e.g. `docker stop`, Ctrl+C) after closing the Redis connections
 * export and import: replace the library node-redis-dump2 with an own implementation; the export as redis commands also writes streams (`XADD`), ReJSON keys (`JSON.SET`), TTLs (`PEXPIRE`) and keys of other module types (`RESTOREB64`); the import reads the arguments like redis-cli and accepts `SET`, `RPUSH`, `RPUSHX`, `LPUSH`, `LPUSHX`, `LSET`, `LTRIM`, `SADD`, `ZADD`, `HSET`, `XADD`, `JSON.SET`, `EXPIRE`, `PEXPIRE`, `RESTORE` and `RESTOREB64`
 * export: the key prefix is a plain prefix, glob characters like `*` and `?` are no longer patterns; the JSON export also writes streams and ReJSON keys and is named `.json`
 * document reverse proxy setup for nginx that keeps keys with special characters in the URL intact, #393

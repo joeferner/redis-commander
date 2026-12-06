@@ -612,6 +612,16 @@ function startAllConnections() {
   // create new singleton object to hold all connections
   redisConnections = connectionWrapper.setConnectionList([]);
 
+  // exit with code 0 on "docker stop", kill and Ctrl+C (also needed to write test coverage data,
+  // Node.js does not write it if the process is ended by a signal)
+  for (const signal of ['SIGTERM', 'SIGINT']) {
+    process.once(signal, function () {
+      console.log(`${signal} received, closing Redis connections and exiting`);
+      redisConnections.getList().forEach((client) => client.disconnect());
+      process.exit(0);
+    });
+  }
+
   // redefine keys method before connections are started
   if (config.get('redis.useScan')) {
     console.log('Using scan instead of keys');
