@@ -456,10 +456,12 @@ The repository is an npm workspace. The published npm package `redis-commander` 
 `packages/server` (server, the current web UI in `web/`, config and the server tests); the root holds
 the shared tooling (ESLint, Prettier, Playwright, TypeScript), the e2e tests, Docker and Helm files
 and the docs. `packages/shared` (TypeScript) holds code for both the server and the web client; it
-may only use the JavaScript standard library, no Node.js or browser APIs. Run all `npm` commands
-from the root, they run the scripts of the packages. `npm run build` type checks with `npx tsc -b`
-(and builds `packages/shared` to its `dist/`), builds the server with esbuild to
-`packages/server/build/` and builds the browser bundle. `packages/shared` is not published to npm:
+may only use the JavaScript standard library, no Node.js or browser APIs. `packages/client` is the new
+web client (React, TypeScript, [Vite](https://vite.dev)), work in progress on the `ui-refactor` branch; it
+talks to the server only through the API v3, with the generated client in `src/api/api.gen.ts`. Run all
+`npm` commands from the root, they run the scripts of the packages. `npm run build` type checks with
+`npx tsc -b` (and builds `packages/shared` to its `dist/`), builds the server with esbuild to
+`packages/server/build/`, builds the browser bundle and builds the web client to `packages/client/dist/`. `packages/shared` is not published to npm:
 the server build contains it as `build/shared/index.js`, the files in `build/lib/` keep the structure
 of `lib/`. The server is still JavaScript until its files are converted to TypeScript. The npm
 package and the Docker image contain the build, not the source; the commands in
@@ -472,6 +474,11 @@ the files in `config/` change (except the `local*.json` files the app writes its
 (`packages/server/web/views/`) are read from disk on each request, so a browser refresh is enough to
 pick up changes there. Run `npm run build` only if the browserified client dependencies
 (`readline-browserify`, `cmdparser`, `lossless-json`) change.
+
+To work on the web client, start the server with `npm run dev` as above and the Vite dev server with
+`npm run dev:client` in a second terminal, then open http://localhost:5173. Vite reloads the page on
+changes and forwards the `/api` requests to the server on port 8081; set `REDIS_COMMANDER_URL` (e.g.
+`REDIS_COMMANDER_URL=http://localhost:8082 npm run dev:client`) for a server elsewhere.
 
 Run the tests with `npm test`: the [vitest](https://vitest.dev) tests of `packages/shared`
 (`test/`, type checked by `tsc -b` too) and of the server (`packages/server/test/`). The integration tests of the server start the app as a separate process on a free

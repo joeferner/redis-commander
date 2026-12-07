@@ -22,6 +22,7 @@ packages/server/dist/
 # tsc output, built inside the image (see Dockerfile)
 packages/server/build/
 packages/shared/dist/
+packages/client/dist/
 k8s/
 **/node_modules/
 packages/*/test/

@@ -28,6 +28,7 @@ k8s/helm-chart/redis-commander/example.values.yaml
 # TypeScript build output (packages/server/dist holds tracked install helpers, not build output)
 /packages/shared/dist/
 /packages/server/build/
+/packages/client/dist/
 *.tsbuildinfo
 
 # SBOM written by "npm run sbom", attached to the GitHub Release by the release workflow

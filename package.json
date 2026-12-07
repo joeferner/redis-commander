@@ -10,7 +10,8 @@
   },
   "workspaces": [
     "packages/shared",
-    "packages/server"
+    "packages/server",
+    "packages/client"
   ],
   "devDependencies": {
     "@cyclonedx/cyclonedx-npm": "7.0.1",
@@ -18,6 +19,7 @@
     "@playwright/test": "1.65.2",
     "eslint": "^10.16.0",
     "eslint-config-prettier": "^10.1.9",
+    "eslint-plugin-react-hooks": "^7.1.1",
     "globals": "^17.15.0",
     "prettier": "^3.10.2",
     "typescript": "~6.0.3",
@@ -27,9 +29,10 @@
     "node": ">=22"
   },
   "scripts": {
-    "build": "npm run build -w packages/server",
+    "build": "npm run build -w packages/server && npm run build -w packages/client",
     "generate:client": "npm run generate:client -w packages/server --",
     "dev": "npm run dev -w packages/server --",
+    "dev:client": "npm run dev -w packages/client --",
     "healthcheck": "npm run healthcheck -w packages/server --",
     "test": "npm test -w packages/shared -w packages/server",
     "coverage": "npm run coverage -w packages/server",
