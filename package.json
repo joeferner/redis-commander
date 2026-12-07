@@ -34,7 +34,7 @@
     "dev": "npm run dev -w packages/server --",
     "dev:client": "npm run dev -w packages/client --",
     "healthcheck": "npm run healthcheck -w packages/server --",
-    "test": "npm test -w packages/shared -w packages/server",
+    "test": "npm test -w packages/shared -w packages/client -w packages/server",
     "coverage": "npm run coverage -w packages/server",
     "test:e2e": "npm run build:server -w packages/server && playwright test",
     "lint": "eslint .",

@@ -10,6 +10,7 @@ import {
   Description,
   Get,
   HttpResponse,
+  Paginate,
   Post,
   Put,
   Query,
@@ -104,6 +105,7 @@ export class KeysController {
       'Sorted by bytes, paged. The top level shows the keys of redis.rootPattern.',
   )
   @Query(KeyTreeQuery)
+  @Paginate({ param: 'offset' })
   @Returns(200, KeyTreePage)
   @ReturnsProblem(404, { description: 'No connection with this id' })
   async getKeyTree(

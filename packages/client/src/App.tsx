@@ -1,21 +1,14 @@
-import { useEffect, useState } from 'react';
-import type { AuthStatus } from './api/api.gen';
-import { api } from './api/client';
+import { useAuthGetAuthStatus } from './api/api.hooks.gen';
 
 // Placeholder until the app shell: shows that the client reaches the API v3
 export function App() {
-  const [status, setStatus] = useState<AuthStatus>();
-  const [error, setError] = useState<string>();
-
-  useEffect(() => {
-    api.auth.getAuthStatus().then(setStatus, (err: unknown) => setError(String(err)));
-  }, []);
+  const status = useAuthGetAuthStatus();
 
   return (
     <main>
       <h1>Redis Commander</h1>
-      {error && <p role="alert">API not reachable: {error}</p>}
-      {status && <p>API v3 reachable, sign-in {status.signInRequired ? 'required' : 'not required'}.</p>}
+      {status.isError && <p role="alert">API not reachable: {String(status.error)}</p>}
+      {status.data && <p>API v3 reachable, sign-in {status.data.signInRequired ? 'required' : 'not required'}.</p>}
     </main>
   );
 }

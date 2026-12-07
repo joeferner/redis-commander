@@ -8,6 +8,7 @@ import {
   Delete,
   Description,
   Get,
+  Paginate,
   Post,
   Put,
   Query,
@@ -38,6 +39,7 @@ export class SetController {
       'A member may be returned more than once if the set changes meanwhile.',
   )
   @Query(ScanQuery)
+  @Paginate({ param: 'cursor', next: 'cursor', end: '0' })
   @Returns(200, SetValue)
   @ReturnsProblem(404, { description: 'No connection with this id, or no such key' })
   @ReturnsProblem(409, { description: 'The key is not a set' })

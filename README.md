@@ -463,7 +463,9 @@ the shared tooling (ESLint, Prettier, Playwright, TypeScript), the e2e tests, Do
 and the docs. `packages/shared` (TypeScript) holds code for both the server and the web client; it
 may only use the JavaScript standard library, no Node.js or browser APIs. `packages/client` is the new
 web client (React, TypeScript, [Vite](https://vite.dev)), work in progress on the `ui-refactor` branch; it
-talks to the server only through the API v3, with the generated client in `src/api/api.gen.ts`. Run all
+talks to the server only through the API v3: components use the [TanStack Query](https://tanstack.com/query)
+hooks of `src/api/api.hooks.gen.ts` on the client of `src/api/api.gen.ts`, both generated from the controllers
+(`npm run build:server -w packages/server && npm run generate:client`, CI checks they are up to date). Run all
 `npm` commands from the root, they run the scripts of the packages. `npm run build` type checks with
 `npx tsc -b` (and builds `packages/shared` to its `dist/`), builds the server with esbuild to
 `packages/server/build/`, builds the browser bundle and builds the web client to `packages/client/dist/`. `packages/shared` is not published to npm:
@@ -486,7 +488,8 @@ server on port 8081; set `REDIS_COMMANDER_URL` (e.g. `REDIS_COMMANDER_URL=http:/
 dev:client`) for a server elsewhere.
 
 Run the tests with `npm test`: the [vitest](https://vitest.dev) tests of `packages/shared`
-(`test/`, type checked by `tsc -b` too) and of the server (`packages/server/test/`). The integration tests of the server start the app as a separate process on a free
+(`test/`, type checked by `tsc -b` too), of the web client (`packages/client/src/**/*.test.ts`) and of the
+server (`packages/server/test/`). The integration tests of the server start the app as a separate process on a free
 port and need Redis (the one started above): they use database 15 and flush it before each test.
 In the dev container run `REDIS_TEST_HOST=172.17.0.1 npm test`. Set `REDIS_TEST_HOST`,
 `REDIS_TEST_PORT` and `REDIS_TEST_DB` to use another server or database; the tests refuse to flush
