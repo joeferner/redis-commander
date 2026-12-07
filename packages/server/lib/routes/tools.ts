@@ -5,13 +5,14 @@
  */
 
 import config from 'config';
-import express, { type NextFunction, type Request, type Response, type Router } from 'express';
+import express, { type NextFunction, type Request, type RequestHandler, type Response, type Router } from 'express';
 import { once } from 'events';
 import * as importExport from '../services/importExport.js';
 import * as middlewares from '../express/middlewares.js';
 import { errorMessage } from '../util.js';
 
-export default function (): Router {
+/** @param deprecation middleware marking the export and import as deprecated (replaced by the API v3) */
+export default function (deprecation: RequestHandler): Router {
   const router = express.Router();
 
   const _findConnection = function (req: Request, res: Response, next: NextFunction): void {
@@ -89,8 +90,8 @@ export default function (): Router {
     }
   }
 
-  router.get('/export', _findConnection, exportData);
-  router.post('/import', middlewares.checkReadOnlyMode, _findConnection, importData);
+  router.get('/export', deprecation, _findConnection, exportData);
+  router.post('/import', deprecation, middlewares.checkReadOnlyMode, _findConnection, importData);
 
   /**
    * Export form.

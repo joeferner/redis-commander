@@ -113,12 +113,16 @@ the config file - see [docs/configuration.md](docs/configuration.md) and [docs/c
 
 ## REST API
 
-A new REST API (v3) is being built with [covenix](https://github.com/joeferner/covenix), it will replace the
-legacy `/apiv1` and `/apiv2` routes. Its OpenAPI document is served at `/api/v3/openapi.json` and the API
-docs, listing all endpoints, at `/api/docs` (both below `server.urlPrefix` if set). With http auth configured,
-sign in with `POST /api/v3/auth/signin` and send the returned `bearerToken` as `Authorization: Bearer <token>`
-(or in the header set by `server.httpAuthHeaderName`); it is valid for 60 seconds, renew it with
-`POST /api/v3/auth/token`.
+The REST API (v3) is built with [covenix](https://github.com/joeferner/covenix). Its OpenAPI document is
+served at `/api/v3/openapi.json` and the API docs, listing all endpoints, at `/api/docs` (both below
+`server.urlPrefix` if set). With http auth configured, sign in with `POST /api/v3/auth/signin` and send the
+returned `bearerToken` as `Authorization: Bearer <token>` (or in the header set by `server.httpAuthHeaderName`);
+it is valid for 60 seconds, renew it with `POST /api/v3/auth/token`.
+
+The legacy routes `/apiv1` and `/apiv2`, and the JSON routes of the old web UI (`/connections`, `/login`,
+`/config`, `/logout`, `/tools/export`, `/tools/import`, the sign-in at `server.signinPath`) are deprecated: they
+answer with a `Deprecation` header (RFC 9745) and a `Link` to the API docs. They will be removed in the next major
+version, together with the old web UI. Use the API v3 instead.
 
 ## Configuration
 
