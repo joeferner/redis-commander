@@ -1,10 +1,11 @@
 import { Alert, Box, Button, Combobox, Group, Text, TextInput, useCombobox } from '@mantine/core';
-import { useQueryClient, type QueryClient } from '@tanstack/react-query';
+import { useQueryClient } from '@tanstack/react-query';
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react';
 import type { Connection } from '../api/api.gen';
 import { useCliExecCommand, useServerListCommands } from '../api/api.hooks.gen';
 import { errorMessage } from '../api/errors';
 import { connectionName } from '../connections/connectionName';
+import { invalidateConnection } from '../keys/keyTreeQueries';
 import classes from './CliConsole.module.css';
 import { commandName, entryName, formatReply, riskOf, suggestions, syntaxOf } from './cli';
 import { useCommandHistory } from './useCommandHistory';
@@ -21,16 +22,6 @@ interface Entry {
 
 /** Entries kept in the output at most */
 const MAX_ENTRIES = 500;
-
-/** Reloads everything read of the connection (key tree, key details): a command may have changed any key */
-function invalidateConnection(queryClient: QueryClient, connectionId: string): Promise<void> {
-  return queryClient.invalidateQueries({
-    predicate: (query) => {
-      const args = query.queryKey[2] as { query?: { connectionId?: unknown } } | undefined;
-      return args?.query?.connectionId === connectionId;
-    },
-  });
-}
 
 /**
  * The CLI: runs command lines on the selected connection like redis-cli and prints the replies. Up and down walk

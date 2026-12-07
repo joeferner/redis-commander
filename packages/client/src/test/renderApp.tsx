@@ -82,7 +82,9 @@ export function renderWithServer(ui: ReactNode, server: FakeServer, store = new 
       path: url.pathname,
       query: url.searchParams,
       headers: new Headers(init?.headers),
-      body: typeof init?.body === 'string' ? JSON.parse(init.body) : undefined,
+      // JSON parsed; a form (multipart) as it is
+      body:
+        typeof init?.body === 'string' ? JSON.parse(init.body) : init?.body instanceof FormData ? init.body : undefined,
     };
     requests.push(request);
     const answer = server(request) ?? problem(404, 'Not Found');
