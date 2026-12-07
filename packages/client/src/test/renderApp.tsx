@@ -96,7 +96,8 @@ export function renderWithServer(ui: ReactNode, server: FakeServer, store = new 
   queryClient.setDefaultOptions({ queries: { retry: false } });
 
   const result = render(
-    <MantineProvider theme={theme}>
+    // env "test": no transitions (a Select's options would stay hidden in jsdom) and no portals
+    <MantineProvider theme={theme} env="test">
       <QueryClientProvider client={queryClient}>
         <CovenixClientProvider client={createApiClient(store, fakeFetch)}>{ui}</CovenixClientProvider>
       </QueryClientProvider>

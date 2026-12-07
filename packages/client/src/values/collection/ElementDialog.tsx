@@ -1,9 +1,11 @@
 import { Alert, Button, Group, Input, Modal, Stack, Text } from '@mantine/core';
-import { useState, type ReactNode } from 'react';
+import { useMemo, useState, type ReactNode } from 'react';
 import type { Encoding } from '../../api/api.gen';
 import { escapeBytes, toBytes } from '../../api/bytes';
 import { errorMessage } from '../../api/errors';
 import { LazyCodeEditor } from '../../components/LazyCodeEditor';
+import { DecodedValue, DecodeSelect } from '../decode/DecodeAs';
+import type { DecodeKind } from '../decode/decode';
 import { parseJsonDocument } from '../stringView';
 
 export interface ElementValue {
@@ -14,7 +16,8 @@ export interface ElementValue {
 /**
  * Shows, adds or changes an element of a list, set, sorted set or hash: its value in the editor, other fields (score,
  * position, field name) as `fields`. A binary value (not UTF-8) is shown with \xNN escapes and not edited: Save then sends null
- * as the value, so the other fields can still change. Delete asks first.
+ * as the value, so the other fields can still change. Delete asks first. "Decode as" shows the stored value
+ * decoded (gzip, base64, …) below it.
  */
 export function ElementDialog(props: {
   title: string;
@@ -37,6 +40,9 @@ export function ElementDialog(props: {
   const binary = props.value?.encoding === 'base64';
   const [text, setText] = useState(props.value && !binary ? props.value.text : '');
   const [confirmDelete, setConfirmDelete] = useState(false);
+  const [decodeAs, setDecodeAs] = useState<DecodeKind | null>(null);
+  // "Decode as" decodes the stored value, not the text being edited
+  const rawBytes = useMemo(() => props.value && toBytes(props.value.text, props.value.encoding), [props.value]);
   const shown = binary && props.value ? escapeBytes(toBytes(props.value.text, 'base64')) : text;
 
   return (
@@ -61,6 +67,12 @@ export function ElementDialog(props: {
             The value is not UTF-8 text: it is shown with \xNN escapes and cannot be edited as text.
           </Text>
         )}
+        {rawBytes && (
+          <Group>
+            <DecodeSelect value={decodeAs} onChange={setDecodeAs} />
+          </Group>
+        )}
+        {rawBytes && decodeAs !== null && <DecodedValue bytes={rawBytes} kind={decodeAs} />}
         {!props.fieldsFirst && props.fields}
         {props.error !== null && props.error !== undefined && (
           <Alert color="red" title="Not saved">

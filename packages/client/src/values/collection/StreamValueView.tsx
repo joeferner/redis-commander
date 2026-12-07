@@ -1,14 +1,17 @@
 import { ActionIcon, Alert, Button, Group, Modal, Stack, Table, Text, Textarea, TextInput } from '@mantine/core';
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import type { Encoding, KeyRef, StreamEntry } from '../../api/api.gen';
 import {
   useValuesAddStreamEntry,
   useValuesDeleteStreamEntry,
   useValuesGetStreamInfinite,
 } from '../../api/api.hooks.gen';
-import { escapeBytes, toBytes } from '../../api/bytes';
+import { escapeBytes, fromBytes, toBytes } from '../../api/bytes';
 import { errorMessage } from '../../api/errors';
 import { useReadOnly } from '../../shell/UiConfigContext';
+import { DecodeSelect, useDecoded } from '../decode/DecodeAs';
+import type { DecodeKind } from '../decode/decode';
+import { formatBytes } from '../format';
 import classes from './StreamValueView.module.css';
 import { ElementList } from './ElementList';
 import { PAGE_SIZE } from './ListValueView';
@@ -27,7 +30,7 @@ function entryPreview(entry: StreamEntry): string {
 
 /**
  * The entries of a stream from the oldest on, read with XRANGE a page at a time. Entries cannot change: they are
- * shown, added and deleted.
+ * shown (their values also decoded, "Decode as"), added and deleted.
  */
 export function StreamValueView({ keyRef }: { keyRef: KeyRef }) {
   const readOnly = useReadOnly();
@@ -97,10 +100,14 @@ function StreamEntryDialog(props: {
   const changes = useElementChanges(keyRef, props.onClose);
   const remove = useValuesDeleteStreamEntry({ onSuccess: () => changes.deleted(props.last) });
   const [confirmDelete, setConfirmDelete] = useState(false);
+  const [decodeAs, setDecodeAs] = useState<DecodeKind | null>(null);
 
   return (
     <Modal opened onClose={props.onClose} title={`Entry ${entry.id}`} size="xl">
       <Stack>
+        <Group>
+          <DecodeSelect value={decodeAs} onChange={setDecodeAs} label="Decode the values as" />
+        </Group>
         <Table.ScrollContainer minWidth={400} mah="60vh">
           <Table aria-label="Fields of the entry" verticalSpacing={4} className={classes.entry}>
             <Table.Thead>
@@ -114,7 +121,13 @@ function StreamEntryDialog(props: {
                 // names can repeat: the position is the key
                 <Table.Tr key={index}>
                   <Table.Td>{fullText(field.name, field.nameEncoding)}</Table.Td>
-                  <Table.Td>{fullText(field.value, field.valueEncoding)}</Table.Td>
+                  <Table.Td>
+                    {decodeAs === null ? (
+                      fullText(field.value, field.valueEncoding)
+                    ) : (
+                      <DecodedCell text={field.value} encoding={field.valueEncoding} kind={decodeAs} />
+                    )}
+                  </Table.Td>
                 </Table.Tr>
               ))}
             </Table.Tbody>
@@ -154,6 +167,36 @@ function StreamEntryDialog(props: {
         </Group>
       </Stack>
     </Modal>
+  );
+}
+
+/** A value of an entry decoded (as text, or with \xNN escapes if binary), or why it is not */
+function DecodedCell(props: { text: string; encoding: Encoding; kind: DecodeKind }) {
+  const bytes = useMemo(() => toBytes(props.text, props.encoding), [props.text, props.encoding]);
+  const result = useDecoded(bytes, props.kind);
+  if (result.status === 'pending')
+    return (
+      <Text span c="dimmed">
+        Decoding…
+      </Text>
+    );
+  if (result.status === 'error')
+    return (
+      <Text span c="red">
+        {result.message}
+      </Text>
+    );
+  const { text, encoding } = fromBytes(result.bytes);
+  return (
+    <>
+      {fullText(text, encoding)}
+      {result.truncated && (
+        <Text span c="orange">
+          {' '}
+          … (only the first {formatBytes(result.bytes.length)})
+        </Text>
+      )}
+    </>
   );
 }
 
