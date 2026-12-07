@@ -127,3 +127,61 @@ export async function getClusterNodes(redisConnection: RedisConnection): Promise
     })
     .filter((n) => n.node !== undefined);
 }
+
+/** a section of "info": its name (e.g. "Server", "Keyspace") and its fields as Redis sends them */
+export interface InfoSection {
+  name: string;
+  fields: { key: string; value: string }[];
+}
+
+/** parses the output of "info" or "cluster info": "# Section" lines start a section, "key:value" lines are its
+ *  fields (the value may contain ":"); fields before the first section header go to a section named "" */
+export function parseInfo(text: string): InfoSection[] {
+  const sections: InfoSection[] = [];
+  let current: InfoSection | undefined;
+  for (const raw of text.split('\n')) {
+    const line = raw.trim();
+    if (!line) continue;
+    if (line.startsWith('#')) {
+      current = { name: line.slice(1).trim(), fields: [] };
+      sections.push(current);
+      continue;
+    }
+    const colon = line.indexOf(':');
+    if (colon < 0) continue;
+    if (!current) {
+      current = { name: '', fields: [] };
+      sections.push(current);
+    }
+    current.fields.push({ key: line.slice(0, colon), value: line.slice(colon + 1) });
+  }
+  return sections;
+}
+
+/** the raw info of a server: the sections of "info", and "cluster info" for clusters */
+export interface RawServerInfo {
+  sections: InfoSection[];
+  /** fields of "cluster info", undefined if cluster mode is not enabled or it cannot be read */
+  cluster?: InfoSection['fields'];
+}
+
+/** reads "info" (and "cluster info" if cluster mode is enabled); throws if the connection is not ready or Redis
+ *  answers with an error */
+export async function readServerInfo(redisConnection: RedisConnection): Promise<RawServerInfo> {
+  // info() does not return as long as the connection is connecting
+  if (redisConnection.status !== 'ready') {
+    throw new Error(`Status: ${redisConnection.status}`);
+  }
+  const sections = parseInfo(await redisConnection.info());
+  const result: RawServerInfo = { sections };
+  const clusterEnabled = sections.some((s) => s.fields.some((f) => f.key === 'cluster_enabled' && f.value === '1'));
+  if (clusterEnabled) {
+    try {
+      result.cluster = parseInfo(await redisConnection.cluster('INFO')).flatMap((s) => s.fields);
+    } catch (err) {
+      // the "info" output is returned at least
+      console.warn(`Error calling "cluster info" on ${redisConnection.options.connectionId}`, err);
+    }
+  }
+  return result;
+}

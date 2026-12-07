@@ -11,6 +11,7 @@ import { securitySchemes, type ApiAuthOptions } from './security.js';
 import { AuthController } from './controllers/auth.js';
 import { ConfigController } from './controllers/config.js';
 import { ConnectionsController } from './controllers/connections.js';
+import { ServerController } from './controllers/server.js';
 
 /** base path of the API v3, below the url prefix */
 export const API_V3_PATH = '/api/v3';
@@ -29,7 +30,11 @@ export function createApi(version: string, urlPrefix: string, auth: ApiAuthOptio
     ...(urlPrefix ? { servers: [{ url: urlPrefix }] } : {}),
   });
   api.group(API_V3_PATH, (v3) =>
-    v3.register(new AuthController(auth)).register(new ConfigController()).register(new ConnectionsController()),
+    v3
+      .register(new AuthController(auth))
+      .register(new ConfigController())
+      .register(new ConnectionsController())
+      .register(new ServerController()),
   );
   return api;
 }
