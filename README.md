@@ -487,6 +487,19 @@ started with `npm run dev`. Vite reloads the page on changes and forwards the `/
 server on port 8081; set `REDIS_COMMANDER_URL` (e.g. `REDIS_COMMANDER_URL=http://localhost:8082 npm run
 dev:client`) for a server elsewhere.
 
+The web client is built on these libraries; use them instead of adding others for the same purpose:
+
+- [Mantine](https://mantine.dev) (`@mantine/core`, `@mantine/hooks`) for all components (layout, dialogs,
+  forms, notifications), themed in `src/theme.ts`. It styles with CSS modules, with no styling at runtime;
+  the color scheme follows the operating system, so take colors from the theme, not fixed values.
+- [TanStack Virtual](https://tanstack.com/virtual) for long lists: the key tree (our own tree component:
+  each folder is loaded lazily and in pages, which tree libraries handle badly), long values and the hex view.
+- [react-json-view-lite](https://github.com/AnyRoad/react-json-view-lite) for the collapsible tree view of
+  JSON values.
+- [CodeMirror 6](https://codemirror.net) (`@uiw/react-codemirror`, `@codemirror/lang-json`) for the text
+  view and the editors of values and for the CLI input (history, autocomplete of the commands). It renders
+  only the visible lines, so large values stay fast. Monaco and xterm.js are too heavy for this.
+
 Run the tests with `npm test`: the [vitest](https://vitest.dev) tests of `packages/shared`
 (`test/`, type checked by `tsc -b` too), of the web client (`packages/client/src/**/*.test.ts`) and of the
 server (`packages/server/test/`). The integration tests of the server start the app as a separate process on a free
