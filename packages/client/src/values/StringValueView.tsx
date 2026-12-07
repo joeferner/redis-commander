@@ -1,19 +1,17 @@
-import { Alert, Button, Group, SegmentedControl, Stack, Text, useComputedColorScheme } from '@mantine/core';
+import { Alert, Button, Group, SegmentedControl, Stack, Text } from '@mantine/core';
 import { useQueryClient } from '@tanstack/react-query';
 import { useMemo, useState } from 'react';
-import { allExpanded, darkStyles, defaultStyles, JsonView } from 'react-json-view-lite';
-import 'react-json-view-lite/dist/index.css';
 import type { KeyRef } from '../api/api.gen';
 import { useValuesGetString, useValuesSetString } from '../api/api.hooks.gen';
 import { escapeBytes, toBytes } from '../api/bytes';
 import { errorMessage } from '../api/errors';
+import { JsonTree } from '../components/JsonTree';
 import { LazyCodeEditor } from '../components/LazyCodeEditor';
 import { useReadOnly, useUiConfig } from '../shell/UiConfigContext';
 import { DecodedValue, DecodeSelect } from './decode/DecodeAs';
 import type { DecodeKind } from './decode/decode';
 import { formatBytes } from './format';
 import { HexView } from './HexView';
-import classes from './StringValueView.module.css';
 import { invalidateKey } from './keyQueries';
 import { defaultStringMode, MAX_AUTO_JSON_LENGTH, parseJsonDocument, type StringMode } from './stringView';
 
@@ -26,7 +24,6 @@ export function StringValueView({ keyRef }: { keyRef: KeyRef }) {
   const config = useUiConfig();
   const readOnly = useReadOnly();
   const queryClient = useQueryClient();
-  const scheme = useComputedColorScheme('light');
   // not reloaded on window focus: it would replace the value while it is edited
   const value = useValuesGetString({ query: keyRef }, { refetchOnWindowFocus: false });
   const [draft, setDraft] = useState<string | null>(null);
@@ -102,14 +99,7 @@ export function StringValueView({ keyRef }: { keyRef: KeyRef }) {
             onChange={setDraft}
           />
         ))}
-      {shown === 'json' && parsed !== undefined && (
-        <JsonView
-          data={parsed}
-          shouldExpandNode={allExpanded}
-          aria-label="Value as JSON"
-          style={{ ...(scheme === 'dark' ? darkStyles : defaultStyles), container: classes.json ?? '' }}
-        />
-      )}
+      {shown === 'json' && parsed !== undefined && <JsonTree data={parsed} label="Value as JSON" />}
       {shown === 'hex' && <HexView bytes={bytes} label="Value as hex dump" />}
       {decodeAs !== null && <DecodedValue bytes={savedBytes} kind={decodeAs} />}
 

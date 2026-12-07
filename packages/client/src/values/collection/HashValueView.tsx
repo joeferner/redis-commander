@@ -189,6 +189,7 @@ function HashFieldDialog(props: {
 
   return (
     <ElementDialog
+      type="hash"
       title={field ? 'Field' : 'Add field'}
       value={field?.value ?? null}
       readOnly={props.readOnly}

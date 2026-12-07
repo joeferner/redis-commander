@@ -74,6 +74,7 @@ function AddSetMemberDialog(props: { keyRef: KeyRef; onClose: () => void }) {
   const add = useValuesAddSetMember({ onSuccess: changes.saved });
   return (
     <ElementDialog
+      type="set"
       title="Add member"
       value={null}
       readOnly={false}
@@ -98,6 +99,7 @@ function SetMemberDialog(props: {
   const remove = useValuesDeleteSetMember({ onSuccess: () => changes.deleted(props.last) });
   return (
     <ElementDialog
+      type="set"
       title="Member"
       value={member}
       readOnly={props.readOnly}

@@ -1,15 +1,13 @@
-import { Alert, Button, Group, SegmentedControl, Stack, Text, useComputedColorScheme } from '@mantine/core';
+import { Alert, Button, Group, SegmentedControl, Stack, Text } from '@mantine/core';
 import { useQueryClient } from '@tanstack/react-query';
 import { useMemo, useState } from 'react';
-import { allExpanded, darkStyles, defaultStyles, JsonView } from 'react-json-view-lite';
-import 'react-json-view-lite/dist/index.css';
 import type { JsonValue, KeyRef } from '../api/api.gen';
 import { useValuesGetJson, useValuesSetJson } from '../api/api.hooks.gen';
 import { errorMessage } from '../api/errors';
+import { JsonTree } from '../components/JsonTree';
 import { LazyCodeEditor } from '../components/LazyCodeEditor';
 import { useReadOnly } from '../shell/UiConfigContext';
 import { invalidateKey } from './keyQueries';
-import classes from './StringValueView.module.css';
 
 /** The text of a JSON value, or undefined if the text is not JSON */
 export function parseJson(text: string): { value: JsonValue } | undefined {
@@ -27,7 +25,6 @@ export function parseJson(text: string): { value: JsonValue } | undefined {
 export function ReJsonValueView({ keyRef }: { keyRef: KeyRef }) {
   const readOnly = useReadOnly();
   const queryClient = useQueryClient();
-  const scheme = useComputedColorScheme('light');
   // not reloaded on window focus: it would replace the document while it is edited
   const value = useValuesGetJson({ query: keyRef }, { refetchOnWindowFocus: false });
   const [draft, setDraft] = useState<string | null>(null);
@@ -78,14 +75,7 @@ export function ReJsonValueView({ keyRef }: { keyRef: KeyRef }) {
       {shown === 'text' && (
         <LazyCodeEditor label="Document" value={text} language="json" readOnly={readOnly} onChange={setDraft} />
       )}
-      {shown === 'tree' && tree && (
-        <JsonView
-          data={parsed.value as object}
-          shouldExpandNode={allExpanded}
-          aria-label="Document as JSON tree"
-          style={{ ...(scheme === 'dark' ? darkStyles : defaultStyles), container: classes.json ?? '' }}
-        />
-      )}
+      {shown === 'tree' && tree && <JsonTree data={parsed.value as object} label="Document as JSON tree" />}
 
       {draft !== null && parsed === undefined && (
         <Text size="xs" c="red">
