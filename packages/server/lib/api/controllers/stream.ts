@@ -10,6 +10,7 @@ import {
   HttpResponse,
   Post,
   Query,
+  QueryParam,
   Returns,
   ReturnsProblem,
   Route,
@@ -20,7 +21,7 @@ import { z } from 'zod';
 import type { ConnectionWrapper } from '../../connections.js';
 import * as streamService from '../../services/stream.js';
 import { fromBytes, toBytes } from '../binary.js';
-import { QueryObject, RedisConnections } from '../params.js';
+import { RedisConnections } from '../params.js';
 import { connectionById, redisCommand, requireType } from '../redis.js';
 import { AddStreamEntryRequest, StreamEntryQuery, StreamQuery, StreamValue } from '../schemas/index.js';
 import { Authenticated, Writes } from '../security.js';
@@ -37,7 +38,7 @@ export class StreamController {
   @ReturnsProblem(404, { description: 'No connection with this id, or no such key' })
   @ReturnsProblem(409, { description: 'The key is not a stream' })
   async getStream(
-    @QueryObject() query: StreamQuery,
+    @QueryParam() query: StreamQuery,
     @RedisConnections() connections: ConnectionWrapper,
   ): Promise<StreamValue> {
     const redis = connectionById(connections, query.connectionId);
@@ -96,7 +97,7 @@ export class StreamController {
   @ReturnsProblem(404, { description: 'No connection with this id, no such key, or no such entry' })
   @ReturnsProblem(409, { description: 'The key is not a stream' })
   async deleteStreamEntry(
-    @QueryObject() query: StreamEntryQuery,
+    @QueryParam() query: StreamEntryQuery,
     @RedisConnections() connections: ConnectionWrapper,
   ): Promise<void> {
     const redis = connectionById(connections, query.connectionId);

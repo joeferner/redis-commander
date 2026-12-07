@@ -11,6 +11,7 @@ import {
   Post,
   Put,
   Query,
+  QueryParam,
   Returns,
   ReturnsProblem,
   Route,
@@ -20,7 +21,7 @@ import {
 import type { ConnectionWrapper } from '../../connections.js';
 import * as zsetService from '../../services/zset.js';
 import { fromBytes, toBytes } from '../binary.js';
-import { QueryObject, RedisConnections } from '../params.js';
+import { RedisConnections } from '../params.js';
 import { connectionById, redisCommand, requireType } from '../redis.js';
 import { AddZSetMemberRequest, MemberQuery, RangeQuery, UpdateZSetMemberRequest, ZSetValue } from '../schemas/index.js';
 import { Authenticated, Writes } from '../security.js';
@@ -37,7 +38,7 @@ export class ZSetController {
   @ReturnsProblem(404, { description: 'No connection with this id, or no such key' })
   @ReturnsProblem(409, { description: 'The key is not a sorted set' })
   async getZSet(
-    @QueryObject() query: RangeQuery,
+    @QueryParam() query: RangeQuery,
     @RedisConnections() connections: ConnectionWrapper,
   ): Promise<ZSetValue> {
     const redis = connectionById(connections, query.connectionId);
@@ -113,7 +114,7 @@ export class ZSetController {
   @ReturnsProblem(404, { description: 'No connection with this id, no such key, or no such member' })
   @ReturnsProblem(409, { description: 'The key is not a sorted set' })
   async deleteZSetMember(
-    @QueryObject() query: MemberQuery,
+    @QueryParam() query: MemberQuery,
     @RedisConnections() connections: ConnectionWrapper,
   ): Promise<void> {
     const redis = connectionById(connections, query.connectionId);

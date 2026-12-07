@@ -11,14 +11,14 @@ export const ExportType = z.enum(['redis', 'dump-base64', 'json']).meta({
     '"json": an object of key name to value (export only, keys of module types other than ReJSON left out)',
 });
 
-/** an export, in the query string: unnamed, covenix documents no parameters of a named @Query schema
- *  TODO: name it once fixed: https://github.com/joeferner/covenix/issues/64
- */
-export const ExportQuery = z.object({
-  connectionId: ConnectionId,
-  type: ExportType.default('redis'),
-  keyPrefix: z.string().default('').meta({ description: 'Export only the keys starting with this prefix' }),
-});
+/** an export, in the query string */
+export const ExportQuery = z
+  .object({
+    connectionId: ConnectionId,
+    type: ExportType.default('redis'),
+    keyPrefix: z.string().default('').meta({ description: 'Export only the keys starting with this prefix' }),
+  })
+  .meta({ id: 'ExportQuery' });
 export type ExportQuery = z.infer<typeof ExportQuery>;
 
 /** an import: a file with Redis commands */

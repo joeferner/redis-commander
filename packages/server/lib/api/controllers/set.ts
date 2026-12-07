@@ -11,6 +11,7 @@ import {
   Post,
   Put,
   Query,
+  QueryParam,
   Returns,
   ReturnsProblem,
   Route,
@@ -20,7 +21,7 @@ import {
 import type { ConnectionWrapper } from '../../connections.js';
 import * as setService from '../../services/set.js';
 import { fromBytes, toBytes } from '../binary.js';
-import { QueryObject, RedisConnections } from '../params.js';
+import { RedisConnections } from '../params.js';
 import { connectionById, redisCommand, requireType } from '../redis.js';
 import { AddSetMemberRequest, MemberQuery, ReplaceSetMemberRequest, ScanQuery, SetValue } from '../schemas/index.js';
 import { Authenticated, Writes } from '../security.js';
@@ -40,7 +41,7 @@ export class SetController {
   @Returns(200, SetValue)
   @ReturnsProblem(404, { description: 'No connection with this id, or no such key' })
   @ReturnsProblem(409, { description: 'The key is not a set' })
-  async getSet(@QueryObject() query: ScanQuery, @RedisConnections() connections: ConnectionWrapper): Promise<SetValue> {
+  async getSet(@QueryParam() query: ScanQuery, @RedisConnections() connections: ConnectionWrapper): Promise<SetValue> {
     const redis = connectionById(connections, query.connectionId);
     const key = toBytes(query.key, query.keyEncoding);
     await requireType(redis, key, 'set');
@@ -110,7 +111,7 @@ export class SetController {
   @ReturnsProblem(404, { description: 'No connection with this id, no such key, or no such member' })
   @ReturnsProblem(409, { description: 'The key is not a set' })
   async deleteSetMember(
-    @QueryObject() query: MemberQuery,
+    @QueryParam() query: MemberQuery,
     @RedisConnections() connections: ConnectionWrapper,
   ): Promise<void> {
     const redis = connectionById(connections, query.connectionId);

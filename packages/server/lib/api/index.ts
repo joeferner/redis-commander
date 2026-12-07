@@ -9,7 +9,7 @@ import bytes from 'bytes';
 import config from 'config';
 import express, { type Express } from 'express';
 import { Covenix, covenixErrorHandler, covenixNotFound } from 'covenix';
-import { securitySchemes, type ApiAuthOptions } from './security.js';
+import { SESSION_SCHEME, securitySchemes, type ApiAuthOptions } from './security.js';
 import { AuthController } from './controllers/auth.js';
 import { ConfigController } from './controllers/config.js';
 import { ConnectionsController } from './controllers/connections.js';
@@ -32,6 +32,8 @@ export const API_V3_PATH = '/api/v3';
 export function createApi(version: string, urlPrefix: string, auth: ApiAuthOptions): Covenix {
   const api = new Covenix({
     security: securitySchemes(auth),
+    // routes without @Security require the session token, public ones opt out with @Public()
+    defaultSecurity: [SESSION_SCHEME],
     // uploads (the import): one file, at most server.clientMaxBodySize bytes like the bodies of the legacy routes
     multipart: {
       limits: { files: 1, fileSize: bytes.parse(config.get<string | number>('server.clientMaxBodySize')) ?? undefined },

@@ -10,7 +10,7 @@ import {
   Get,
   Post,
   Query,
-  Req,
+  QueryParam,
   Returns,
   ReturnsFile,
   ReturnsProblem,
@@ -18,29 +18,13 @@ import {
   Summary,
   Tags,
 } from 'covenix';
-import type { Request } from 'express';
 import { Readable } from 'node:stream';
 import type { ConnectionWrapper } from '../../connections.js';
 import * as importExport from '../../services/importExport.js';
-import { QueryObject, RedisConnections } from '../params.js';
+import { RedisConnections } from '../params.js';
 import { connectionById, redisCommand } from '../redis.js';
 import { ExportQuery, ImportRequest, ImportResult } from '../schemas/index.js';
 import { Authenticated, Downloadable, Writes } from '../security.js';
-
-/** the chunks as a stream for the response of the request.
- *  TODO: covenix pipes the stream without handling errors or a closed response:
- *  https://github.com/joeferner/covenix/issues/78
- *  An error after the first chunk aborts the response (logged), a closed response stops the export.
- */
-function responseStream(req: Request, chunks: AsyncIterable<string>): Readable {
-  const stream = Readable.from(chunks);
-  stream.on('error', (err) => {
-    console.error(`error in ${req.method} ${req.originalUrl}:`, err);
-    req.res?.destroy(err);
-  });
-  req.res?.on('close', () => stream.destroy());
-  return stream;
-}
 
 // method names are the operationIds, unique in the API
 @Route('')
@@ -59,9 +43,8 @@ export class ImportExportController {
   @ReturnsProblem(404, { description: 'No connection with this id' })
   @ReturnsProblem(422, { description: 'Redis refused a command of the export' })
   async exportKeys(
-    @QueryObject() query: ExportQuery,
+    @QueryParam() query: ExportQuery,
     @RedisConnections() connections: ConnectionWrapper,
-    @Req() req: Request,
   ): Promise<FileResponse> {
     const redis = connectionById(connections, query.connectionId);
     const chunks = importExport.exportData(redis, { type: query.type, keyPrefix: query.keyPrefix });
@@ -73,7 +56,7 @@ export class ImportExportController {
       yield* chunks;
     }
     const json = query.type === 'json';
-    return new FileResponse(responseStream(req, all()), {
+    return new FileResponse(Readable.from(all()), {
       contentType: json ? 'application/json' : 'text/plain; charset=utf-8',
       filename: `db.${Date.now()}.${json ? 'json' : 'redis'}`,
     });
@@ -91,7 +74,8 @@ export class ImportExportController {
   @Body(ImportRequest)
   @Returns(200, ImportResult)
   @ReturnsProblem(404, { description: 'No connection with this id' })
-  @ReturnsProblem(422, { description: 'Invalid request, e.g. no file or a file too large' })
+  @ReturnsProblem(413, { description: 'The file is larger than server.clientMaxBodySize' })
+  @ReturnsProblem(422, { description: 'Invalid request, e.g. no file' })
   async importKeys(
     @BodyParam() body: ImportRequest,
     @File('file') file: globalThis.File,

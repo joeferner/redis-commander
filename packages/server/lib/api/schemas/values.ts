@@ -201,7 +201,6 @@ export const NewKeyValue = z
         fields: NewStreamFields,
       })
       .meta({ id: 'NewStreamValue' }),
-    // TODO: the client generation of covenix fails on z.json(): https://github.com/joeferner/covenix/issues/62
     z.object({ type: z.literal('ReJSON-RL'), value: z.json() }).meta({ id: 'NewReJsonValue' }),
   ])
   .meta({ id: 'NewKeyValue', description: 'The initial value of a new key, by its type' });

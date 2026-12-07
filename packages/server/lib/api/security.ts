@@ -9,8 +9,9 @@
 //   not end up in urls (logs, browser history).
 // - read-only mode (redis.readOnly): write operations answer 403.
 //
-// Controllers use the decorators: @Authenticated() on the class (or @Downloadable() on downloads), @Writes() on each
-// operation that changes data.
+// Every route requires the session token (default security of the API, see createApi), routes without it opt out
+// with @Public(). Controllers use the decorators: @Authenticated() on the class (documents the 401; or
+// @Downloadable() on downloads), @Writes() on each operation that changes data.
 
 import type { Request, RequestHandler } from 'express';
 import {
@@ -95,17 +96,21 @@ export function securitySchemes(options: ApiAuthOptions): SecurityConfig {
   // RFC 6750: a 401 names the scheme, also for the configured header (it carries "Bearer <token>" too)
   const scheme =
     options.headerName.toLowerCase() === 'authorization'
-      ? bearer(handler, { bearerFormat: 'JWT', realm: REALM })
-      : apiKey({ in: 'header', name: options.headerName }, handler, { challenge: `Bearer realm="${REALM}"` });
-  // TODO: pass as option once available: https://github.com/joeferner/covenix/issues/59
-  scheme.scheme.description = description;
+      ? bearer(handler, { bearerFormat: 'JWT', realm: REALM, description })
+      : apiKey({ in: 'header', name: options.headerName }, handler, {
+          challenge: `Bearer realm="${REALM}"`,
+          description,
+        });
 
-  const download = apiKey({ in: 'query', name: DOWNLOAD_TOKEN_PARAM }, (req: Request) =>
-    downloadPrincipal(req, options),
+  const download = apiKey(
+    { in: 'query', name: DOWNLOAD_TOKEN_PARAM },
+    (req: Request) => downloadPrincipal(req, options),
+    {
+      description:
+        'Single use token (queryToken of the sign-in and the renewal) in the query string, for downloads the browser ' +
+        'opens without a header. Valid once, for 60 seconds. Only checked if http auth is configured.',
+    },
   );
-  download.scheme.description =
-    'Single use token (queryToken of the sign-in and the renewal) in the query string, for downloads the browser ' +
-    'opens without a header. Valid once, for 60 seconds. Only checked if http auth is configured.';
   return { [SESSION_SCHEME]: scheme, [DOWNLOAD_SCHEME]: download };
 }
 

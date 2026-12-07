@@ -12,6 +12,7 @@ import {
   Post,
   Put,
   Query,
+  QueryParam,
   Returns,
   ReturnsProblem,
   Route,
@@ -22,7 +23,7 @@ import config from 'config';
 import type { ConnectionWrapper } from '../../connections.js';
 import * as hashService from '../../services/hash.js';
 import { fromBytes, toBytes } from '../binary.js';
-import { QueryObject, RedisConnections } from '../params.js';
+import { RedisConnections } from '../params.js';
 import { connectionById, redisCommand, requireType } from '../redis.js';
 import {
   AddHashFieldRequest,
@@ -51,7 +52,7 @@ export class HashController {
   @ReturnsProblem(404, { description: 'No connection with this id, or no such key' })
   @ReturnsProblem(409, { description: 'The key is not a hash' })
   async getHash(
-    @QueryObject() query: ScanQuery,
+    @QueryParam() query: ScanQuery,
     @RedisConnections() connections: ConnectionWrapper,
   ): Promise<HashValue> {
     const redis = connectionById(connections, query.connectionId);
@@ -87,7 +88,7 @@ export class HashController {
   @ReturnsProblem(404, { description: 'No connection with this id, no such key, or no such field' })
   @ReturnsProblem(409, { description: 'The key is not a hash' })
   async getHashField(
-    @QueryObject() query: HashFieldQuery,
+    @QueryParam() query: HashFieldQuery,
     @RedisConnections() connections: ConnectionWrapper,
   ): Promise<HashField> {
     const redis = connectionById(connections, query.connectionId);
@@ -161,7 +162,7 @@ export class HashController {
   @ReturnsProblem(404, { description: 'No connection with this id, no such key, or no such field' })
   @ReturnsProblem(409, { description: 'The key is not a hash' })
   async deleteHashField(
-    @QueryObject() query: HashFieldQuery,
+    @QueryParam() query: HashFieldQuery,
     @RedisConnections() connections: ConnectionWrapper,
   ): Promise<void> {
     const redis = connectionById(connections, query.connectionId);

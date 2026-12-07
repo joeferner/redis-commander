@@ -10,6 +10,7 @@ import {
   Post,
   Put,
   Query,
+  QueryParam,
   Returns,
   ReturnsProblem,
   Route,
@@ -19,7 +20,7 @@ import {
 import type { ConnectionWrapper } from '../../connections.js';
 import * as listService from '../../services/list.js';
 import { fromBytes, toBytes } from '../binary.js';
-import { QueryObject, RedisConnections } from '../params.js';
+import { RedisConnections } from '../params.js';
 import { connectionById, redisCommand, requireType } from '../redis.js';
 import { AddListItemRequest, ListItemQuery, ListValue, RangeQuery, SetListItemRequest } from '../schemas/index.js';
 import { Authenticated, Writes } from '../security.js';
@@ -36,7 +37,7 @@ export class ListController {
   @ReturnsProblem(404, { description: 'No connection with this id, or no such key' })
   @ReturnsProblem(409, { description: 'The key is not a list' })
   async getList(
-    @QueryObject() query: RangeQuery,
+    @QueryParam() query: RangeQuery,
     @RedisConnections() connections: ConnectionWrapper,
   ): Promise<ListValue> {
     const redis = connectionById(connections, query.connectionId);
@@ -103,7 +104,7 @@ export class ListController {
   @ReturnsProblem(404, { description: 'No connection with this id, no such key, or no element at the index' })
   @ReturnsProblem(409, { description: 'The key is not a list' })
   async deleteListItem(
-    @QueryObject() query: ListItemQuery,
+    @QueryParam() query: ListItemQuery,
     @RedisConnections() connections: ConnectionWrapper,
   ): Promise<void> {
     const redis = connectionById(connections, query.connectionId);

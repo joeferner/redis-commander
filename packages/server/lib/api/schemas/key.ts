@@ -21,10 +21,6 @@ export const KeyRef = z
   .meta({ id: 'KeyRef', description: 'A key of a Redis connection' });
 export type KeyRef = z.infer<typeof KeyRef>;
 
-/** KeyRef in the query string: unnamed, covenix documents no parameters of a named @Query schema
- *  TODO: use KeyRef once fixed: https://github.com/joeferner/covenix/issues/64
- */
-export const KeyQuery = z.object(keyRefShape).superRefine(checkBase64Fields('key'));
 export type KeyRefInput = z.input<typeof KeyRef>;
 
 /** a key name in responses */
@@ -60,7 +56,8 @@ export const KeyTreeQuery = z
     offset: z.coerce.number().int().min(0).default(0).meta({ description: 'Index of the first entry of the page' }),
     limit: z.coerce.number().int().min(1).max(10000).default(1000).meta({ description: 'Number of entries per page' }),
   })
-  .superRefine(checkBase64Fields('prefix'));
+  .superRefine(checkBase64Fields('prefix'))
+  .meta({ id: 'KeyTreeQuery' });
 
 /** a level of the key tree */
 export const KeyTreePage = z
@@ -79,7 +76,8 @@ export const KeySearchQuery = z
     patternEncoding: Encoding.default('utf8'),
     limit: z.coerce.number().int().min(1).max(10000).default(100).meta({ description: 'Maximum number of keys' }),
   })
-  .superRefine(checkBase64Fields('pattern'));
+  .superRefine(checkBase64Fields('pattern'))
+  .meta({ id: 'KeySearchQuery' });
 
 /** the keys found */
 export const KeySearchResult = z
