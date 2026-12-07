@@ -1,7 +1,7 @@
 // sign-in with http auth enabled, then use the UI with the session tokens
 
 import fs from 'fs';
-import { test, expect, treeNode, connectionId } from './fixtures.js';
+import { test, expect, treeNode, keyTree, details } from './fixtures.js';
 
 const USER = 'admin';
 const PASSWORD = 'secret';
@@ -9,68 +9,71 @@ const PASSWORD = 'secret';
 test.use({ appArgs: ['--http-auth-username', USER, '--http-auth-password', PASSWORD] });
 
 test.describe('sign-in', () => {
-  const modal = (page) => page.locator('#signinModal');
-
   async function signIn(page, password = PASSWORD) {
-    await modal(page).locator('#signinUsername').fill(USER);
-    await modal(page).locator('#signinPassword').fill(password);
-    await modal(page).getByRole('button', { name: 'Sign In' }).click();
+    await page.getByRole('textbox', { name: 'Username' }).fill(USER);
+    await page.getByRole('textbox', { name: 'Password' }).fill(password);
+    await page.getByRole('button', { name: 'Sign in' }).click();
   }
 
   test('asks for credentials before showing the keys', async ({ page, redis }) => {
     await redis.set('secret-key', 'v');
-    await page.goto('./');
-    await expect(modal(page)).toBeVisible();
+    await page.goto('./ui/');
+    await expect(page.getByRole('button', { name: 'Sign in' })).toBeVisible();
     await expect(treeNode(page, 'secret-key')).toHaveCount(0);
   });
 
   test('refuses a wrong password', async ({ page }) => {
-    await page.goto('./');
-    const messages = [];
-    page.on('dialog', (dialog) => {
-      messages.push(dialog.message());
-      dialog.accept();
-    });
+    await page.goto('./ui/');
     await signIn(page, 'wrong');
-    await expect.poll(() => messages).toEqual(['Sign-In Failed']);
-    await expect(modal(page)).toBeVisible();
+    await expect(page.getByRole('alert')).toHaveText('Wrong username or password');
+    await expect(page.getByRole('button', { name: 'Sign in' })).toBeVisible();
   });
 
   test('shows the keys after sign-in, values can be viewed and edited', async ({ page, redis }) => {
     await redis.set('str', 'old');
-    await page.goto('./');
+    await page.goto('./ui/');
     await signIn(page);
-    await expect(modal(page)).toBeHidden();
-    await expect(treeNode(page, `local (${connectionId.slice(2)})`)).toBeVisible();
+    await expect(keyTree(page)).toBeVisible();
 
     await treeNode(page, 'str').click();
-    await expect(page.locator('#stringValue')).toHaveValue('old');
-    await page.locator('#stringValue').fill('new');
-    await page.locator('#editStringForm').getByRole('button', { name: 'Save' }).click();
+    const editor = details(page).getByRole('textbox', { name: 'Value' });
+    await expect(editor).toHaveText('old');
+    await editor.click();
+    await editor.press('ControlOrMeta+a');
+    await editor.pressSequentially('new');
+    await details(page).getByRole('button', { name: 'Save' }).click();
     await expect.poll(() => redis.get('str')).toBe('new');
+
+    // the session stays after a reload; sign out ends it
+    await page.reload();
+    await expect(keyTree(page)).toBeVisible();
+    await page.getByRole('button', { name: 'Sign out' }).click();
+    await expect(page.getByRole('button', { name: 'Sign in' })).toBeVisible();
   });
 
   test('export and import work with the single use query tokens', async ({ page, redis }) => {
     await redis.set('k', 'v');
-    await page.goto('./');
+    await page.goto('./ui/');
     await signIn(page);
     await expect(treeNode(page, 'k')).toBeVisible();
 
     for (let i = 0; i < 2; i++) {
-      // the second export needs the new query token fetched after the first one
-      await page.getByText('More...').click();
-      await page.getByRole('link', { name: 'Export' }).click();
+      // each export gets a new single use token
+      await page.getByRole('button', { name: 'More actions' }).click();
+      await page.getByRole('menuitem', { name: 'Export…' }).click();
       const downloadPromise = page.waitForEvent('download');
-      await page.locator('#redisExportForm').getByRole('button', { name: 'Export' }).click();
+      await page.getByRole('dialog', { name: 'Export keys' }).getByRole('button', { name: 'Download' }).click();
       const download = await downloadPromise;
       expect(fs.readFileSync(await download.path(), 'utf8'), `export ${i + 1}`).toContain('SET "k" "v"');
     }
 
-    await page.getByText('More...').click();
-    await page.getByRole('link', { name: 'Import' }).click();
-    await page.locator('#importData').fill('SET imported 1');
-    await page.locator('#redisImportForm').getByRole('button', { name: 'Import' }).click();
-    await expect(page.locator('#body')).toContainText('Inserted: 1');
+    await page.getByRole('button', { name: 'More actions' }).click();
+    await page.getByRole('menuitem', { name: 'Import…' }).click();
+    const dialog = page.getByRole('dialog', { name: 'Import keys' });
+    await dialog.getByText('Text', { exact: true }).click();
+    await dialog.getByRole('textbox', { name: 'Commands' }).fill('SET imported 1');
+    await dialog.getByRole('button', { name: 'Import' }).click();
+    await expect(dialog).toContainText('1 command ran.');
     expect(await redis.get('imported')).toBe('1');
   });
 });

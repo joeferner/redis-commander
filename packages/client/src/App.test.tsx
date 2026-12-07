@@ -51,6 +51,8 @@ function server(options: { signInRequired: boolean; config?: Partial<UiConfig> }
     if (route === 'POST /api/v3/auth/token') return json({ bearerToken: 'b2', queryToken: 'q2' });
     if (route === 'GET /api/v3/config') return json({ ...uiConfig, ...options.config });
     if (route === 'GET /api/v3/connections') return json(connections);
+    if (route === 'GET /api/v3/commands') return json(['PING']);
+    if (route === 'POST /api/v3/exec') return json({ type: 'string', value: 'PONG', valueEncoding: 'utf8' });
     return undefined;
   };
 }
@@ -131,5 +133,22 @@ describe('App', () => {
     // the CLI is at the bottom: up makes it higher
     await user.keyboard('{ArrowUp}');
     expect(cli.getAttribute('aria-valuenow')).toBe('330');
+  });
+
+  it('shows the command line of the collapsed CLI, a command opens it unless ui.locked', async () => {
+    const user = userEvent.setup();
+    const view = renderApp(server({ signInRequired: false }));
+    const input = await screen.findByRole('textbox', { name: 'Command' });
+    const bar = screen.getByRole('button', { name: /CLI/ });
+    expect(bar).toHaveProperty('ariaExpanded', 'false');
+    expect(screen.getByRole('log', { hidden: true }).hidden).toBe(true);
+    await user.type(input, 'PING{Enter}');
+    expect(bar).toHaveProperty('ariaExpanded', 'true');
+    expect(await screen.findByText('"PONG"')).toBeDefined();
+    view.unmount();
+
+    renderApp(server({ signInRequired: false, config: { locked: true } }));
+    await user.type(await screen.findByRole('textbox', { name: 'Command' }), 'PING{Enter}');
+    expect(screen.getByRole('button', { name: /CLI/ })).toHaveProperty('ariaExpanded', 'false');
   });
 });

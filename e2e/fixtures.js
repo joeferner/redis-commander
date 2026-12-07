@@ -2,8 +2,10 @@
 // - app: redis-commander started once per worker (packages/server/test/helpers/app.js), options per file via
 //   test.use({ appArgs: [...], appEnv: {...} })
 // - redis: client for the test database, flushed before each test (packages/server/test/helpers/redis.js)
-// - page: opened at the app, fails the test on uncaught JavaScript errors in the page and on anything the
-//   Content-Security-Policy of the app blocks (lib/express/security.ts)
+// - page: fails the test on uncaught JavaScript errors in the page and on anything the Content-Security-Policy of
+//   the app blocks (lib/express/security.ts)
+//
+// The tests use the React client at /ui/ (packages/client), by roles and accessible names as a user sees them.
 
 import { test as baseTest, expect } from '@playwright/test';
 import { startApp } from '../packages/server/test/helpers/app.js';
@@ -49,16 +51,27 @@ const test = baseTest.extend({
   },
 });
 
-/** tree node (jstree anchor) of a key or folder by its label, e.g. "set (2)" or "user:* (3)" */
-function treeNode(page, label) {
-  return page.getByRole('treeitem', { name: label, exact: true });
+/** the node of the key tree of a key or folder by its name, e.g. "set" or "user" (the folder of "user:1") */
+function treeNode(page, name) {
+  return page.getByRole('treeitem', { name, exact: true });
 }
 
-/** open the app and wait for the keys of the connection to be loaded */
+/** the key tree of the connection */
+function keyTree(page) {
+  return page.getByRole('tree', { name: /^Keys of / });
+}
+
+/** open the client and wait for the keys of the connection to be loaded */
 async function openApp(page) {
-  await page.goto('./');
-  await expect(treeNode(page, `local (${connectionId.slice(2)})`)).toBeVisible();
-  await expect(page.locator('#keyTree .jstree-loading')).toHaveCount(0);
+  await page.goto('./ui/');
+  // attached, not visible: the tree of an empty database has no height
+  await expect(keyTree(page)).toBeAttached();
+  await expect(page.getByRole('combobox', { name: 'Connection' })).toHaveValue(/^local/);
 }
 
-export { test, expect, treeNode, openApp, connectionId };
+/** the details of the selected key, or the server info */
+function details(page) {
+  return page.getByRole('main');
+}
+
+export { test, expect, treeNode, keyTree, openApp, details, connectionId };

@@ -1,15 +1,17 @@
 // edit values of each type, add, rename and delete keys
 
-import { test, expect, treeNode, openApp } from './fixtures.js';
+import { test, expect, treeNode, openApp, details } from './fixtures.js';
 
-/** accept the next confirm() dialog (Playwright dismisses dialogs by default) */
-function acceptNextDialog(page) {
-  page.once('dialog', (dialog) => dialog.accept());
+/** the dialog with the title */
+function dialog(page, title) {
+  return page.getByRole('dialog', { name: title });
 }
 
-/** visible value cell of the value table */
-function valueCell(page, text) {
-  return page.locator('#itemData tbody td:visible', { hasText: text });
+/** replaces the text of the editor (CodeMirror) */
+async function fillEditor(editor, text) {
+  await editor.click();
+  await editor.press('ControlOrMeta+a');
+  await editor.pressSequentially(text);
 }
 
 test.describe('edit values', () => {
@@ -17,50 +19,49 @@ test.describe('edit values', () => {
     await redis.set('str', 'old');
     await openApp(page);
     await treeNode(page, 'str').click();
-    await page.locator('#stringValue').fill('new value');
-    await page.locator('#editStringForm').getByRole('button', { name: 'Save' }).click();
+    await fillEditor(details(page).getByRole('textbox', { name: 'Value' }), 'new value');
+    await details(page).getByRole('button', { name: 'Save' }).click();
     await expect.poll(() => redis.get('str')).toBe('new value');
   });
 
   test('list: edit a value and add one', async ({ page, redis }) => {
     await redis.rpush('list', 'a', 'b');
     await openApp(page);
-    await treeNode(page, 'list (2)').click();
+    await treeNode(page, 'list').click();
 
-    await valueCell(page, 'b').dblclick();
-    const editModal = page.locator('#editListValueModal');
-    await expect(editModal).toBeVisible();
-    await editModal.locator('#listValue').fill('b2');
-    await editModal.locator('#editListValueButton').click();
+    await details(page).getByRole('row', { name: 'Element 1' }).click();
+    const edit = dialog(page, 'Element 1');
+    await fillEditor(edit.getByRole('textbox', { name: 'Value' }), 'b2');
+    await edit.getByRole('button', { name: 'Save' }).click();
     await expect.poll(() => redis.lrange('list', 0, -1)).toEqual(['a', 'b2']);
 
-    await page.getByRole('button', { name: 'Add New Value...' }).click();
-    const addModal = page.locator('#addListValueModal');
-    await addModal.locator('#typeRpush').check();
-    await addModal.locator('#addListValue').fill('c');
-    await addModal.locator('#saveValueButton').click();
+    await details(page).getByRole('button', { name: 'Add element' }).click();
+    const add = dialog(page, 'Add element');
+    await add.getByText('At the tail').click();
+    await fillEditor(add.getByRole('textbox', { name: 'Value' }), 'c');
+    await add.getByRole('button', { name: 'Add' }).click();
     await expect.poll(() => redis.lrange('list', 0, -1)).toEqual(['a', 'b2', 'c']);
   });
 
   test('set: edit a member', async ({ page, redis }) => {
     await redis.sadd('set', 'm1');
     await openApp(page);
-    await treeNode(page, 'set (1)').click();
-    await valueCell(page, 'm1').dblclick();
-    const modal = page.locator('#editSetMemberModal');
-    await modal.locator('#setMember').fill('m2');
-    await modal.locator('#editSetMemberButton').click();
+    await treeNode(page, 'set').click();
+    await details(page).getByRole('row', { name: 'm1' }).click();
+    const edit = dialog(page, 'Member');
+    await fillEditor(edit.getByRole('textbox', { name: 'Value' }), 'm2');
+    await edit.getByRole('button', { name: 'Save' }).click();
     await expect.poll(() => redis.smembers('set')).toEqual(['m2']);
   });
 
   test('sorted set: change the score of a member', async ({ page, redis }) => {
     await redis.zadd('zset', 1, 'z1');
     await openApp(page);
-    await treeNode(page, 'zset (1)').click();
-    await valueCell(page, 'z1').dblclick();
-    const modal = page.locator('#editZSetMemberModal');
-    await modal.locator('#zSetScore').fill('2.5');
-    await modal.locator('#editZSetValueButton').click();
+    await treeNode(page, 'zset').click();
+    await details(page).getByRole('row', { name: 'z1, score 1' }).click();
+    const edit = dialog(page, 'Member');
+    await edit.getByRole('textbox', { name: 'Score' }).fill('2.5');
+    await edit.getByRole('button', { name: 'Save' }).click();
     await expect.poll(() => redis.zscore('zset', 'z1')).toBe('2.5');
   });
 
@@ -68,31 +69,29 @@ test.describe('edit values', () => {
     await redis.hset('hash', 'f1', 'v1');
     await openApp(page);
     await treeNode(page, 'hash').click();
-    await valueCell(page, 'v1').dblclick();
-    const modal = page.locator('#editHashFieldModal');
-    await modal.locator('#hashFieldValue').fill('v2');
-    await modal.locator('#editHashFieldButton').click();
+    await details(page).getByRole('row', { name: 'f1: v1' }).click();
+    const edit = dialog(page, 'Field');
+    await fillEditor(edit.getByRole('textbox', { name: 'Value' }), 'v2');
+    await edit.getByRole('button', { name: 'Save' }).click();
     await expect.poll(() => redis.hget('hash', 'f1')).toBe('v2');
   });
 
   test('stream: add and delete an entry', async ({ page, redis }) => {
     await redis.xadd('stream', '1-0', 'f', 'v');
     await openApp(page);
-    await treeNode(page, 'stream (1)').click();
+    await treeNode(page, 'stream').click();
 
-    await page.getByRole('button', { name: 'Add New Entry...' }).click();
-    const modal = page.locator('#addXSetMemberModal');
-    await modal.locator('#addXSetField').fill('f2');
-    await modal.locator('#addXSetValue').fill('v2');
-    await modal.locator('#saveXMemberButton').click();
+    await details(page).getByRole('button', { name: 'Add entry' }).click();
+    const add = dialog(page, 'Add entry');
+    await add.getByRole('textbox', { name: 'Name 1' }).fill('f2');
+    await add.getByRole('textbox', { name: 'Value 1' }).fill('v2');
+    await add.getByRole('button', { name: 'Add', exact: true }).click();
     await expect.poll(() => redis.xlen('stream')).toBe(2);
 
-    await treeNode(page, 'stream (2)').click();
-    acceptNextDialog(page);
-    const row = page
-      .locator('#itemData tbody tr')
-      .filter({ has: page.getByRole('cell', { name: '1-0', exact: true }) });
-    await row.locator('button.btn-remove').click();
+    await details(page).getByRole('row', { name: '1-0: f=v' }).click();
+    const entry = dialog(page, 'Entry 1-0');
+    await entry.getByRole('button', { name: 'Delete' }).click();
+    await entry.getByRole('button', { name: 'Yes, delete' }).click();
     await expect
       .poll(async () => (await redis.call('XRANGE', 'stream', '-', '+')).map((e) => e[0]))
       .not.toContain('1-0');
@@ -100,30 +99,33 @@ test.describe('edit values', () => {
 });
 
 test.describe('keys', () => {
-  test('add a string key from the server view', async ({ page, redis }) => {
+  /** opens "Add key" and chooses the name and type */
+  async function addKey(page, name, type) {
+    await page.getByRole('button', { name: 'Add key' }).click();
+    const add = dialog(page, 'Add key');
+    await add.getByRole('textbox', { name: 'Name' }).fill(name);
+    await add.getByRole('combobox', { name: 'Type' }).click();
+    await page.getByRole('option', { name: type, exact: true }).click();
+    return add;
+  }
+
+  test('add a string key', async ({ page, redis }) => {
     await openApp(page);
-    await page.getByRole('treeitem', { name: /^local / }).click();
-    await page.getByRole('button', { name: 'Add New Key...' }).click();
-    const modal = page.locator('#addKeyModal');
-    await expect(modal).toBeVisible();
-    await modal.locator('#keyValue').fill('new:key');
-    await modal.locator('#keyType').selectOption('string');
-    await modal.locator('#newStringValue').fill('created');
-    await modal.locator('#saveKeyButton').click();
+    const add = await addKey(page, 'new:key', 'String');
+    await add.getByRole('textbox', { name: 'Value' }).fill('created');
+    await add.getByRole('button', { name: 'Add', exact: true }).click();
     await expect.poll(() => redis.get('new:key')).toBe('created');
-    await expect(treeNode(page, 'new:* (1)')).toBeVisible();
+    // the new key is selected, its folder opened
+    await expect(details(page).getByRole('heading', { level: 2 })).toHaveText('new:key');
+    await expect(treeNode(page, 'new')).toBeVisible();
   });
 
   test('add a hash key', async ({ page, redis }) => {
     await openApp(page);
-    await page.getByRole('treeitem', { name: /^local / }).click();
-    await page.getByRole('button', { name: 'Add New Key...' }).click();
-    const modal = page.locator('#addKeyModal');
-    await modal.locator('#keyValue').fill('h');
-    await modal.locator('#keyType').selectOption('hash');
-    await modal.locator('#newFieldName').fill('field');
-    await modal.locator('#newStringValue').fill('value');
-    await modal.locator('#saveKeyButton').click();
+    const add = await addKey(page, 'h', 'Hash');
+    await add.getByRole('textbox', { name: 'First field' }).fill('field');
+    await add.getByRole('textbox', { name: 'Value' }).fill('value');
+    await add.getByRole('button', { name: 'Add', exact: true }).click();
     await expect.poll(() => redis.hgetall('h')).toEqual({ field: 'value' });
   });
 
@@ -131,10 +133,10 @@ test.describe('keys', () => {
     await redis.set('before', 'v');
     await openApp(page);
     await treeNode(page, 'before').click({ button: 'right' });
-    await page.locator('.vakata-context').getByText('Rename Key').click();
-    const modal = page.locator('#renameKeyModal');
-    await modal.locator('#renamedKeyName').fill('after');
-    await modal.locator('#renameKeyButton').click();
+    await page.getByRole('menuitem', { name: 'Rename…' }).click();
+    const rename = dialog(page, 'Rename key');
+    await rename.getByRole('textbox', { name: 'New name' }).fill('after');
+    await rename.getByRole('button', { name: 'Rename' }).click();
     await expect.poll(() => redis.get('after')).toBe('v');
     expect(await redis.exists('before')).toBe(0);
     await expect(treeNode(page, 'after')).toBeVisible();
@@ -145,8 +147,8 @@ test.describe('keys', () => {
     await redis.set('kept', 'v');
     await openApp(page);
     await treeNode(page, 'doomed').click();
-    acceptNextDialog(page);
-    await page.getByRole('button', { name: 'Delete Key' }).click();
+    await details(page).getByRole('button', { name: 'Delete…' }).click();
+    await dialog(page, 'Delete key').getByRole('button', { name: 'Delete' }).click();
     await expect.poll(() => redis.exists('doomed')).toBe(0);
     await expect(treeNode(page, 'doomed')).toHaveCount(0);
     expect(await redis.exists('kept')).toBe(1);
@@ -156,9 +158,10 @@ test.describe('keys', () => {
     await redis.set('kept', 'v');
     await openApp(page);
     await treeNode(page, 'kept').click();
-    page.once('dialog', (dialog) => dialog.dismiss());
-    await page.getByRole('button', { name: 'Delete Key' }).click();
-    await page.waitForTimeout(300);
+    await details(page).getByRole('button', { name: 'Delete…' }).click();
+    await dialog(page, 'Delete key').getByRole('button', { name: 'Cancel' }).click();
+    await expect(dialog(page, 'Delete key')).toHaveCount(0);
     expect(await redis.exists('kept')).toBe(1);
+    await expect(treeNode(page, 'kept')).toBeVisible();
   });
 });

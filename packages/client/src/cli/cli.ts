@@ -120,7 +120,8 @@ export function suggestions(commands: readonly string[], line: string, limit = 8
   return commands
     .filter((command) => {
       const name = entryName(command);
-      return name.startsWith(typed) && name !== typed.trim();
+      // "get" also shows "GET key": the name typed in full is a choice too
+      return name.startsWith(typed);
     })
     .slice(0, limit);
 }
@@ -134,4 +135,36 @@ export function syntaxOf(commands: readonly string[], line: string): string | un
     if (name !== '' && typed.startsWith(`${name} `) && (!best || name.length > entryName(best).length)) best = command;
   }
   return best;
+}
+
+/**
+ * The start of a key name being typed as the last word of the line, if the syntax of the command has a key at that
+ * position ("GET us" → "us"; "DEL a b" → "b"), else undefined. Quoted words are not completed.
+ */
+export function keyArgument(commands: readonly string[], line: string): string | undefined {
+  const syntax = syntaxOf(commands, line);
+  if (!syntax || /\s$/.test(line)) return undefined;
+  const words = line.trim().split(/\s+/);
+  const partial = words.at(-1) ?? '';
+  if (partial === '' || /^["']/.test(partial)) return undefined;
+  const nameWords = entryName(syntax).split(' ').length;
+  const index = words.length - 1 - nameWords;
+  if (index < 0) return undefined;
+  const tokens = syntax.split(' ').slice(nameWords);
+  const token = tokens[index];
+  // "DEL key [key ...]": the key repeats
+  const isKey =
+    token === undefined ? tokens.at(-1) === '...]' && tokens.at(-2) === '[key' : token.replace(/[[\]]/g, '') === 'key';
+  return isKey ? partial : undefined;
+}
+
+/** A glob pattern (SCAN MATCH) of the keys starting with the text */
+export function keyPrefixPattern(prefix: string): string {
+  return `${prefix.replace(/[*?[\]\\]/g, '\\$&')}*`;
+}
+
+/** The line with its last word replaced by the key, quoted if needed, and a space after it */
+export function completeKey(line: string, key: string): string {
+  const word = /^[^\s"'\\]+$/.test(key) ? key : `"${key.replace(/["\\]/g, '\\$&')}"`;
+  return `${line.replace(/\S+$/, '')}${word} `;
 }

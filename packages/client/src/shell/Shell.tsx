@@ -37,6 +37,8 @@ import { useResize } from './useResize';
 const HEADER_HEIGHT = 52;
 /** Height of the bar of the CLI when it is closed */
 const CLI_BAR_HEIGHT = 36;
+/** The command line (36) and the syntax below it (20) of the collapsed CLI */
+const CLI_LINE_HEIGHT = 56;
 
 /**
  * The layout of the app: the connections in the header, the key tree on the left, the details of the selected key in
@@ -105,7 +107,7 @@ function Layout({ config }: { config: UiConfig }) {
     <AppShell
       header={{ height: HEADER_HEIGHT }}
       navbar={{ width: sidebarWidth, breakpoint: 0 }}
-      footer={{ height: cliOpen ? cliHeight : CLI_BAR_HEIGHT }}
+      footer={{ height: cliOpen ? cliHeight : CLI_BAR_HEIGHT + (connection ? CLI_LINE_HEIGHT : 0) }}
       padding="md"
       // no animation of the sizes: the panels follow the resize handles at once
       transitionDuration={0}
@@ -208,10 +210,15 @@ function Layout({ config }: { config: UiConfig }) {
             {cliOpen ? 'Close' : 'Open'}
           </Text>
         </UnstyledButton>
-        {/* kept while closed: the output and the line stay */}
+        {/* collapsed: the command line only, like the old UI; the output stays */}
         {connection && (
-          <Box h={cliHeight - CLI_BAR_HEIGHT} display={cliOpen ? undefined : 'none'}>
-            <CliConsole connection={connection} active={cliOpen} />
+          <Box h={cliOpen ? cliHeight - CLI_BAR_HEIGHT : CLI_LINE_HEIGHT}>
+            <CliConsole
+              connection={connection}
+              expanded={cliOpen}
+              // the reply shows: the CLI opens, unless ui.locked keeps its height
+              onRun={() => !config.locked && setCliOpen(true)}
+            />
           </Box>
         )}
       </AppShell.Footer>

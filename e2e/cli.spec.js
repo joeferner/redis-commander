@@ -1,15 +1,30 @@
-// web CLI at the bottom of the page: run commands, autocomplete commands and key names
+// CLI at the bottom of the page: run commands, complete command and key names, history. Its command line shows while
+// the CLI is collapsed; running a command opens it.
 
 import { test, expect, openApp } from './fixtures.js';
 
-test.describe('CLI', () => {
-  const input = (page) => page.locator('#_readline_input');
-  const output = (page) => page.locator('#commandLineOutput');
+const input = (page) => page.getByRole('textbox', { name: 'Command' });
+const output = (page) => page.getByRole('log', { name: 'CLI output' });
 
-  async function run(page, cmd) {
-    await input(page).fill(cmd);
-    await input(page).press('Enter');
-  }
+async function run(page, cmd) {
+  await input(page).fill(cmd);
+  await input(page).press('Enter');
+}
+
+test.describe('CLI', () => {
+  test('the collapsed CLI shows its command line, a command opens it', async ({ page }) => {
+    await openApp(page);
+    const bar = page.getByRole('button', { name: /^CLI/ });
+    await expect(bar).toHaveAttribute('aria-expanded', 'false');
+    await expect(input(page)).toBeVisible();
+    await expect(output(page)).toBeHidden();
+    await run(page, 'PING');
+    await expect(bar).toHaveAttribute('aria-expanded', 'true');
+    await expect(output(page)).toContainText('PONG');
+    await bar.click();
+    await expect(output(page)).toBeHidden();
+    await expect(input(page)).toBeVisible();
+  });
 
   test('runs a command and shows the result', async ({ page, redis }) => {
     await redis.set('greeting', 'hello');
@@ -45,11 +60,12 @@ test.describe('CLI', () => {
     await redis.set('stream:1', 'v');
     await redis.set('other', 'v');
     await openApp(page);
-    await input(page).fill('GET st');
+    await input(page).pressSequentially('GET st');
+    const keys = page.getByRole('listbox', { name: 'Keys' });
+    await expect(keys.getByRole('option')).toHaveText(['str', 'stream:1']);
+    await input(page).pressSequentially('re');
     await input(page).press('Tab');
-    const popup = page.locator('#_readline_autocomplete');
-    await expect(popup).toBeVisible();
-    await expect(popup.locator('div')).toHaveText(['str', 'stream:']);
+    await expect(input(page)).toHaveValue('GET stream:1 ');
   });
 
   test('recalls the previous command with arrow up', async ({ page }) => {
