@@ -25,6 +25,13 @@ Object.defineProperty(window, 'matchMedia', {
     dispatchEvent: () => false,
   }),
 });
+// the autosize textarea resizes when fonts are loaded
+if (!('fonts' in document)) {
+  Object.defineProperty(document, 'fonts', {
+    configurable: true,
+    value: { addEventListener: () => undefined, removeEventListener: () => undefined },
+  });
+}
 globalThis.ResizeObserver ??= class {
   observe() {}
   unobserve() {}
