@@ -5,7 +5,7 @@
 // - page: fails the test on uncaught JavaScript errors in the page and on anything the Content-Security-Policy of
 //   the app blocks (lib/express/security.ts)
 //
-// The tests use the React client at /ui/ (packages/client), by roles and accessible names as a user sees them.
+// The tests use the web client (packages/client), by roles and accessible names as a user sees them.
 
 import { test as baseTest, expect } from '@playwright/test';
 import { startApp } from '../packages/server/test/helpers/app.js';
@@ -63,7 +63,7 @@ function keyTree(page) {
 
 /** open the client and wait for the keys of the connection to be loaded */
 async function openApp(page) {
-  await page.goto('./ui/');
+  await page.goto('./');
   // attached, not visible: the tree of an empty database has no height
   await expect(keyTree(page)).toBeAttached();
   await expect(page.getByRole('combobox', { name: 'Connection' })).toHaveValue(/^local/);

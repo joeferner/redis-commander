@@ -2,16 +2,14 @@ import fs from 'fs';
 import path from 'path';
 import express, { type NextFunction, type Request, type Response } from 'express';
 import * as myUtils from './util.js';
-import partials from 'express-partials';
 import crypto from 'crypto';
-import { createRequire } from 'module';
 import config from 'config';
 import routes from './routes/index.js';
 import { deprecated } from './express/deprecation.js';
 import { packageDir } from './packageDir.js';
 import { appLocals } from './express/middlewares.js';
 import { jwtVerify, signSessionTokens } from './express/sessionTokens.js';
-import { checkCredentials, ssoEnabled, verifySsoToken } from './services/auth.js';
+import { checkCredentials } from './services/auth.js';
 import { allowedHostsProtection, crossOriginProtection, securityHeaders } from './express/security.js';
 import type { ConnectionWrapper } from './connections.js';
 import { createApi, mountApi } from './api/index.js';
@@ -19,21 +17,9 @@ import { mountDocs } from './api/docs.js';
 import { mountUi } from './ui.js';
 import type { AppLocals } from './types.js';
 
-// resolves the files of the packages served to the browser
-const require = createRequire(import.meta.url);
-
 /** a string parameter of the query or the body, undefined for a missing or non-string value */
 function stringParam(value: unknown): string | undefined {
   return typeof value === 'string' ? value : undefined;
-}
-
-const viewsPath = path.join(packageDir, 'web/views');
-const staticPath = path.join(packageDir, 'web/static');
-/** directory of an npm package, with a trailing slash */
-function modulesPath(module: string): string {
-  const match = /.*\/node_modules\/[^/]+\//.exec(require.resolve(module).replace(/\\/g, '/'));
-  if (!match) throw new Error(`no package directory found for ${module}`);
-  return match[0];
 }
 
 export default function createApp(redisConnections: ConnectionWrapper): express.Express {
@@ -44,7 +30,6 @@ export default function createApp(redisConnections: ConnectionWrapper): express.
   app.use(securityHeaders(config.get<string>('server.frameAncestors')));
   app.use(allowedHostsProtection(config.get<string[]>('server.allowedHosts')));
   app.use(crossOriginProtection);
-  app.use(partials());
 
   // express 'trust proxy' setting may be a boolean value or a string list with comma separated ip/network addresses
   // setting this value Express trusts x-forwarded-for/x-forwarded-host/x-forwarded-proto headers and sets variables accordingly
@@ -61,7 +46,6 @@ export default function createApp(redisConnections: ConnectionWrapper): express.
   }
 
   const locals: AppLocals = {
-    layoutFilename: path.join(packageDir, 'web/views/layout.ejs'),
     redisConnections,
     rootPattern: config.get<string>('redis.rootPattern'),
     noLogData: config.get<boolean>('noLogData'),
@@ -71,40 +55,28 @@ export default function createApp(redisConnections: ConnectionWrapper): express.
     jwtSecret: config.get<string>('server.httpAuth.jwtSecret') || crypto.randomBytes(20).toString('base64'),
     signinPath: config.get<string>('server.signinPath'),
     httpAuthHeaderName: config.get<string>('server.httpAuthHeaderName'),
-    // set here for html client side too, there only to modify displayed stuff
-    // final read-only checks done at server side!
+    // the API checks it on each write
     redisReadOnly: config.get<boolean>('redis.readOnly'),
   };
   Object.assign(app.locals, locals);
 
-  app.set('views', viewsPath);
-  app.set('view engine', 'ejs');
+  // checked by the healthcheck command (lib/healthcheck.ts) and container orchestrators
+  app.get(`${urlPrefix}/healthcheck`, (_req, res) => {
+    res.type('text').send('ok\n');
+  });
 
-  app.use(urlPrefix, express.static(staticPath));
-  app.use(`${urlPrefix}/jstree`, express.static(path.join(modulesPath('jstree'), 'dist')));
-  app.use(`${urlPrefix}/clipboard`, express.static(path.join(modulesPath('clipboard'), 'dist')));
-  app.use(`${urlPrefix}/scripts/ejs.min.js`, express.static(path.join(modulesPath('ejs'), 'ejs.min.js')));
-  // modulesPath() does not work on following plugin as this is not real npm module wih main script,
-  // resolve its package.json instead (node_modules may be in a parent directory, e.g. npm workspaces)
-  app.use(
-    `${urlPrefix}/json-viewer`,
-    express.static(path.join(path.dirname(require.resolve('jquery.json-viewer/package.json')), 'json-viewer')),
-  );
-
-  // the React client at {urlPrefix}/ui/, public like the old UI's page (the API checks the sign-in)
+  // the web client at {urlPrefix}/, public (the API checks the sign-in)
   mountUi(app, urlPrefix);
-
-  app.get(`${urlPrefix}/`, getIndexPage);
 
   app.use(express.urlencoded({ extended: false, limit: config.get<string | number>('server.clientMaxBodySize') }));
   app.use(express.json({ limit: config.get<string | number>('server.clientMaxBodySize') }));
 
-  app.use(`${urlPrefix}/sso`, async function (req, res) {
+  app.use(`${urlPrefix}/sso`, function (req, res) {
     if (!(req.method === 'GET' || req.method === 'POST')) {
       res.status(415).end();
       return;
     }
-    await signinSso(req, res, urlPrefix);
+    signinSso(req, res, urlPrefix);
   });
 
   // deprecated, replaced by POST /api/v3/auth/signin
@@ -128,29 +100,16 @@ export default function createApp(redisConnections: ConnectionWrapper): express.
   return app;
 }
 
-/** sign-in with the JSON Web Token of an identity provider (SSO), renders a page storing the session tokens */
-async function signinSso(req: Request, res: Response, urlPrefix: string): Promise<void> {
-  const { httpAuthDisabled, jwtSecret } = appLocals(req.app);
-  let success = httpAuthDisabled;
-  if (!success && ssoEnabled()) {
-    const body = req.body as Record<string, unknown> | undefined;
-    let ssoToken: unknown;
-    if (req.query?.['access_token']) ssoToken = req.query['access_token'];
-    if (body?.['access_token']) ssoToken = body['access_token'];
-    success = await verifySsoToken(stringParam(ssoToken) ?? '');
-  }
-  if (!success) {
-    res.redirect(`${urlPrefix}/`);
-    return;
-  }
-  const { bearerToken, queryToken } = await signSessionTokens(jwtSecret);
-  res.render('home/home-sso.ejs', {
-    title: 'Home',
-    layout: '',
-    bearerToken: bearerToken,
-    queryToken: queryToken,
-    redirectUrl: './',
-  });
+/**
+ * the landing of the sign-in with an identity provider (SSO): its JSON Web Token (query or body "access_token") goes
+ * to the web client in the fragment of the url, which is not sent to servers and not logged; the client signs in
+ * with it (POST /api/v3/auth/sso) and removes it from the url
+ */
+function signinSso(req: Request, res: Response, urlPrefix: string): void {
+  const body = req.body as Record<string, unknown> | undefined;
+  const ssoToken = stringParam(body?.['access_token']) ?? stringParam(req.query['access_token']);
+  const fragment = ssoToken ? `#sso_token=${encodeURIComponent(ssoToken)}` : '';
+  res.redirect(303, `${urlPrefix}/${fragment}`);
 }
 
 /** sign-in with username and password, or renewal of a session token, answers with new session tokens */
@@ -179,15 +138,6 @@ async function checkSignin(req: Request): Promise<boolean> {
     return jwtVerify(jwtSecret, authorization[1] || '');
   }
   return false;
-}
-
-function getIndexPage(req: Request, res: Response): void {
-  const locals = appLocals(req.app);
-  locals.sentinelDefaultGroupName = myUtils.getRedisSentinelGroupName();
-  res.render('home/home.ejs', {
-    title: 'Home',
-    layout: locals.layoutFilename,
-  });
 }
 
 /** checks the session token of all requests that follow (query, body or authorization header) */

@@ -33,13 +33,12 @@ ENV HOME=/redis-commander
 ENV NODE_ENV=production
 
 # the files of the npm package of the server (packages/server) at /redis-commander:
-# /redis-commander/{bin,build,client,config,web}, with the docker scripts in /redis-commander/docker
+# /redis-commander/{bin,build,client,config}, with the docker scripts in /redis-commander/docker
 COPY packages/server/package.json ./
 COPY packages/server/bin/ ./bin/
 COPY packages/server/config/ ./config/
-COPY packages/server/web/ ./web/
 COPY --from=build /src/packages/server/build/ ./build/
-# the web client, served at {urlPrefix}/ui/ (lib/ui.ts)
+# the web client, served at {urlPrefix}/ (lib/ui.ts)
 COPY --from=build /src/packages/client/dist/ ./client/
 COPY docker/ ./docker/
 # npm workspace files to install the exact dependency versions of package-lock.json

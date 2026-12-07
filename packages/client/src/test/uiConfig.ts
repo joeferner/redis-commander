@@ -12,4 +12,5 @@ export const TEST_UI_CONFIG: UiConfig = {
   maxHashFieldSize: 0,
   readOnly: false,
   defaultSentinelGroup: 'mymaster',
+  flushOnImport: false,
 };

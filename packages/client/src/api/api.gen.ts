@@ -56,7 +56,7 @@ export type JsonViewType = "string" | "list" | "hash" | "set" | "zset" | "stream
 export interface UiConfig {
   /** Width of the key tree in pixels (ui.sidebarWidth) */
   sidebarWidth: number;
-  /** The CLI scrolls with new output only if unlocked (ui.locked) */
+  /** The CLI keeps its height: a command run in the collapsed CLI does not open it (ui.locked) */
   locked: boolean;
   /** Height of the CLI in pixels (ui.cliHeight) */
   cliHeight: number;
@@ -74,6 +74,8 @@ export interface UiConfig {
   readOnly: boolean;
   /** Default group (master) name of new sentinel connections (redis.defaultSentinelGroup) */
   defaultSentinelGroup: string;
+  /** The import deletes all keys of the database first by default (redis.flushOnImport) */
+  flushOnImport: boolean;
 }
 
 export type ConnectionId = string;
@@ -1080,7 +1082,7 @@ const ProblemDetails$schema: z.ZodType<ProblemDetails> = z.object({ type: z.stri
 const SignInRequest$schema: z.ZodType<SignInRequest> = z.object({ username: z.string().max(1024), password: z.string().max(1024) });
 const SsoSignInRequest$schema: z.ZodType<SsoSignInRequest> = z.object({ accessToken: z.string().min(1).max(16384) });
 const JsonViewType$schema: z.ZodType<JsonViewType> = z.enum(["string","list","hash","set","zset","stream"]);
-const UiConfig$schema: z.ZodType<UiConfig> = z.object({ sidebarWidth: z.number().int().min(1), locked: z.boolean(), cliHeight: z.number().int().min(1), cliOpen: z.boolean(), foldingChar: z.string(), jsonViewAsDefault: z.array(z.lazy(() => JsonViewType$schema)), binaryAsHex: z.boolean(), maxHashFieldSize: z.number().int().min(0), readOnly: z.boolean(), defaultSentinelGroup: z.string() });
+const UiConfig$schema: z.ZodType<UiConfig> = z.object({ sidebarWidth: z.number().int().min(1), locked: z.boolean(), cliHeight: z.number().int().min(1), cliOpen: z.boolean(), foldingChar: z.string(), jsonViewAsDefault: z.array(z.lazy(() => JsonViewType$schema)), binaryAsHex: z.boolean(), maxHashFieldSize: z.number().int().min(0), readOnly: z.boolean(), defaultSentinelGroup: z.string(), flushOnImport: z.boolean() });
 const ConnectionId$schema: z.ZodType<ConnectionId> = z.string().min(1).max(1024);
 const ConnectionType$schema: z.ZodType<ConnectionType> = z.enum(["standalone","socket","sentinel","cluster"]);
 const Connection$schema: z.ZodType<Connection> = z.object({ id: z.lazy(() => ConnectionId$schema), label: z.string().optional(), type: z.lazy(() => ConnectionType$schema), host: z.string().optional(), port: z.number().int().optional(), path: z.string().optional(), sentinelName: z.string().optional(), db: z.number().int().min(0), tls: z.boolean(), foldingChar: z.string() });

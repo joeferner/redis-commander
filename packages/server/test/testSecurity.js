@@ -37,17 +37,19 @@ describe('security', function () {
   });
 
   describe('security headers', function () {
-    it('are set on the page, static files and api responses', async function () {
-      for (const urlPath of ['/', '/scripts/redisCommander.js', '/connections', '/apiv2/server/info']) {
+    it('are set on the page, api responses and the healthcheck', async function () {
+      // the page: the web client, or a 404 with a hint when it is not built (the server tests do not build it)
+      for (const urlPath of ['/', '/healthcheck', '/connections', '/apiv2/server/info', '/api/v3/config']) {
         const res = await app.fetch(urlPath);
-        expect(res.status, urlPath).to.equal(200);
+        if (urlPath !== '/') expect(res.status, urlPath).to.equal(200);
         const csp = res.headers.get('content-security-policy');
         expect(csp, urlPath).to.include("default-src 'self'");
+        // the web client has no inline scripts and needs no eval
+        expect(csp).to.include("script-src 'self';");
+        expect(csp).to.not.include('unsafe-eval');
         expect(csp).to.include("object-src 'none'");
         expect(csp).to.include("base-uri 'self'");
         expect(csp).to.include("frame-ancestors 'self'");
-        expect(csp).to.include('frame-src https://redis.io');
-        expect(csp).to.include("worker-src 'self' blob:");
         expect(res.headers.get('x-content-type-options')).to.equal('nosniff');
         expect(res.headers.get('referrer-policy')).to.equal('same-origin');
         expect(res.headers.get('cross-origin-opener-policy')).to.equal('same-origin');

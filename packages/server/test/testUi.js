@@ -1,5 +1,5 @@
-// The React client below the url prefix: index.html with the prefix, relative assets, the redirect to the trailing
-// slash. Runs the express app in this process with a client build of a temporary directory.
+// The web client at the url prefix: index.html with the prefix, relative assets, the redirects to the trailing slash
+// and from the preview path /ui/. Runs the express app in this process with a client build of a temporary directory.
 
 import fs from 'node:fs';
 import os from 'node:os';
@@ -69,8 +69,8 @@ describe('ui', function () {
         apps.push(app);
       });
 
-      it('serves index.html with the prefix at {prefix}/ui/, revalidated', async function () {
-        for (const url of [`${urlPrefix}/ui/`, `${urlPrefix}/ui/index.html`]) {
+      it('serves index.html with the prefix at {prefix}/, revalidated', async function () {
+        for (const url of [`${urlPrefix}/`, `${urlPrefix}/index.html`]) {
           const res = await app.fetch(url);
           expect(res.status).to.equal(200);
           expect(res.headers.get('content-type')).to.match(/^text\/html/);
@@ -81,29 +81,37 @@ describe('ui', function () {
         }
       });
 
-      it('redirects {prefix}/ui to {prefix}/ui/ (relative assets), keeping the query', async function () {
-        let res = await app.fetch(`${urlPrefix}/ui`);
-        expect(res.status).to.equal(301);
-        expect(res.headers.get('location')).to.equal(`${urlPrefix}/ui/`);
-        res = await app.fetch(`${urlPrefix}/ui?access_token=x`);
-        expect(res.headers.get('location')).to.equal(`${urlPrefix}/ui/?access_token=x`);
+      it('redirects the preview at {prefix}/ui/ to the client, keeping the query', async function () {
+        for (const url of [`${urlPrefix}/ui`, `${urlPrefix}/ui/`]) {
+          const res = await app.fetch(`${url}?x=1`);
+          expect(res.status, url).to.equal(301);
+          expect(res.headers.get('location'), url).to.equal(`${urlPrefix}/?x=1`);
+        }
       });
 
       it('serves the assets, those with a hash in their name cached for long', async function () {
-        let res = await app.fetch(`${urlPrefix}/ui/assets/index-abc.js`);
+        let res = await app.fetch(`${urlPrefix}/assets/index-abc.js`);
         expect(res.status).to.equal(200);
         expect(res.headers.get('cache-control')).to.include('immutable');
-        res = await app.fetch(`${urlPrefix}/ui/favicon.svg`);
+        res = await app.fetch(`${urlPrefix}/favicon.svg`);
         expect(res.status).to.equal(200);
-        expect((await app.fetch(`${urlPrefix}/ui/assets/nope.js`)).status).to.equal(404);
+        expect((await app.fetch(`${urlPrefix}/assets/nope.js`)).status).to.equal(404);
       });
     });
   }
 
+  it('redirects {prefix} to {prefix}/ (relative assets), keeping the query', async function () {
+    const app = await serve('/rc', uiDir);
+    apps.push(app);
+    const res = await app.fetch('/rc?x=1');
+    expect(res.status).to.equal(301);
+    expect(res.headers.get('location')).to.equal('/rc/?x=1');
+  });
+
   it('answers 404 with a hint when the client is not built', async function () {
     const app = await serve('/rc', null);
     apps.push(app);
-    const res = await app.fetch('/rc/ui/');
+    const res = await app.fetch('/rc/');
     expect(res.status).to.equal(404);
     expect(await res.text()).to.include('npm run build');
   });

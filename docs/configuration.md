@@ -86,17 +86,17 @@ while the second connection to 10.9.8.7 uses '/' here:
 
 ### 3. General Redis connection parameter
 
-| Name                               | Type    | Default            | Cli            | Environment-Var       | Description                                                                                                                                                 |
-| ---------------------------------- | ------- | ------------------ | -------------- | --------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| redis.readOnly                     | boolean | false              | --read-only    | READ_ONLY             | use Redis Commander in read-only mode - if set to "true" no commands modifying data are allowed (ui and command line)                                       |
-| redis.flushOnImport                | boolean | false              |                | FLUSH_ON_IMPORT       | flag to either check "flush" checkbox (true) on import page or uncheck (false) it. If "true" the entire database is flushed before bulk importing the data. |
-| redis.useScan                      | boolean | true               | --use-scan     | USE_SCAN              | use redis "SCAN" command instead of "KEYS" to enumerate all keys inside db for display                                                                      |
-| redis.scanCount                    | number  | 100                | --scan-count   | SCAN_COUNT            | number of keys read when using SCAN cursor instead of KEYS (useScan must be true)                                                                           |
-| redis.rootPattern                  | string  | '*'                | --root-pattern | ROOT_PATTERN          | filter pattern to use at start, can be used to exclude some date inside redis db                                                                            |
-| redis.connectionName               | string  | 'redis-commander'  |                | REDIS_CONNECTION_NAME | connection name to set at redis client for easier identification of clients at redis server (command "client list")                                         |
-| redis.defaultLabel                 | string  | 'local'            |                | REDIS_LABEL           | default label to display for a connection if no label is specified (e.g. for connection from env vars or command line)                                      |
-| redis.defaultSentinelGroup         | string  | 'mymaster'         |                |                       | default redis database group if using sentinels to connect and no special database group via connection param 'sentinelName' is given.                      |
-| redis.extraAllowedReadOnlyCommands | list    | ['select', 'info'] |                |                       | list of additional redis commands allowed if set to read-only. See remark below                                                                             |
+| Name                               | Type    | Default            | Cli            | Environment-Var       | Description                                                                                                                            |
+| ---------------------------------- | ------- | ------------------ | -------------- | --------------------- | -------------------------------------------------------------------------------------------------------------------------------------- |
+| redis.readOnly                     | boolean | false              | --read-only    | READ_ONLY             | use Redis Commander in read-only mode - if set to "true" no commands modifying data are allowed (ui and command line)                  |
+| redis.flushOnImport                | boolean | false              |                | FLUSH_ON_IMPORT       | the "delete all keys of the database first" checkbox of the import dialog is checked at start (true) or not (false)                    |
+| redis.useScan                      | boolean | true               | --use-scan     | USE_SCAN              | use redis "SCAN" command instead of "KEYS" to enumerate all keys inside db for display                                                 |
+| redis.scanCount                    | number  | 100                | --scan-count   | SCAN_COUNT            | number of keys read when using SCAN cursor instead of KEYS (useScan must be true)                                                      |
+| redis.rootPattern                  | string  | '*'                | --root-pattern | ROOT_PATTERN          | filter pattern to use at start, can be used to exclude some date inside redis db                                                       |
+| redis.connectionName               | string  | 'redis-commander'  |                | REDIS_CONNECTION_NAME | connection name to set at redis client for easier identification of clients at redis server (command "client list")                    |
+| redis.defaultLabel                 | string  | 'local'            |                | REDIS_LABEL           | default label to display for a connection if no label is specified (e.g. for connection from env vars or command line)                 |
+| redis.defaultSentinelGroup         | string  | 'mymaster'         |                |                       | default redis database group if using sentinels to connect and no special database group via connection param 'sentinelName' is given. |
+| redis.extraAllowedReadOnlyCommands | list    | ['select', 'info'] |                |                       | list of additional redis commands allowed if set to read-only. See remark below                                                        |
 
 #### Read-Only Mode
 
@@ -205,8 +205,8 @@ Do not use `proxy_pass http://redis-commander:8081/;` (with a path). nginx then 
 matched location with a decoded and normalized path, e.g. `//` becomes `/`. To serve Redis Commander
 at a sub path, set `server.urlPrefix` to that path instead of letting the proxy rewrite it.
 
-All routes are below `server.urlPrefix`: the old web UI at `/rc/`, the new web UI (preview) at `/rc/ui/`, the
-API at `/rc/api/v3/` and its docs at `/rc/api/docs`.
+All routes are below `server.urlPrefix`: the web UI at `/rc/`, the API at `/rc/api/v3/`, its docs at
+`/rc/api/docs` and the healthcheck at `/rc/healthcheck`.
 
 Set `server.trustProxy` (`TRUST_PROXY`) to `true` to log the real client IP from the
 `X-Forwarded-For` header.

@@ -1,82 +1,39 @@
 # HowTo to add support for new Redis data types
 
-This document gives a short overview about steps needed to display/add/edit new
-redis data types introduced via redis server extension modules and so on.
+This document gives a short overview of the steps needed to show, add and edit a new Redis data type, e.g. one of a
+Redis module. The ReJSON support (type `ReJSON-RL`) is a complete example of each step.
 
-Adding support for new types is most easy if redis command `type` returns
-a unique string and not on of the already supported datatypes (e.g. "stream").
-For non unique types or types not directly know to redis (e.g. binary data has type "string").
-there must be some kind of differentiation done server-side to toggle between
-booth types.
+Adding support for a new type is easiest if the Redis command `TYPE` returns a unique string for it, not one of the
+types already supported. For types Redis does not tell apart (e.g. binary data has the type "string") the server must
+tell them apart some other way.
 
 This guide assumes Redis returns a new unique type.
 
-### Display data (read-only support)
+### Server: the API v3
 
-1. Add new EJS template inside `packages/server/web/static/templates` folder to display data
-2. Design new treeview icon inside folder `packages/server/web/static/images`
-3. modify file `packages/server/web/static/scripts/redisCommander.js` the methods `getIconForType()`
-   and point to your own icon for the given new type.
-4. modify file `packages/server/web/static/scripts/redisCommander.js` the methods `loadKey()`, add another case to the `switch(keyData.type).
-   The method called here should render the new template with given data.
-5. add a service for the new type in `packages/server/lib/services` (one file per type, like
-   `stream.ts`) with the functions reading and writing the data. Services get the connection and
-   plain values and return plain data; they know nothing about requests and responses.
-   For unsupported commands in "ioredis" library the `redisConnection.call('COMMAND', arguments)`
-   syntax should be used.
-6. modify `packages/server/lib/routes/apiv1.ts` method `getKeyDetails()` and add handling of new
-   datatype to switch expression. The new getDetails method calls the service to fetch all data
-   displayed at the EJS template and sends them together with the TTL field.
-7. Update README and CHANGELOG to mention new support.
+The server reads and writes values through services (`packages/server/lib/services/`) and offers them in the API v3
+(`packages/server/lib/api/`), built with [covenix](https://github.com/joeferner/covenix).
 
-### Add new data for this type
+1. Add a service with the Redis commands of the type, e.g. `lib/services/rejson.ts`.
+2. Add the schemas of its requests and responses to `lib/api/schemas/` (`values.ts`, `valueRequests.ts`). Key names and
+   values that may be binary travel base64 encoded with an encoding field, see `lib/api/schemas/encoding.ts`.
+3. Add a controller to `lib/api/controllers/` (e.g. `rejson.ts`) and register it in `lib/api/index.ts`. Write requests
+   check the read-only mode (`@ReadOnlyMode()`).
+4. To create keys of the type with "Add key", add its initial value to `NewKeyValue` in `lib/api/schemas/values.ts` and
+   to its conversion in `lib/api/controllers/keys.ts` and the creation in `lib/services/keys.ts`.
+5. To export the type as Redis commands, add it to `lib/services/importExport.ts`; without that, keys of the type are
+   exported as `RESTOREB64` (type "Redis commands with DUMP") only.
+6. Add API tests to `packages/server/test/` (e.g. `testApiV3StringJson.js`).
+7. Run `npm run generate:client`: it writes the typed client and the TanStack Query hooks of the web client
+   (`packages/client/src/api/*.gen.ts`). CI fails if they are out of date.
 
-The following steps add support to add new data for this type to Redis Commander.
-It does not allow modification of existing data.
+### Web client
 
-1. Update EJS template `packages/server/web/views/modals/addKeyModal.ejs`, add new type to the "keyType" dropdown.
-   If necessary add new Fields to the form that are hidden as default and only made visible
-   whenever user selects this new type. The javascript code to handle form modifications on
-   type selection can be found in `packages/server/web/static/scripts/redisCommander.js` at method `setupAddKeyButton()`.
-2. Add server-side code to add new key data. On submit of the form inside the browser it calls
-   the browser method `addNewKey()` which in turn post the data to the server, triggering the
-   method `saveKey()` from `packages/server/lib/routes/apiv1.ts`. Add new data type to the `switch (type)` part
-   here, it calls the function of the service writing the data.
-3. Add new "post", "put" routes to "apiv1.ts" file for more explicit datatype support.
-4. Update README and CHANGELOG to mention new support.
+The web client (`packages/client`, React with Mantine) uses only the generated hooks, no hand-written requests.
 
-### Delete data for this type
-
-Deleting data via right-click on tree or pressing "DEL" key is supported
-out-of-the box via
-
-1. Add delete button to the client-side EJS template that displays the data.
-   located under `packages/server/web/static/templates`. This button should trigger the `deleteKey()`.
-2. Make sure the client template only renders the button if not in read-only mode
-   (template variable `redisReadOnly` is not true)
-3. To allow deletion via "delete" route add them to the "apiv1.ts" file.
-   This can be done together with the Modify data implementation.
-4. Update README and CHANGELOG to mention new support.
-
-### Modify existing data
-
-1. Decide if data for this type can be edited directly (like string) or should be displayed only and
-   another modal dialog is needed to modify them., Update view template under
-   `packages/server/web/static/templates` accordingly.
-2. Make sure to allow modification of data only if not in read-only mode
-   (template variable `redisReadOnly` is not true) - e.g. no "Save" button or loading edit modal
-   when for read-only instances.
-3. (optional) Add new modal to edit data, add EJS template at `packages/server/web/views/modals`.
-   Some more complex datatypes with "sub-data" (e.g. lists, sets, ...) use another modal ta add
-   this new sub-data, e.g. add new data to a list and so on. These modals trigger
-   their respective client-side javascript methods to check validity or post them
-   to the correct server api.
-4. Add extra methods to populate modals with data (similiar to `addXSetMember()` `editXSetMember()` and
-   `removeXSetMember()` in `packages/server/web/static/scripts/redisCommander.js`).
-5. (optional) add delete button to the modify entry modal. This button can either trigger an
-   explicit delete method server-side or (as most other do) set value to `tombstone` and send
-   form to the update/modify method non server (similiar to `removeXSetMember()` in
-   `packages/server/web/static/scripts/redisCommander.js`)
-6. Include all new modals at the end of the file `packages/server/web/views/layout.ejs` beneath the other modals.
-7. Add new "post" routes to "apiv1.ts" file for more explicit datatype support.
-8. Update README and CHANGELOG to mention new support.
+1. Add a view of the value to `packages/client/src/values/` (e.g. `ReJsonValueView.tsx`); collections that are read in
+   parts use the components of `values/collection/` (`ElementList`, `ElementDialog`).
+2. Show it in `values/KeyDetails.tsx`: add a `case` for the type.
+3. To create keys of the type, add it to `KEY_TYPES` and `toNewKeyValue()` in `keys/actions/newKey.ts`.
+4. Add tests next to the view (Vitest with Testing Library, `*.test.tsx`), and an e2e test in `e2e/` if the type is
+   available in the Redis of the tests.

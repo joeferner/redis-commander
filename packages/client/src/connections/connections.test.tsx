@@ -16,6 +16,7 @@ const uiConfig: UiConfig = {
   maxHashFieldSize: 0,
   readOnly: true,
   defaultSentinelGroup: 'mymaster',
+  flushOnImport: false,
 };
 const local: Connection = {
   id: 'c1',

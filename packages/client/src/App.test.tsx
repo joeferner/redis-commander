@@ -16,6 +16,7 @@ const uiConfig: UiConfig = {
   maxHashFieldSize: 0,
   readOnly: false,
   defaultSentinelGroup: 'mymaster',
+  flushOnImport: false,
 };
 const connections: Connection[] = [
   { id: 'c1', label: 'cache', type: 'standalone', host: 'redis', port: 6379, db: 0, tls: false, foldingChar: ':' },
@@ -46,6 +47,12 @@ function server(options: { signInRequired: boolean; config?: Partial<UiConfig> }
       return body.username === 'admin' && body.password === 'secret'
         ? json(tokens)
         : problem(401, 'Wrong username or password');
+    }
+    if (route === 'POST /api/v3/auth/sso') {
+      const body = request.body as { accessToken: string };
+      return body.accessToken === 'idp-token'
+        ? json(tokens)
+        : problem(401, 'SSO token invalid, expired or already used');
     }
     if (!signedIn(request)) return problem(401, 'Unauthorized');
     if (route === 'POST /api/v3/auth/token') return json({ bearerToken: 'b2', queryToken: 'q2' });
@@ -90,6 +97,29 @@ describe('App', () => {
     // renewed at the start of the session
     await waitFor(() => expect(store.get()?.tokens.bearerToken).toBe('b2'));
     expect(store.get()?.headerName).toBe('X-Auth');
+  });
+
+  it('signs in with the token of the identity provider once (SSO)', async () => {
+    const { requests, store } = renderApp(server({ signInRequired: true }), undefined, 'idp-token');
+    expect(await findConnectionSelect()).toBeDefined();
+    expect(store.get()?.headerName).toBe('X-Auth');
+    expect(requests.filter((request) => request.path === '/api/v3/auth/sso')).toHaveLength(1);
+    // the session expires: the used token is not sent again
+    store.clear();
+    expect(await screen.findByRole('button', { name: 'Sign in' })).toBeDefined();
+    expect(screen.queryByRole('alert')).toBeNull();
+    expect(requests.filter((request) => request.path === '/api/v3/auth/sso')).toHaveLength(1);
+  });
+
+  it('shows why the token of the identity provider was refused, the sign-in with password stays', async () => {
+    const user = userEvent.setup();
+    renderApp(server({ signInRequired: true }), undefined, 'used-token');
+    expect((await screen.findByRole('alert')).textContent).toContain('The sign-in with your identity provider failed');
+    expect(screen.getByRole('alert').textContent).toContain('already used');
+    await user.type(screen.getByLabelText('Username'), 'admin');
+    await user.type(screen.getByLabelText('Password'), 'secret');
+    await user.click(screen.getByRole('button', { name: 'Sign in' }));
+    expect(await findConnectionSelect()).toBeDefined();
   });
 
   it('shows the sign-in again when the session expired', async () => {

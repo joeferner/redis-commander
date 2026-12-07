@@ -466,25 +466,11 @@ describe('api: import/export', function () {
       expect(await redis.exists('k')).to.equal(0);
     });
 
-    it('refuses the import form', async function () {
-      expect((await readOnlyApp.fetch('/tools/forms/import')).status).to.equal(403);
-    });
-
     it('allows exports', async function () {
       await redis.set('k', 'v');
       const res = await exportData({}, readOnlyApp);
       expect(res.status).to.equal(200);
       expect(res.text).to.include('SET "k" "v"\n');
-    });
-  });
-
-  describe('forms', function () {
-    it('renders the export and import forms with the connections', async function () {
-      for (const form of ['export', 'import']) {
-        const res = await app.fetch(`/tools/forms/${form}`);
-        expect(res.status, form).to.equal(200);
-        expect(await res.text(), form).to.include(`value="${connId}"`);
-      }
     });
   });
 });

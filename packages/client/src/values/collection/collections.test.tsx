@@ -31,6 +31,7 @@ const config: UiConfig = {
   maxHashFieldSize: 0,
   readOnly: false,
   defaultSentinelGroup: 'mymaster',
+  flushOnImport: false,
 };
 
 const binaryMember = btoa('\xff\x01');
