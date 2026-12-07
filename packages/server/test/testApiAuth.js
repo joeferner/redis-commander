@@ -136,7 +136,8 @@ describe('api: auth', function () {
       });
 
       it('serves the web client and the healthcheck', async function () {
-        expect((await get(app, '/')).status).to.equal(200);
+        // public; 404 when the client is not built (the server tests do not build it)
+        expect((await get(app, '/')).status).to.be.oneOf([200, 404]);
         expect(await get(app, '/healthcheck')).to.deep.equal({ status: 200, text: 'ok\n' });
       });
     });
