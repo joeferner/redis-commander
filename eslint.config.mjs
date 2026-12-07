@@ -1,9 +1,10 @@
 import js from '@eslint/js';
 import globals from 'globals';
 import prettier from 'eslint-config-prettier';
+import reactHooks from 'eslint-plugin-react-hooks';
 import tseslint from 'typescript-eslint';
 
-const tsFiles = ['**/*.ts'];
+const tsFiles = ['**/*.ts', '**/*.tsx'];
 
 export default [
   {
@@ -16,6 +17,7 @@ export default [
       // TypeScript build output
       'packages/shared/dist/',
       'packages/server/build/',
+      'packages/client/dist/',
       // vendored third-party code and the generated browser bundle
       'packages/server/web/static/bootstrap/',
       'packages/server/web/static/scripts/jquery-*.js',
@@ -86,5 +88,11 @@ export default [
       parserOptions: { projectService: true, tsconfigRootDir: import.meta.dirname },
     },
   },
+  {
+    // the React web client runs in the browser
+    files: ['packages/client/src/**/*.{ts,tsx}'],
+    languageOptions: { globals: { ...globals.browser } },
+  },
+  { ...reactHooks.configs.flat.recommended, files: ['packages/client/src/**/*.{ts,tsx}'] },
   prettier,
 ];

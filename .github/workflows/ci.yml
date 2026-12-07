@@ -61,6 +61,7 @@ jobs:
             packages/server/coverage/
             !packages/server/coverage/tmp/
           retention-days: 14
+      # npm run build also type checks and builds the web client (packages/client)
       - name: Check committed browser bundle is up to date
         run: |
           npm run build
@@ -71,7 +72,6 @@ jobs:
         run: |
           npm run generate:client -s -- --check \
             || { echo "::error::packages/client/src/api/api.gen.ts is out of date, run 'npm run build:server -w packages/server && npm run generate:client' and commit it"; exit 1; }
-          npx tsc -p packages/client
       - name: Audit production dependencies
         run: npm audit --omit=dev
       # the release workflow attaches it to the GitHub Release, fail here instead of during a release

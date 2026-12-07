@@ -31,7 +31,7 @@
   "remoteEnv": {
     "SSH_AUTH_SOCK": "${localEnv:SSH_AUTH_SOCK}"
   },
-  "forwardPorts": [8081],
+  "forwardPorts": [8081, 5173],
   "customizations": {
     "vscode": {
       "extensions": [

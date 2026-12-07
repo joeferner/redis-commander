@@ -449,17 +449,24 @@ To use the stock Node.js image builder do the following.
    The dev container uses the host's Docker daemon, so Redis is not on `localhost` inside the
    container; `172.17.0.1` is the default Docker bridge gateway. When running outside the dev
    container, use `npm run dev` (defaults to `localhost:6379`).
-1. Click on http://127.0.0.1:8081 in the terminal
+1. Click on http://127.0.0.1:8081 in the terminal (the current UI)
+1. For the new web client (work in progress) start the Vite dev server in a second terminal and open
+   http://localhost:5173:
+   ```bash
+   npm run dev:client
+   ```
 1. Stop Redis when done with `docker stop redis-dev`
 
 The repository is an npm workspace. The published npm package `redis-commander` is
 `packages/server` (server, the current web UI in `web/`, config and the server tests); the root holds
 the shared tooling (ESLint, Prettier, Playwright, TypeScript), the e2e tests, Docker and Helm files
 and the docs. `packages/shared` (TypeScript) holds code for both the server and the web client; it
-may only use the JavaScript standard library, no Node.js or browser APIs. Run all `npm` commands
-from the root, they run the scripts of the packages. `npm run build` type checks with `npx tsc -b`
-(and builds `packages/shared` to its `dist/`), builds the server with esbuild to
-`packages/server/build/` and builds the browser bundle. `packages/shared` is not published to npm:
+may only use the JavaScript standard library, no Node.js or browser APIs. `packages/client` is the new
+web client (React, TypeScript, [Vite](https://vite.dev)), work in progress on the `ui-refactor` branch; it
+talks to the server only through the API v3, with the generated client in `src/api/api.gen.ts`. Run all
+`npm` commands from the root, they run the scripts of the packages. `npm run build` type checks with
+`npx tsc -b` (and builds `packages/shared` to its `dist/`), builds the server with esbuild to
+`packages/server/build/`, builds the browser bundle and builds the web client to `packages/client/dist/`. `packages/shared` is not published to npm:
 the server build contains it as `build/shared/index.js`, the files in `build/lib/` keep the structure
 of `lib/`. The server is still JavaScript until its files are converted to TypeScript. The npm
 package and the Docker image contain the build, not the source; the commands in
@@ -472,6 +479,11 @@ the files in `config/` change (except the `local*.json` files the app writes its
 (`packages/server/web/views/`) are read from disk on each request, so a browser refresh is enough to
 pick up changes there. Run `npm run build` only if the browserified client dependencies
 (`readline-browserify`, `cmdparser`, `lossless-json`) change.
+
+The Vite dev server of the web client (`npm run dev:client`, http://localhost:5173) needs the server
+started with `npm run dev`. Vite reloads the page on changes and forwards the `/api` requests to the
+server on port 8081; set `REDIS_COMMANDER_URL` (e.g. `REDIS_COMMANDER_URL=http://localhost:8082 npm run
+dev:client`) for a server elsewhere.
 
 Run the tests with `npm test`: the [vitest](https://vitest.dev) tests of `packages/shared`
 (`test/`, type checked by `tsc -b` too) and of the server (`packages/server/test/`). The integration tests of the server start the app as a separate process on a free
