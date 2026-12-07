@@ -37,7 +37,8 @@ const binaryMember = btoa('\xff\x01');
 
 /** A server with a list "queue" (250 elements), a set "tags" and a sorted set "scores"; it records the writes */
 function collectionServer() {
-  const list = Array.from({ length: 250 }, (_, index) => `item ${index}`);
+  // element 3 is a JSON document
+  const list = Array.from({ length: 250 }, (_, index) => (index === 3 ? '{"a":[1,2]}' : `item ${index}`));
   const writes: { route: string; body: unknown; query: Record<string, string> }[] = [];
   const record = (request: FakeRequest) =>
     writes.push({
@@ -118,6 +119,33 @@ function renderKey(server: FakeServer, key: string, changes: Partial<UiConfig> =
 const ref = { connectionId: 'c1', key: '', keyEncoding: 'utf8' };
 
 describe('list', () => {
+  it('opens a JSON element as tree if ui.jsonViewAsDefault names lists, else as text', async () => {
+    const user = userEvent.setup();
+    const { server } = collectionServer();
+    const view = renderKey(server, 'queue', { jsonViewAsDefault: ['list'] });
+    await user.click(await screen.findByRole('row', { name: 'Element 3' }));
+    let dialog = await screen.findByRole('dialog', { name: 'Element 3' });
+    expect(within(dialog).getByRole('tree', { name: 'Value as JSON' }).textContent).toBe('{a:[1,2]}');
+    // as text it can be changed; the tree shows the changed text
+    await user.click(within(dialog).getByText('Text'));
+    const value = await within(dialog).findByRole('textbox', { name: 'Value' });
+    await user.clear(value);
+    await user.type(value, '[[7]');
+    await user.click(within(dialog).getByText('JSON'));
+    expect(within(dialog).getByRole('tree', { name: 'Value as JSON' }).textContent).toContain('7');
+    view.unmount();
+
+    renderKey(server, 'queue', { jsonViewAsDefault: ['string'] });
+    await user.click(await screen.findByRole('row', { name: 'Element 3' }));
+    dialog = await screen.findByRole('dialog', { name: 'Element 3' });
+    expect(await within(dialog).findByRole('textbox', { name: 'Value' })).toHaveProperty('value', '{"a":[1,2]}');
+    // a text element shows no JSON
+    await user.click(within(dialog).getByRole('button', { name: 'Cancel' }));
+    await user.click(screen.getByRole('row', { name: 'Element 0' }));
+    dialog = await screen.findByRole('dialog', { name: 'Element 0' });
+    expect(within(dialog).getByRole('radio', { name: 'JSON' })).toHaveProperty('disabled', true);
+  });
+
   it('shows the elements by index and loads more', async () => {
     const user = userEvent.setup();
     const { server } = collectionServer();
@@ -195,6 +223,9 @@ describe('set', () => {
 
     await user.click(within(table).getByRole('row', { name: '\\xff\\x01' }));
     dialog = await screen.findByRole('dialog', { name: 'Member' });
+    // ui.binaryAsHex: a binary value opens as hex dump; as text it has escapes and cannot be edited
+    expect(within(dialog).getByRole('region', { name: 'Value as hex dump' })).toBeTruthy();
+    await user.click(within(dialog).getByText('Text'));
     expect(await within(dialog).findByRole('textbox', { name: 'Value' })).toHaveProperty('readOnly', true);
     await user.click(within(dialog).getByRole('button', { name: 'Delete' }));
     await user.click(within(dialog).getByRole('button', { name: 'Yes, delete' }));

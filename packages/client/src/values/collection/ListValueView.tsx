@@ -83,6 +83,7 @@ function AddListItemDialog(props: { keyRef: KeyRef; onClose: () => void }) {
   const add = useValuesAddListItem({ onSuccess: changes.saved });
   return (
     <ElementDialog
+      type="list"
       title="Add element"
       value={null}
       readOnly={false}
@@ -118,6 +119,7 @@ function ListItemDialog(props: {
   const remove = useValuesDeleteListItem({ onSuccess: () => changes.deleted(props.last) });
   return (
     <ElementDialog
+      type="list"
       title={`Element ${item.index}`}
       value={item}
       readOnly={props.readOnly}

@@ -115,6 +115,7 @@ function ZSetMemberDialog(props: {
 
   return (
     <ElementDialog
+      type="zset"
       title={member ? 'Member' : 'Add member'}
       value={member}
       readOnly={props.readOnly}

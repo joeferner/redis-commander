@@ -1,4 +1,16 @@
-import { ActionIcon, Alert, Button, Group, Modal, Stack, Table, Text, Textarea, TextInput } from '@mantine/core';
+import {
+  ActionIcon,
+  Alert,
+  Button,
+  Group,
+  Modal,
+  SegmentedControl,
+  Stack,
+  Table,
+  Text,
+  Textarea,
+  TextInput,
+} from '@mantine/core';
 import { useMemo, useState } from 'react';
 import type { Encoding, KeyRef, StreamEntry } from '../../api/api.gen';
 import {
@@ -8,10 +20,12 @@ import {
 } from '../../api/api.hooks.gen';
 import { escapeBytes, fromBytes, toBytes } from '../../api/bytes';
 import { errorMessage } from '../../api/errors';
-import { useReadOnly } from '../../shell/UiConfigContext';
+import { JsonTree } from '../../components/JsonTree';
+import { useReadOnly, useUiConfig } from '../../shell/UiConfigContext';
 import { DecodeSelect, useDecoded } from '../decode/DecodeAs';
 import type { DecodeKind } from '../decode/decode';
 import { formatBytes } from '../format';
+import { MAX_AUTO_JSON_LENGTH, parseJsonDocument } from '../stringView';
 import classes from './StreamValueView.module.css';
 import { ElementList } from './ElementList';
 import { PAGE_SIZE } from './ListValueView';
@@ -98,11 +112,36 @@ function StreamEntryDialog(props: {
   const remove = useValuesDeleteStreamEntry({ onSuccess: () => changes.deleted(props.last) });
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [decodeAs, setDecodeAs] = useState<DecodeKind | null>(null);
+  const config = useUiConfig();
+  // the values that are JSON objects or arrays, by position
+  const json = useMemo(
+    () =>
+      entry.fields.map((field) =>
+        field.valueEncoding === 'utf8' && field.value.length <= MAX_AUTO_JSON_LENGTH
+          ? parseJsonDocument(field.value)
+          : undefined,
+      ),
+    [entry],
+  );
+  const hasJson = json.some((value) => value !== undefined);
+  const [asJson, setAsJson] = useState(config.jsonViewAsDefault.includes('stream'));
 
   return (
     <Modal opened onClose={props.onClose} title={`Entry ${entry.id}`} size="xl">
       <Stack>
         <Group>
+          {hasJson && (
+            <SegmentedControl
+              size="xs"
+              aria-label="Show the values as"
+              value={asJson ? 'json' : 'text'}
+              onChange={(next) => setAsJson(next === 'json')}
+              data={[
+                { value: 'text', label: 'Text' },
+                { value: 'json', label: 'JSON' },
+              ]}
+            />
+          )}
           <DecodeSelect value={decodeAs} onChange={setDecodeAs} label="Decode the values as" />
         </Group>
         <Table.ScrollContainer minWidth={400} mah="60vh">
@@ -119,10 +158,15 @@ function StreamEntryDialog(props: {
                 <Table.Tr key={index}>
                   <Table.Td>{fullText(field.name, field.nameEncoding)}</Table.Td>
                   <Table.Td>
-                    {decodeAs === null ? (
-                      fullText(field.value, field.valueEncoding)
-                    ) : (
+                    {decodeAs !== null ? (
                       <DecodedCell text={field.value} encoding={field.valueEncoding} kind={decodeAs} />
+                    ) : asJson && json[index] !== undefined ? (
+                      <JsonTree
+                        data={json[index]}
+                        label={`Value of ${previewText(field.name, field.nameEncoding)} as JSON`}
+                      />
+                    ) : (
+                      fullText(field.value, field.valueEncoding)
                     )}
                   </Table.Td>
                 </Table.Tr>

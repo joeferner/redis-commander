@@ -17,13 +17,17 @@ export function parseJsonDocument(text: string): object | undefined {
   }
 }
 
-/** The mode a value opens in: binary values as hex dump (ui.binaryAsHex), JSON as tree (ui.jsonViewAsDefault) */
+/**
+ * The mode a value opens in: binary values as hex dump (ui.binaryAsHex), JSON as tree if ui.jsonViewAsDefault names
+ * the type of the key (a string, or the elements of a list, hash, …)
+ */
 export function defaultStringMode(
   binary: boolean,
   isJson: boolean,
   config: { binaryAsHex: boolean; jsonViewAsDefault: JsonViewType[] },
+  type: JsonViewType = 'string',
 ): StringMode {
   if (binary) return config.binaryAsHex ? 'hex' : 'text';
-  if (isJson && config.jsonViewAsDefault.includes('string')) return 'json';
+  if (isJson && config.jsonViewAsDefault.includes(type)) return 'json';
   return 'text';
 }

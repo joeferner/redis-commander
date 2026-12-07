@@ -46,5 +46,8 @@ describe('string view', () => {
     expect(defaultStringMode(false, true, config)).toBe('json');
     expect(defaultStringMode(false, true, { ...config, jsonViewAsDefault: [] })).toBe('text');
     expect(defaultStringMode(false, false, config)).toBe('text');
+    // the elements of other types by ui.jsonViewAsDefault of their type
+    expect(defaultStringMode(false, true, config, 'hash')).toBe('text');
+    expect(defaultStringMode(false, true, { ...config, jsonViewAsDefault: ['hash'] }, 'hash')).toBe('json');
   });
 });

@@ -97,6 +97,7 @@ function hashStreamServer() {
             ],
           },
           { id: '2-0', fields: [{ name: 'raw', nameEncoding: 'utf8', value: binary, valueEncoding: 'base64' }] },
+          { id: '3-0', fields: [{ name: 'doc', nameEncoding: 'utf8', value: '{"ok":true}', valueEncoding: 'utf8' }] },
         ],
         length: 2,
       };
@@ -168,6 +169,9 @@ describe('hash', () => {
     await user.click(screen.getByRole('row', { name: '\\xff\\x01: \\xff\\x01' }));
     dialog = await screen.findByRole('dialog', { name: 'Field' });
     expect(within(dialog).getByRole('textbox', { name: 'Field' })).toHaveProperty('readOnly', true);
+    // ui.binaryAsHex: a binary value opens as hex dump; as text it has escapes and cannot be edited
+    expect(within(dialog).getByRole('region', { name: 'Value as hex dump' })).toBeTruthy();
+    await user.click(within(dialog).getByText('Text'));
     expect(await within(dialog).findByRole('textbox', { name: 'Value' })).toHaveProperty('readOnly', true);
     await user.click(within(dialog).getByRole('button', { name: 'Delete' }));
     await user.click(within(dialog).getByRole('button', { name: 'Yes, delete' }));
@@ -214,6 +218,29 @@ describe('hash', () => {
 });
 
 describe('stream', () => {
+  it('shows JSON values as tree if ui.jsonViewAsDefault names streams', async () => {
+    const user = userEvent.setup();
+    const { server } = hashStreamServer();
+    const view = renderKey(server, 'events', { jsonViewAsDefault: ['stream'] });
+    await user.click(await screen.findByRole('row', { name: '3-0: doc={"ok":true}' }));
+    let dialog = await screen.findByRole('dialog', { name: 'Entry 3-0' });
+    expect(within(dialog).getByRole('tree', { name: 'Value of doc as JSON' })).toBeTruthy();
+    await user.click(within(dialog).getByText('Text'));
+    expect(within(dialog).queryByRole('tree', { name: 'Value of doc as JSON' })).toBeNull();
+    expect(within(dialog).getByRole('cell', { name: '{"ok":true}' })).toBeTruthy();
+    view.unmount();
+
+    renderKey(server, 'events');
+    await user.click(await screen.findByRole('row', { name: '3-0: doc={"ok":true}' }));
+    dialog = await screen.findByRole('dialog', { name: 'Entry 3-0' });
+    expect(within(dialog).getByRole('cell', { name: '{"ok":true}' })).toBeTruthy();
+    // no JSON value: no choice
+    await user.click(within(dialog).getByRole('button', { name: 'Close' }));
+    await user.click(screen.getByRole('row', { name: '1-0: temp=21 note=line 1⏎line 2' }));
+    dialog = await screen.findByRole('dialog', { name: 'Entry 1-0' });
+    expect(within(dialog).queryByRole('radiogroup', { name: 'Show the values as' })).toBeNull();
+  });
+
   it('shows the entries and the fields of one, and deletes it', async () => {
     const user = userEvent.setup();
     const { server, writes } = hashStreamServer();
@@ -223,7 +250,7 @@ describe('stream', () => {
       within(table)
         .getAllByRole('row')
         .map((row) => row.textContent),
-    ).toEqual(['IDFields', '1-0temp=21 note=line 1⏎line 2', '2-0raw=\\xff\\x01']);
+    ).toEqual(['IDFields', '1-0temp=21 note=line 1⏎line 2', '2-0raw=\\xff\\x01', '3-0doc={"ok":true}']);
 
     await user.click(within(table).getByRole('row', { name: '1-0: temp=21 note=line 1⏎line 2' }));
     const dialog = await screen.findByRole('dialog', { name: 'Entry 1-0' });
