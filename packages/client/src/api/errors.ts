@@ -15,3 +15,8 @@ export function errorMessage(error: unknown): string {
   }
   return error instanceof Error ? error.message : String(error);
 }
+
+/** true if the server answered the request with the status */
+export function hasStatus(error: unknown, status: number): boolean {
+  return error instanceof CovenixClientError && error.status === status;
+}

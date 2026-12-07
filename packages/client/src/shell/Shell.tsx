@@ -23,7 +23,8 @@ import { ApiErrorAlert } from '../components/ApiErrorAlert';
 import { AddConnectionDialog } from '../connections/AddConnectionDialog';
 import { connectionName } from '../connections/connectionName';
 import { RemoveConnectionDialog } from '../connections/RemoveConnectionDialog';
-import { displayName } from '../keys/keyNames';
+import { nameId } from '../keys/keyNames';
+import { KeyDetails } from '../values/KeyDetails';
 import { KeyTree, type SelectedKey } from '../keys/KeyTree';
 import { ConnectionSelect } from './ConnectionSelect';
 import classes from './Shell.module.css';
@@ -168,19 +169,10 @@ function Layout({ config }: { config: UiConfig }) {
             <Button onClick={() => setAdding(true)}>Add a connection</Button>
           </Stack>
         )}
-        {/* TODO: the value of the selected key (Phase 5 item "Value views and editors per type") */}
         {connection && !selectedName && <Text c="dimmed">Select a key in the tree to see its value.</Text>}
         {selectedKey && selectedName && (
-          <Stack gap={4}>
-            <Title order={2} size="h4" ff="monospace" style={{ wordBreak: 'break-all' }}>
-              {displayName(selectedName)}
-            </Title>
-            <Text c="dimmed" size="sm">
-              {selectedKey.node.type}
-              {selectedKey.node.size !== undefined &&
-                ` · ${selectedKey.node.size.toLocaleString()} ${selectedKey.node.size === 1 ? 'element' : 'elements'}`}
-            </Text>
-          </Stack>
+          // a new view per key: nothing edited of the previous one
+          <KeyDetails key={nameId(selectedName)} connectionId={selectedKey.connectionId} name={selectedName} />
         )}
       </AppShell.Main>
 

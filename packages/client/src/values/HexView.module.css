@@ -1,0 +1,35 @@
+.scroll {
+  max-height: 60vh;
+  overflow: auto;
+  border: 1px solid var(--mantine-color-default-border);
+  border-radius: var(--mantine-radius-sm);
+}
+
+.rows {
+  position: relative;
+  min-width: max-content;
+}
+
+.row {
+  position: absolute;
+  top: 0;
+  left: 0;
+  display: flex;
+  gap: 1.5em;
+  height: 20px;
+  padding-inline: var(--mantine-spacing-xs);
+  font-family: var(--mantine-font-family-monospace);
+  font-size: var(--mantine-font-size-sm);
+  line-height: 20px;
+  white-space: pre;
+}
+
+.offset,
+.ascii {
+  color: var(--mantine-color-dimmed);
+}
+
+.hex {
+  /* 16 bytes, their spaces and the gap */
+  width: 49ch;
+}
