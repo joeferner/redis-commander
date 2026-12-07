@@ -4,9 +4,13 @@
 //   "Bearer <token>" in the header server.httpAuthHeaderName (default Authorization). Without http auth all
 //   requests pass. The OpenAPI document of an installation describes its header; the scheme name is the same
 //   everywhere, so the generated client does not depend on the configuration.
+// - security scheme "downloadToken": a single use token in the query parameter "token", for urls a browser opens
+//   without a header (downloads). The "session" scheme rejects single use tokens, this one session tokens: they do
+//   not end up in urls (logs, browser history).
 // - read-only mode (redis.readOnly): write operations answer 403.
 //
-// Controllers use the decorators: @Authenticated() on the class, @Writes() on each operation that changes data.
+// Controllers use the decorators: @Authenticated() on the class (or @Downloadable() on downloads), @Writes() on each
+// operation that changes data.
 
 import type { Request, RequestHandler } from 'express';
 import {
@@ -25,6 +29,12 @@ import { jwtDecodeSession } from '../express/sessionTokens.js';
 
 /** name of the security scheme of the session token */
 export const SESSION_SCHEME = 'session';
+
+/** name of the security scheme of the single use token in the query string */
+export const DOWNLOAD_SCHEME = 'downloadToken';
+
+/** query parameter of the single use token */
+const DOWNLOAD_TOKEN_PARAM = 'token';
 
 /** realm of the WWW-Authenticate challenge of a 401 */
 const REALM = 'Redis Commander';
@@ -60,7 +70,22 @@ export async function sessionPrincipal(req: Request, options: ApiAuthOptions): P
   return { authenticated: true };
 }
 
-/** the security schemes of the API: "session" */
+/** the principal of the single use token in the query string: rejects with a 401 SecurityError for a missing,
+ *  invalid, expired or used token and for session tokens. Without http auth all requests pass, unauthenticated.
+ */
+export async function downloadPrincipal(req: Request, options: ApiAuthOptions): Promise<SessionPrincipal> {
+  if (options.disabled) return { authenticated: false };
+  const token = req.query[DOWNLOAD_TOKEN_PARAM];
+  if (typeof token !== 'string' || token === '') {
+    throw new SecurityError(401, `Missing single use token: send the query parameter "${DOWNLOAD_TOKEN_PARAM}"`);
+  }
+  // claims the single use token: it is invalid the second time
+  const claims = await jwtDecodeSession(options.jwtSecret, token);
+  if (!claims?.['singleUse']) throw new SecurityError(401, 'Single use token invalid, expired or used');
+  return { authenticated: true };
+}
+
+/** the security schemes of the API: "session" and "downloadToken" */
 export function securitySchemes(options: ApiAuthOptions): SecurityConfig {
   const handler = (req: Request): Promise<SessionPrincipal> => sessionPrincipal(req, options);
 
@@ -74,7 +99,14 @@ export function securitySchemes(options: ApiAuthOptions): SecurityConfig {
       : apiKey({ in: 'header', name: options.headerName }, handler, { challenge: `Bearer realm="${REALM}"` });
   // TODO: pass as option once available: https://github.com/joeferner/covenix/issues/59
   scheme.scheme.description = description;
-  return { [SESSION_SCHEME]: scheme };
+
+  const download = apiKey({ in: 'query', name: DOWNLOAD_TOKEN_PARAM }, (req: Request) =>
+    downloadPrincipal(req, options),
+  );
+  download.scheme.description =
+    'Single use token (queryToken of the sign-in and the renewal) in the query string, for downloads the browser ' +
+    'opens without a header. Valid once, for 60 seconds. Only checked if http auth is configured.';
+  return { [SESSION_SCHEME]: scheme, [DOWNLOAD_SCHEME]: download };
 }
 
 /** rejects the request in read-only mode, runs after the authentication */
@@ -91,6 +123,17 @@ export function Authenticated(): ClassDecorator & MethodDecorator {
   return applyDecorators(
     Security(SESSION_SCHEME),
     ReturnsProblem(401, { description: 'Missing, invalid or expired session token' }),
+  );
+}
+
+/** method decorator of downloads: the session token in the header, or a single use token in the query string (a
+ *  browser download cannot send a header); documents the 401
+ */
+export function Downloadable(): MethodDecorator {
+  return applyDecorators(
+    Security(SESSION_SCHEME),
+    Security(DOWNLOAD_SCHEME),
+    ReturnsProblem(401, { description: 'Missing, invalid or expired session token or single use token' }),
   );
 }
 

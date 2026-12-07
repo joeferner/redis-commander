@@ -5,6 +5,8 @@
 //   {urlPrefix}/api/v3/openapi.json    the OpenAPI document
 
 import 'reflect-metadata';
+import bytes from 'bytes';
+import config from 'config';
 import express, { type Express } from 'express';
 import { Covenix, covenixErrorHandler, covenixNotFound } from 'covenix';
 import { securitySchemes, type ApiAuthOptions } from './security.js';
@@ -12,6 +14,7 @@ import { AuthController } from './controllers/auth.js';
 import { ConfigController } from './controllers/config.js';
 import { ConnectionsController } from './controllers/connections.js';
 import { ExecController } from './controllers/exec.js';
+import { ImportExportController } from './controllers/importExport.js';
 import { ServerController } from './controllers/server.js';
 import { HashController } from './controllers/hash.js';
 import { KeysController } from './controllers/keys.js';
@@ -29,6 +32,10 @@ export const API_V3_PATH = '/api/v3';
 export function createApi(version: string, urlPrefix: string, auth: ApiAuthOptions): Covenix {
   const api = new Covenix({
     security: securitySchemes(auth),
+    // uploads (the import): one file, at most server.clientMaxBodySize bytes like the bodies of the legacy routes
+    multipart: {
+      limits: { files: 1, fileSize: bytes.parse(config.get<string | number>('server.clientMaxBodySize')) ?? undefined },
+    },
     info: {
       title: 'Redis Commander API',
       version,
@@ -52,7 +59,8 @@ export function createApi(version: string, urlPrefix: string, auth: ApiAuthOptio
       .register(new ZSetController())
       .register(new HashController())
       .register(new StreamController())
-      .register(new ExecController()),
+      .register(new ExecController())
+      .register(new ImportExportController()),
   );
   return api;
 }

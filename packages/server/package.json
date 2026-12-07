@@ -27,6 +27,7 @@
   "type": "module",
   "dependencies": {
     "bcryptjs": "3.0.3",
+    "bytes": "^3.1.2",
     "clipboard": "2.0.11",
     "cmdparser": "0.1.0",
     "config": "5.0.1",
@@ -52,6 +53,7 @@
   },
   "devDependencies": {
     "@scalar/api-reference": "1.87.0",
+    "@types/bytes": "^3.1.7",
     "@types/express": "~5.0.6",
     "@types/jsonwebtoken": "~9.0.10",
     "@types/lodash.isequal": "~4.5.8",

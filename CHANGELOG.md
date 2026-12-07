@@ -12,6 +12,7 @@
 * API v3 values of list, set and sorted set keys (`/api/v3/lists`, `/api/v3/sets`, `/api/v3/zsets`): read in parts (by index, sets by cursor), add, replace and remove elements; removing a list element by index no longer also removes elements holding the fixed marker value the legacy API used
 * API v3 values of hash and stream keys (`/api/v3/hashes`, `/api/v3/streams`): read in parts (hashes by cursor, streams by entry id), values of `ui.maxHashFieldSize` bytes or more left out and read one at a time, add, change and remove hash fields, add and remove stream entries
 * API v3 CLI (`POST /api/v3/exec`): runs a command line, the reply of Redis as a tree (strings, binary as base64, integers, nil, errors, arrays); an error reply of Redis is a reply, read-only mode answers write commands with 403
+* API v3 export as a file download (`GET /api/v3/export`, with http auth a browser sends the single use token in the query parameter `token`) and import of an uploaded file of Redis commands (`POST /api/v3/import`, at most `server.clientMaxBodySize`)
 
 ## Version 0.12.0
 #### Upgrade notes
