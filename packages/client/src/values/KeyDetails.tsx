@@ -6,8 +6,10 @@ import { errorMessage, hasStatus } from '../api/errors';
 import { displayName } from '../keys/keyNames';
 import { formatTtl } from './format';
 import { invalidateKey } from './keyQueries';
+import { HashValueView } from './collection/HashValueView';
 import { ListValueView } from './collection/ListValueView';
 import { SetValueView } from './collection/SetValueView';
+import { StreamValueView } from './collection/StreamValueView';
 import { ZSetValueView } from './collection/ZSetValueView';
 import { StringValueView } from './StringValueView';
 
@@ -69,8 +71,12 @@ function ValueView({ type, keyRef }: { type: string; keyRef: KeyRef }) {
       return <SetValueView keyRef={keyRef} />;
     case 'zset':
       return <ZSetValueView keyRef={keyRef} />;
+    case 'hash':
+      return <HashValueView keyRef={keyRef} />;
+    case 'stream':
+      return <StreamValueView keyRef={keyRef} />;
     default:
-      // TODO: the other types (Phase 5 items "Hashes, streams", "ReJSON")
+      // TODO: the other types (Phase 5 item "ReJSON")
       return <Text c="dimmed">The values of type {type} cannot be shown yet.</Text>;
   }
 }

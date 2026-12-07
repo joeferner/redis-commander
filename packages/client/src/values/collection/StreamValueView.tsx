@@ -1,0 +1,263 @@
+import { ActionIcon, Alert, Button, Group, Modal, Stack, Table, Text, Textarea, TextInput } from '@mantine/core';
+import { useState } from 'react';
+import type { Encoding, KeyRef, StreamEntry } from '../../api/api.gen';
+import {
+  useValuesAddStreamEntry,
+  useValuesDeleteStreamEntry,
+  useValuesGetStreamInfinite,
+} from '../../api/api.hooks.gen';
+import { escapeBytes, toBytes } from '../../api/bytes';
+import { errorMessage } from '../../api/errors';
+import { useReadOnly } from '../../shell/UiConfigContext';
+import classes from './StreamValueView.module.css';
+import { ElementList } from './ElementList';
+import { PAGE_SIZE } from './ListValueView';
+import { previewText } from './preview';
+import { useElementChanges } from './useElementChanges';
+
+/** An entry id XADD takes: "*" (Redis makes one), a time ("5"), a time and a sequence ("5-1") or "5-*" */
+export const STREAM_ID_PATTERN = /^(?:\*|\d+(?:-(?:\d+|\*))?)$/;
+
+/** The name=value pairs of an entry on one line */
+function entryPreview(entry: StreamEntry): string {
+  return entry.fields
+    .map((field) => `${previewText(field.name, field.nameEncoding)}=${previewText(field.value, field.valueEncoding)}`)
+    .join(' ');
+}
+
+/**
+ * The entries of a stream from the oldest on, read with XRANGE a page at a time. Entries cannot change: they are
+ * shown, added and deleted.
+ */
+export function StreamValueView({ keyRef }: { keyRef: KeyRef }) {
+  const readOnly = useReadOnly();
+  const stream = useValuesGetStreamInfinite(
+    { query: { ...keyRef, count: PAGE_SIZE } },
+    { refetchOnWindowFocus: false },
+  );
+  const [open, setOpen] = useState<StreamEntry | 'new' | null>(null);
+  const close = () => setOpen(null);
+
+  if (stream.isPending) return <Text c="dimmed">Loading the entries…</Text>;
+  if (stream.isError) {
+    return (
+      <Alert color="red" title="The entries could not be loaded">
+        {errorMessage(stream.error)}
+      </Alert>
+    );
+  }
+  const total = stream.data.pages.at(-1)?.length ?? 0;
+  const items = stream.data.pages.flatMap((page) => page.entries);
+
+  return (
+    <>
+      {!readOnly && (
+        <Group>
+          <Button size="xs" onClick={() => setOpen('new')}>
+            Add entry
+          </Button>
+        </Group>
+      )}
+      <ElementList
+        label="Entries of the stream"
+        items={items}
+        total={total}
+        itemKey={(entry) => entry.id}
+        itemLabel={(entry) => `${entry.id}: ${entryPreview(entry)}`}
+        columns={[
+          { header: 'ID', width: 'minmax(120px, 220px)', render: (entry) => entry.id },
+          { header: 'Fields', width: '1fr', render: entryPreview },
+        ]}
+        onOpen={setOpen}
+        hasMore={stream.hasNextPage}
+        loadingMore={stream.isFetchingNextPage}
+        onLoadMore={() => void stream.fetchNextPage()}
+      />
+      {open === 'new' && <AddStreamEntryDialog keyRef={keyRef} onClose={close} />}
+      {open !== null && open !== 'new' && (
+        <StreamEntryDialog keyRef={keyRef} entry={open} last={total === 1} readOnly={readOnly} onClose={close} />
+      )}
+    </>
+  );
+}
+
+/** A name or value in full: text as it is, binary bytes with \xNN escapes */
+function fullText(text: string, encoding: Encoding): string {
+  return encoding === 'base64' ? escapeBytes(toBytes(text, encoding)) : text;
+}
+
+function StreamEntryDialog(props: {
+  keyRef: KeyRef;
+  entry: StreamEntry;
+  last: boolean;
+  readOnly: boolean;
+  onClose: () => void;
+}) {
+  const { keyRef, entry } = props;
+  const changes = useElementChanges(keyRef, props.onClose);
+  const remove = useValuesDeleteStreamEntry({ onSuccess: () => changes.deleted(props.last) });
+  const [confirmDelete, setConfirmDelete] = useState(false);
+
+  return (
+    <Modal opened onClose={props.onClose} title={`Entry ${entry.id}`} size="xl">
+      <Stack>
+        <Table.ScrollContainer minWidth={400} mah="60vh">
+          <Table aria-label="Fields of the entry" verticalSpacing={4} className={classes.entry}>
+            <Table.Thead>
+              <Table.Tr>
+                <Table.Th>Name</Table.Th>
+                <Table.Th>Value</Table.Th>
+              </Table.Tr>
+            </Table.Thead>
+            <Table.Tbody>
+              {entry.fields.map((field, index) => (
+                // names can repeat: the position is the key
+                <Table.Tr key={index}>
+                  <Table.Td>{fullText(field.name, field.nameEncoding)}</Table.Td>
+                  <Table.Td>{fullText(field.value, field.valueEncoding)}</Table.Td>
+                </Table.Tr>
+              ))}
+            </Table.Tbody>
+          </Table>
+        </Table.ScrollContainer>
+        {remove.isError && (
+          <Alert color="red" title="Not deleted">
+            {errorMessage(remove.error)}
+          </Alert>
+        )}
+        <Group justify="space-between">
+          <Group>
+            {!props.readOnly && !confirmDelete && (
+              <Button color="red" variant="subtle" onClick={() => setConfirmDelete(true)}>
+                Delete
+              </Button>
+            )}
+            {confirmDelete && (
+              <>
+                <Text size="sm">Delete this entry?</Text>
+                <Button
+                  color="red"
+                  loading={remove.isPending}
+                  onClick={() => remove.mutate({ query: { ...keyRef, id: entry.id } })}
+                >
+                  Yes, delete
+                </Button>
+                <Button variant="default" onClick={() => setConfirmDelete(false)}>
+                  No
+                </Button>
+              </>
+            )}
+          </Group>
+          <Button variant="default" onClick={props.onClose}>
+            Close
+          </Button>
+        </Group>
+      </Stack>
+    </Modal>
+  );
+}
+
+interface FieldDraft {
+  /** a React key: rows are added and removed */
+  key: number;
+  name: string;
+  value: string;
+}
+
+function AddStreamEntryDialog(props: { keyRef: KeyRef; onClose: () => void }) {
+  const changes = useElementChanges(props.keyRef, props.onClose);
+  const add = useValuesAddStreamEntry({ onSuccess: changes.saved });
+  const [id, setId] = useState('*');
+  const [fields, setFields] = useState<FieldDraft[]>([{ key: 0, name: '', value: '' }]);
+  const idValid = STREAM_ID_PATTERN.test(id.trim());
+  const fieldsValid = fields.every((field) => field.name !== '');
+  const change = (key: number, next: Partial<FieldDraft>) =>
+    setFields((current) => current.map((field) => (field.key === key ? { ...field, ...next } : field)));
+
+  return (
+    <Modal opened onClose={props.onClose} title="Add entry" size="xl">
+      <Stack>
+        <TextInput
+          label="ID"
+          description="* lets Redis make one; or a time in ms, time-sequence or time-*"
+          w={440}
+          value={id}
+          error={idValid ? undefined : 'Not an entry ID'}
+          onChange={(event) => setId(event.currentTarget.value)}
+        />
+        {fields.map((field, index) => (
+          <Group key={field.key} align="flex-start" wrap="nowrap">
+            <TextInput
+              label={`Name ${index + 1}`}
+              w={200}
+              value={field.name}
+              onChange={(event) => change(field.key, { name: event.currentTarget.value })}
+            />
+            <Textarea
+              label={`Value ${index + 1}`}
+              flex={1}
+              autosize
+              maxRows={6}
+              value={field.value}
+              onChange={(event) => change(field.key, { value: event.currentTarget.value })}
+            />
+            <ActionIcon
+              variant="subtle"
+              color="gray"
+              mt={26}
+              aria-label={`Remove field ${index + 1}`}
+              disabled={fields.length === 1}
+              onClick={() => setFields((current) => current.filter((other) => other.key !== field.key))}
+            >
+              ×
+            </ActionIcon>
+          </Group>
+        ))}
+        <Group>
+          <Button
+            size="xs"
+            variant="default"
+            onClick={() =>
+              setFields((current) => [
+                ...current,
+                { key: Math.max(...current.map((other) => other.key)) + 1, name: '', value: '' },
+              ])
+            }
+          >
+            Add field
+          </Button>
+        </Group>
+        {add.isError && (
+          <Alert color="red" title="Not saved">
+            {errorMessage(add.error)}
+          </Alert>
+        )}
+        <Group justify="flex-end">
+          <Button variant="default" onClick={props.onClose}>
+            Cancel
+          </Button>
+          <Button
+            loading={add.isPending}
+            disabled={!idValid || !fieldsValid}
+            onClick={() =>
+              add.mutate({
+                body: {
+                  ...props.keyRef,
+                  id: id.trim(),
+                  fields: fields.map((field) => ({
+                    name: field.name,
+                    nameEncoding: 'utf8',
+                    value: field.value,
+                    valueEncoding: 'utf8',
+                  })),
+                },
+              })
+            }
+          >
+            Add
+          </Button>
+        </Group>
+      </Stack>
+    </Modal>
+  );
+}
