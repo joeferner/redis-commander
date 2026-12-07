@@ -33,9 +33,9 @@ export interface ProblemDetails {
   /** HTTP status code. */
   status: number;
   /** Human-readable explanation specific to this occurrence of the problem. */
-  detail?: string;
+  detail?: string | undefined;
   /** Field-level validation errors. */
-  errors?: Array<{ path: Array<(string | number)>; message: string }>;
+  errors?: Array<{ path: Array<(string | number)>; message: string }> | undefined;
 }
 
 /** Username and password of the http auth */
@@ -83,15 +83,15 @@ export type ConnectionType = "standalone" | "socket" | "sentinel" | "cluster";
 /** Connection to a Redis server */
 export interface Connection {
   id: ConnectionId;
-  label?: string;
+  label?: string | undefined;
   type: ConnectionType;
   /** Host, first sentinel or first cluster node; unset for sockets */
-  host?: string;
-  port?: number;
+  host?: string | undefined;
+  port?: number | undefined;
   /** Path of the unix socket */
-  path?: string;
+  path?: string | undefined;
   /** Name of the group (master) at the sentinels */
-  sentinelName?: string;
+  sentinelName?: string | undefined;
   db: number;
   /** true if the connection to Redis uses TLS */
   tls: boolean;
@@ -102,13 +102,13 @@ export interface Connection {
 /** TLS settings, all optional */
 export interface TlsSettings {
   /** CA certificate(s) to trust (PEM) */
-  ca?: string;
+  ca?: string | undefined;
   /** Client certificate (PEM) */
-  cert?: string;
+  cert?: string | undefined;
   /** Private key of the client certificate (PEM) */
-  key?: string;
+  key?: string | undefined;
   /** Server name for SNI and the certificate check */
-  servername?: string;
+  servername?: string | undefined;
 }
 
 /** Redis server at a host and port */
@@ -118,11 +118,11 @@ export interface NewStandaloneConnection {
   port: number;
   db: number;
   /** Name shown in the UI */
-  label?: string;
+  label?: string | undefined;
   /** Redis ACL username */
-  username?: string;
+  username?: string | undefined;
   /** Redis password */
-  password?: string;
+  password?: string | undefined;
   /** false: no TLS, true: TLS with the trusted CAs of the system, or custom TLS settings */
   tls: (boolean | TlsSettings);
 }
@@ -131,16 +131,16 @@ export interface NewStandaloneConnection {
 export interface NewStandaloneConnectionInput {
   type: "standalone";
   host: string;
-  port?: number;
-  db?: number;
+  port?: number | undefined;
+  db?: number | undefined;
   /** Name shown in the UI */
-  label?: string;
+  label?: string | undefined;
   /** Redis ACL username */
-  username?: string;
+  username?: string | undefined;
   /** Redis password */
-  password?: string;
+  password?: string | undefined;
   /** false: no TLS, true: TLS with the trusted CAs of the system, or custom TLS settings */
-  tls?: (boolean | TlsSettings);
+  tls?: (boolean | TlsSettings) | undefined;
 }
 
 /** Redis server at a unix socket */
@@ -150,11 +150,11 @@ export interface NewSocketConnection {
   path: string;
   db: number;
   /** Name shown in the UI */
-  label?: string;
+  label?: string | undefined;
   /** Redis ACL username */
-  username?: string;
+  username?: string | undefined;
   /** Redis password */
-  password?: string;
+  password?: string | undefined;
   /** false: no TLS, true: TLS with the trusted CAs of the system, or custom TLS settings */
   tls: (boolean | TlsSettings);
 }
@@ -164,15 +164,15 @@ export interface NewSocketConnectionInput {
   type: "socket";
   /** Path of the unix socket */
   path: string;
-  db?: number;
+  db?: number | undefined;
   /** Name shown in the UI */
-  label?: string;
+  label?: string | undefined;
   /** Redis ACL username */
-  username?: string;
+  username?: string | undefined;
   /** Redis password */
-  password?: string;
+  password?: string | undefined;
   /** false: no TLS, true: TLS with the trusted CAs of the system, or custom TLS settings */
-  tls?: (boolean | TlsSettings);
+  tls?: (boolean | TlsSettings) | undefined;
 }
 
 /** Host and port of a Redis server, sentinel or cluster node */
@@ -186,18 +186,18 @@ export interface NewSentinelConnection {
   type: "sentinel";
   sentinels: Array<ServerAddress>;
   /** Name of the group (master) at the sentinels, default from redis.defaultSentinelGroup */
-  sentinelName?: string;
+  sentinelName?: string | undefined;
   /** Password of the sentinels */
-  sentinelPassword?: string;
+  sentinelPassword?: string | undefined;
   /** false: no TLS, true: TLS with the trusted CAs of the system, or custom TLS settings */
   sentinelTls: (boolean | TlsSettings);
   db: number;
   /** Name shown in the UI */
-  label?: string;
+  label?: string | undefined;
   /** Redis ACL username */
-  username?: string;
+  username?: string | undefined;
   /** Redis password */
-  password?: string;
+  password?: string | undefined;
   /** false: no TLS, true: TLS with the trusted CAs of the system, or custom TLS settings */
   tls: (boolean | TlsSettings);
 }
@@ -207,20 +207,20 @@ export interface NewSentinelConnectionInput {
   type: "sentinel";
   sentinels: Array<ServerAddress>;
   /** Name of the group (master) at the sentinels, default from redis.defaultSentinelGroup */
-  sentinelName?: string;
+  sentinelName?: string | undefined;
   /** Password of the sentinels */
-  sentinelPassword?: string;
+  sentinelPassword?: string | undefined;
   /** false: no TLS, true: TLS with the trusted CAs of the system, or custom TLS settings */
-  sentinelTls?: (boolean | TlsSettings);
-  db?: number;
+  sentinelTls?: (boolean | TlsSettings) | undefined;
+  db?: number | undefined;
   /** Name shown in the UI */
-  label?: string;
+  label?: string | undefined;
   /** Redis ACL username */
-  username?: string;
+  username?: string | undefined;
   /** Redis password */
-  password?: string;
+  password?: string | undefined;
   /** false: no TLS, true: TLS with the trusted CAs of the system, or custom TLS settings */
-  tls?: (boolean | TlsSettings);
+  tls?: (boolean | TlsSettings) | undefined;
 }
 
 /** Redis cluster, database 0 only */
@@ -231,11 +231,11 @@ export interface NewClusterConnection {
   /** Do not check the certificates of the nodes (custom TLS only, e.g. for AWS) */
   tlsNoValidation: boolean;
   /** Name shown in the UI */
-  label?: string;
+  label?: string | undefined;
   /** Redis ACL username */
-  username?: string;
+  username?: string | undefined;
   /** Redis password */
-  password?: string;
+  password?: string | undefined;
   /** false: no TLS, true: TLS with the trusted CAs of the system, or custom TLS settings */
   tls: (boolean | TlsSettings);
 }
@@ -246,15 +246,15 @@ export interface NewClusterConnectionInput {
   /** Some nodes of the cluster */
   nodes: Array<ServerAddress>;
   /** Do not check the certificates of the nodes (custom TLS only, e.g. for AWS) */
-  tlsNoValidation?: boolean;
+  tlsNoValidation?: boolean | undefined;
   /** Name shown in the UI */
-  label?: string;
+  label?: string | undefined;
   /** Redis ACL username */
-  username?: string;
+  username?: string | undefined;
   /** Redis password */
-  password?: string;
+  password?: string | undefined;
   /** false: no TLS, true: TLS with the trusted CAs of the system, or custom TLS settings */
-  tls?: (boolean | TlsSettings);
+  tls?: (boolean | TlsSettings) | undefined;
 }
 
 export type NewConnection = (NewStandaloneConnection | NewSocketConnection | NewSentinelConnection | NewClusterConnection);
@@ -274,15 +274,15 @@ export interface DatabaseInfo {
 /** Info of a Redis server ("info", "cluster info") */
 export interface ServerInfo {
   connectionId: ConnectionId;
-  label?: string;
+  label?: string | undefined;
   /** false if the server cannot be queried, see error */
   available: boolean;
   /** Why the server cannot be queried */
-  error?: string;
+  error?: string | undefined;
   /** Sections of "info" (e.g. "Server", "Memory", "Keyspace"), empty if not available */
   sections: Array<{ name: string; fields: Array<{ key: string; value: string }> }>;
   /** Fields of "cluster info", set if cluster mode is enabled */
-  cluster?: Array<{ key: string; value: string }>;
+  cluster?: Array<{ key: string; value: string }> | undefined;
 }
 
 /** Node of a Redis cluster ("cluster nodes") */
@@ -293,7 +293,7 @@ export interface ClusterNode {
   /** e.g. myself, master, slave, fail?, fail, handshake */
   flags: Array<string>;
   /** Id of the master of a replica */
-  master?: string;
+  master?: string | undefined;
   pingSent: number;
   pongReceived: number;
   configEpoch: number;
@@ -314,9 +314,9 @@ export interface KeyTreeNode {
   folder: boolean;
   /** Number of keys in the folder, 0 for keys */
   count: number;
-  type?: KeyType;
+  type?: KeyType | undefined;
   /** Keys only: number of elements of lists, sets, sorted sets and streams */
-  size?: number;
+  size?: number | undefined;
 }
 
 /** A page of a level of the key tree */
@@ -341,12 +341,12 @@ export interface KeyTreeQuery {
 export interface KeyTreeQueryInput {
   connectionId: ConnectionId;
   /** Prefix of the level, ends with the folding char; empty: top */
-  prefix?: string;
-  prefixEncoding?: Encoding;
+  prefix?: string | undefined;
+  prefixEncoding?: Encoding | undefined;
   /** Index of the first entry of the page */
-  offset?: number;
+  offset?: number | undefined;
   /** Number of entries per page */
-  limit?: number;
+  limit?: number | undefined;
 }
 
 /** Name of a key, written as keyEncoding says */
@@ -375,9 +375,9 @@ export interface KeySearchQueryInput {
   connectionId: ConnectionId;
   /** Glob pattern of SCAN MATCH, e.g. "user:*" */
   pattern: string;
-  patternEncoding?: Encoding;
+  patternEncoding?: Encoding | undefined;
   /** Maximum number of keys */
-  limit?: number;
+  limit?: number | undefined;
 }
 
 /** Type, time to live and size of a key */
@@ -388,7 +388,7 @@ export interface KeyInfo {
   /** Time to live in seconds, -1 without expiry */
   ttl: number;
   /** Number of elements of lists, sets, sorted sets, hashes and streams */
-  size?: number;
+  size?: number | undefined;
 }
 
 /** A key of a Redis connection */
@@ -404,7 +404,7 @@ export interface KeyRefInput {
   connectionId: ConnectionId;
   /** Name of the key, written as keyEncoding says */
   key: string;
-  keyEncoding?: Encoding;
+  keyEncoding?: Encoding | undefined;
 }
 
 export interface NewStringValue {
@@ -418,7 +418,7 @@ export interface NewStringValueInput {
   type: "string";
   /** The value, written as valueEncoding says */
   value: string;
-  valueEncoding?: Encoding;
+  valueEncoding?: Encoding | undefined;
 }
 
 export interface NewListValue {
@@ -428,7 +428,7 @@ export interface NewListValue {
 
 export interface NewListValueInput {
   type: "list";
-  items: Array<{ value: string; valueEncoding?: Encoding }>;
+  items: Array<{ value: string; valueEncoding?: Encoding | undefined }>;
 }
 
 export interface NewSetValue {
@@ -438,7 +438,7 @@ export interface NewSetValue {
 
 export interface NewSetValueInput {
   type: "set";
-  members: Array<{ member: string; memberEncoding?: Encoding }>;
+  members: Array<{ member: string; memberEncoding?: Encoding | undefined }>;
 }
 
 export type ZSetScore = string;
@@ -450,7 +450,7 @@ export interface NewZSetValue {
 
 export interface NewZSetValueInput {
   type: "zset";
-  members: Array<{ member: string; memberEncoding?: Encoding; score: ZSetScore }>;
+  members: Array<{ member: string; memberEncoding?: Encoding | undefined; score: ZSetScore }>;
 }
 
 export interface NewHashValue {
@@ -460,7 +460,7 @@ export interface NewHashValue {
 
 export interface NewHashValueInput {
   type: "hash";
-  fields: Array<{ field: string; fieldEncoding?: Encoding; value: string; valueEncoding?: Encoding }>;
+  fields: Array<{ field: string; fieldEncoding?: Encoding | undefined; value: string; valueEncoding?: Encoding | undefined }>;
 }
 
 export interface NewStreamValue {
@@ -473,8 +473,8 @@ export interface NewStreamValue {
 export interface NewStreamValueInput {
   type: "stream";
   /** Id of the first entry, "*" for one generated by Redis */
-  id?: string;
-  fields: Array<{ name: string; nameEncoding?: Encoding; value: string; valueEncoding?: Encoding }>;
+  id?: string | undefined;
+  fields: Array<{ name: string; nameEncoding?: Encoding | undefined; value: string; valueEncoding?: Encoding | undefined }>;
 }
 
 export type JsonValue = (string | number | boolean | null | Array<JsonValue> | { [key: string]: JsonValue });
@@ -494,16 +494,16 @@ export interface CreateKeyRequest {
   keyEncoding: Encoding;
   value: NewKeyValue;
   /** Time to live in seconds, no expiry if left out */
-  ttl?: number;
+  ttl?: number | undefined;
 }
 
 export interface CreateKeyRequestInput {
   connectionId: ConnectionId;
   key: string;
-  keyEncoding?: Encoding;
+  keyEncoding?: Encoding | undefined;
   value: NewKeyValueInput;
   /** Time to live in seconds, no expiry if left out */
-  ttl?: number;
+  ttl?: number | undefined;
 }
 
 export interface RenameKeyRequest {
@@ -519,11 +519,11 @@ export interface RenameKeyRequest {
 export interface RenameKeyRequestInput {
   connectionId: ConnectionId;
   key: string;
-  keyEncoding?: Encoding;
+  keyEncoding?: Encoding | undefined;
   newKey: string;
-  newKeyEncoding?: Encoding;
+  newKeyEncoding?: Encoding | undefined;
   /** Replace an existing key with the new name */
-  overwrite?: boolean;
+  overwrite?: boolean | undefined;
 }
 
 export interface SetTtlRequest {
@@ -537,7 +537,7 @@ export interface SetTtlRequest {
 export interface SetTtlRequestInput {
   connectionId: ConnectionId;
   key: string;
-  keyEncoding?: Encoding;
+  keyEncoding?: Encoding | undefined;
   /** Time to live in seconds, null to remove the expiry */
   ttl: number | null;
 }
@@ -553,7 +553,7 @@ export interface DeletePrefixRequestInput {
   connectionId: ConnectionId;
   /** Prefix of the keys to delete, not empty */
   prefix: string;
-  prefixEncoding?: Encoding;
+  prefixEncoding?: Encoding | undefined;
 }
 
 export interface StringValue {
@@ -577,10 +577,10 @@ export interface SetStringRequestInput {
   connectionId: ConnectionId;
   /** Name of the key, written as keyEncoding says */
   key: string;
-  keyEncoding?: Encoding;
+  keyEncoding?: Encoding | undefined;
   /** The new value, written as valueEncoding says */
   value: string;
-  valueEncoding?: Encoding;
+  valueEncoding?: Encoding | undefined;
 }
 
 export interface ReJsonValue {
@@ -602,7 +602,7 @@ export interface SetJsonRequestInput {
   connectionId: ConnectionId;
   /** Name of the key, written as keyEncoding says */
   key: string;
-  keyEncoding?: Encoding;
+  keyEncoding?: Encoding | undefined;
   /** The new JSON document */
   value: (string | number | boolean | null | Array<JsonValue> | { [key: string]: JsonValue });
 }
@@ -631,11 +631,11 @@ export interface RangeQueryInput {
   connectionId: ConnectionId;
   /** Name of the key, written as keyEncoding says */
   key: string;
-  keyEncoding?: Encoding;
+  keyEncoding?: Encoding | undefined;
   /** Index of the first element to read */
-  start?: number;
+  start?: number | undefined;
   /** Number of elements to read */
-  count?: number;
+  count?: number | undefined;
 }
 
 export interface AddListItemRequest {
@@ -654,12 +654,12 @@ export interface AddListItemRequestInput {
   connectionId: ConnectionId;
   /** Name of the key, written as keyEncoding says */
   key: string;
-  keyEncoding?: Encoding;
+  keyEncoding?: Encoding | undefined;
   /** The element, written as valueEncoding says */
   value: string;
-  valueEncoding?: Encoding;
+  valueEncoding?: Encoding | undefined;
   /** Add at the head or the tail */
-  position?: "head" | "tail";
+  position?: "head" | "tail" | undefined;
 }
 
 export interface SetListItemRequest {
@@ -678,12 +678,12 @@ export interface SetListItemRequestInput {
   connectionId: ConnectionId;
   /** Name of the key, written as keyEncoding says */
   key: string;
-  keyEncoding?: Encoding;
+  keyEncoding?: Encoding | undefined;
   /** Index of the element, negative counts from the end (-1 is the last) */
   index: number;
   /** The new element, written as valueEncoding says */
   value: string;
-  valueEncoding?: Encoding;
+  valueEncoding?: Encoding | undefined;
 }
 
 export interface ListItemQuery {
@@ -699,7 +699,7 @@ export interface ListItemQueryInput {
   connectionId: ConnectionId;
   /** Name of the key, written as keyEncoding says */
   key: string;
-  keyEncoding?: Encoding;
+  keyEncoding?: Encoding | undefined;
   /** Index of the element, negative counts from the end (-1 is the last) */
   index: number;
 }
@@ -728,11 +728,11 @@ export interface ScanQueryInput {
   connectionId: ConnectionId;
   /** Name of the key, written as keyEncoding says */
   key: string;
-  keyEncoding?: Encoding;
+  keyEncoding?: Encoding | undefined;
   /** Cursor returned by the previous part, "0" for the first part */
-  cursor?: string;
+  cursor?: string | undefined;
   /** Number of members to read, a hint: Redis may return more or fewer */
-  count?: number;
+  count?: number | undefined;
 }
 
 export interface AddSetMemberRequest {
@@ -749,10 +749,10 @@ export interface AddSetMemberRequestInput {
   connectionId: ConnectionId;
   /** Name of the key, written as keyEncoding says */
   key: string;
-  keyEncoding?: Encoding;
+  keyEncoding?: Encoding | undefined;
   /** The member, written as memberEncoding says */
   member: string;
-  memberEncoding?: Encoding;
+  memberEncoding?: Encoding | undefined;
 }
 
 export interface ReplaceSetMemberRequest {
@@ -772,13 +772,13 @@ export interface ReplaceSetMemberRequestInput {
   connectionId: ConnectionId;
   /** Name of the key, written as keyEncoding says */
   key: string;
-  keyEncoding?: Encoding;
+  keyEncoding?: Encoding | undefined;
   /** The member, written as memberEncoding says */
   member: string;
-  memberEncoding?: Encoding;
+  memberEncoding?: Encoding | undefined;
   /** The new member, written as newMemberEncoding says */
   newMember: string;
-  newMemberEncoding?: Encoding;
+  newMemberEncoding?: Encoding | undefined;
 }
 
 export interface MemberQuery {
@@ -795,10 +795,10 @@ export interface MemberQueryInput {
   connectionId: ConnectionId;
   /** Name of the key, written as keyEncoding says */
   key: string;
-  keyEncoding?: Encoding;
+  keyEncoding?: Encoding | undefined;
   /** The member, written as memberEncoding says */
   member: string;
-  memberEncoding?: Encoding;
+  memberEncoding?: Encoding | undefined;
 }
 
 export interface ZSetValue {
@@ -825,10 +825,10 @@ export interface AddZSetMemberRequestInput {
   connectionId: ConnectionId;
   /** Name of the key, written as keyEncoding says */
   key: string;
-  keyEncoding?: Encoding;
+  keyEncoding?: Encoding | undefined;
   /** The member, written as memberEncoding says */
   member: string;
-  memberEncoding?: Encoding;
+  memberEncoding?: Encoding | undefined;
   score: ZSetScore;
 }
 
@@ -841,7 +841,7 @@ export interface UpdateZSetMemberRequest {
   member: string;
   memberEncoding: Encoding;
   /** The new member, written as newMemberEncoding says; left out to keep the member */
-  newMember?: string;
+  newMember?: string | undefined;
   newMemberEncoding: Encoding;
   /** The new score */
   score: string;
@@ -851,13 +851,13 @@ export interface UpdateZSetMemberRequestInput {
   connectionId: ConnectionId;
   /** Name of the key, written as keyEncoding says */
   key: string;
-  keyEncoding?: Encoding;
+  keyEncoding?: Encoding | undefined;
   /** The member, written as memberEncoding says */
   member: string;
-  memberEncoding?: Encoding;
+  memberEncoding?: Encoding | undefined;
   /** The new member, written as newMemberEncoding says; left out to keep the member */
-  newMember?: string;
-  newMemberEncoding?: Encoding;
+  newMember?: string | undefined;
+  newMemberEncoding?: Encoding | undefined;
   /** The new score */
   score: string;
 }
@@ -866,7 +866,7 @@ export interface HashValue {
   type: "hash";
   /** Cursor to read the next part, "0" at the end */
   cursor: string;
-  fields: Array<{ field: string; fieldEncoding: Encoding; value?: string; valueEncoding?: Encoding; valueLength: number }>;
+  fields: Array<{ field: string; fieldEncoding: Encoding; value?: string | undefined; valueEncoding?: Encoding | undefined; valueLength: number }>;
   /** Number of fields of the whole hash */
   length: number;
 }
@@ -894,10 +894,10 @@ export interface HashFieldQueryInput {
   connectionId: ConnectionId;
   /** Name of the key, written as keyEncoding says */
   key: string;
-  keyEncoding?: Encoding;
+  keyEncoding?: Encoding | undefined;
   /** Name of the field, written as fieldEncoding says */
   field: string;
-  fieldEncoding?: Encoding;
+  fieldEncoding?: Encoding | undefined;
 }
 
 export interface AddHashFieldRequest {
@@ -917,13 +917,13 @@ export interface AddHashFieldRequestInput {
   connectionId: ConnectionId;
   /** Name of the key, written as keyEncoding says */
   key: string;
-  keyEncoding?: Encoding;
+  keyEncoding?: Encoding | undefined;
   /** Name of the field, written as fieldEncoding says */
   field: string;
-  fieldEncoding?: Encoding;
+  fieldEncoding?: Encoding | undefined;
   /** The value, written as valueEncoding says */
   value: string;
-  valueEncoding?: Encoding;
+  valueEncoding?: Encoding | undefined;
 }
 
 export interface UpdateHashFieldRequest {
@@ -935,7 +935,7 @@ export interface UpdateHashFieldRequest {
   field: string;
   fieldEncoding: Encoding;
   /** The new name of the field, written as newFieldEncoding says; left out to keep the name */
-  newField?: string;
+  newField?: string | undefined;
   newFieldEncoding: Encoding;
   /** The new value, written as valueEncoding says */
   value: string;
@@ -946,16 +946,16 @@ export interface UpdateHashFieldRequestInput {
   connectionId: ConnectionId;
   /** Name of the key, written as keyEncoding says */
   key: string;
-  keyEncoding?: Encoding;
+  keyEncoding?: Encoding | undefined;
   /** Name of the field, written as fieldEncoding says */
   field: string;
-  fieldEncoding?: Encoding;
+  fieldEncoding?: Encoding | undefined;
   /** The new name of the field, written as newFieldEncoding says; left out to keep the name */
-  newField?: string;
-  newFieldEncoding?: Encoding;
+  newField?: string | undefined;
+  newFieldEncoding?: Encoding | undefined;
   /** The new value, written as valueEncoding says */
   value: string;
-  valueEncoding?: Encoding;
+  valueEncoding?: Encoding | undefined;
 }
 
 export interface StreamEntry {
@@ -968,7 +968,7 @@ export interface StreamValue {
   type: "stream";
   entries: Array<StreamEntry>;
   /** Id to read the next part from, left out at the end */
-  next?: string;
+  next?: string | undefined;
   /** Number of entries of the whole stream */
   length: number;
 }
@@ -988,11 +988,11 @@ export interface StreamQueryInput {
   connectionId: ConnectionId;
   /** Name of the key, written as keyEncoding says */
   key: string;
-  keyEncoding?: Encoding;
+  keyEncoding?: Encoding | undefined;
   /** Id of the first entry to read ("-": the first entry), the next of the previous part */
-  start?: string;
+  start?: string | undefined;
   /** Number of entries to read */
-  count?: number;
+  count?: number | undefined;
 }
 
 export interface AddStreamEntryRequest {
@@ -1009,10 +1009,10 @@ export interface AddStreamEntryRequestInput {
   connectionId: ConnectionId;
   /** Name of the key, written as keyEncoding says */
   key: string;
-  keyEncoding?: Encoding;
+  keyEncoding?: Encoding | undefined;
   /** Id of the entry, "*" for one generated by Redis */
-  id?: string;
-  fields: Array<{ name: string; nameEncoding?: Encoding; value: string; valueEncoding?: Encoding }>;
+  id?: string | undefined;
+  fields: Array<{ name: string; nameEncoding?: Encoding | undefined; value: string; valueEncoding?: Encoding | undefined }>;
 }
 
 export interface StreamEntryQuery {
@@ -1028,7 +1028,7 @@ export interface StreamEntryQueryInput {
   connectionId: ConnectionId;
   /** Name of the key, written as keyEncoding says */
   key: string;
-  keyEncoding?: Encoding;
+  keyEncoding?: Encoding | undefined;
   /** Id of the entry */
   id: string;
 }
@@ -1052,9 +1052,9 @@ export interface ExportQuery {
 
 export interface ExportQueryInput {
   connectionId: ConnectionId;
-  type?: ExportType;
+  type?: ExportType | undefined;
   /** Export only the keys starting with this prefix */
-  keyPrefix?: string;
+  keyPrefix?: string | undefined;
 }
 
 export interface ImportResult {
@@ -1157,19 +1157,21 @@ export interface ClientOptions {
   /** Base URL the operation paths are appended to. */
   baseUrl: string;
   /** Static or lazily-resolved default headers (e.g. auth). */
-  headers?: Record<string, string | (() => string | Promise<string>)>;
+  headers?: Record<string, string | (() => string | Promise<string>)> | undefined;
   /** Custom fetch implementation (defaults to the global fetch). */
-  fetch?: typeof fetch;
+  fetch?: typeof fetch | undefined;
 }
 
 /** Thrown by the default call form on a non-2xx response; carries the parsed body. */
 export class CovenixClientError extends Error {
-  constructor(
-    public readonly status: number,
-    public readonly body: unknown,
-    public readonly headers: Headers,
-  ) {
+  readonly status: number;
+  readonly body: unknown;
+  readonly headers: Headers;
+  constructor(status: number, body: unknown, headers: Headers) {
     super('covenix client: request failed with status ' + status);
+    this.status = status;
+    this.body = body;
+    this.headers = headers;
     this.name = 'CovenixClientError';
   }
 }
@@ -1190,20 +1192,20 @@ export class CovenixClientValidationError extends Error {
 interface OperationSpec {
   method: string;
   path: string;
-  mediaType?: string;
-  stream?: boolean;
-  binary?: boolean;
-  params?: z.ZodType;
-  query?: z.ZodType;
-  body?: z.ZodType;
-  responses?: Record<number, z.ZodType>;
+  mediaType?: string | undefined;
+  stream?: boolean | undefined;
+  binary?: boolean | undefined;
+  params?: z.ZodType | undefined;
+  query?: z.ZodType | undefined;
+  body?: z.ZodType | undefined;
+  responses?: Record<number, z.ZodType> | undefined;
 }
 
 interface RequestArgs {
-  params?: Record<string, string | number | boolean>;
-  query?: Record<string, unknown>;
+  params?: Record<string, string | number | boolean> | undefined;
+  query?: Record<string, unknown> | undefined;
   body?: unknown;
-  headers?: Record<string, string>;
+  headers?: Record<string, string> | undefined;
 }
 
 interface RawResponse {
@@ -1297,7 +1299,7 @@ async function fetchRaw(
   const url = buildUrl(options.baseUrl, spec.path, params, query);
   const headers = await resolveHeaders(options.headers);
   Object.assign(headers, args?.headers);
-  let body: BodyInit | undefined;
+  let body: BodyInit | null = null;
   if (args?.body !== undefined) {
     const validated = runValidate(spec.body, args.body, 'request');
     if (spec.mediaType === 'multipart/form-data') {
@@ -1389,51 +1391,51 @@ export interface Client {
      *
      * Public. Tells the client whether to show the sign-in and if the SSO sign-in is available.
      */
-    getAuthStatus: { (args?: { headers?: Record<string, string> }): Promise<AuthStatus>; raw(args?: { headers?: Record<string, string> }): Promise<{ status: 200; body: AuthStatus; headers: Headers }> };
+    getAuthStatus: { (args?: { headers?: Record<string, string> | undefined }): Promise<AuthStatus>; raw(args?: { headers?: Record<string, string> | undefined }): Promise<{ status: 200; body: AuthStatus; headers: Headers }> };
     /**
      * Sign in with username and password
      *
      * Without http auth every sign-in succeeds.
      */
-    signIn: { (args: { body: SignInRequest; headers?: Record<string, string> }): Promise<SessionTokens>; raw(args: { body: SignInRequest; headers?: Record<string, string> }): Promise<{ status: 200; body: SessionTokens; headers: Headers } | { status: 401; body: ProblemDetails; headers: Headers }> };
+    signIn: { (args: { body: SignInRequest; headers?: Record<string, string> | undefined }): Promise<SessionTokens>; raw(args: { body: SignInRequest; headers?: Record<string, string> | undefined }): Promise<{ status: 200; body: SessionTokens; headers: Headers } | { status: 401; body: ProblemDetails; headers: Headers }> };
     /**
      * Sign in with the token of the identity provider (SSO)
      *
      * Each token of the identity provider can be used once. Without http auth every sign-in succeeds.
      */
-    ssoSignIn: { (args: { body: SsoSignInRequest; headers?: Record<string, string> }): Promise<SessionTokens>; raw(args: { body: SsoSignInRequest; headers?: Record<string, string> }): Promise<{ status: 200; body: SessionTokens; headers: Headers } | { status: 401; body: ProblemDetails; headers: Headers } | { status: 403; body: ProblemDetails; headers: Headers }> };
+    ssoSignIn: { (args: { body: SsoSignInRequest; headers?: Record<string, string> | undefined }): Promise<SessionTokens>; raw(args: { body: SsoSignInRequest; headers?: Record<string, string> | undefined }): Promise<{ status: 200; body: SessionTokens; headers: Headers } | { status: 401; body: ProblemDetails; headers: Headers } | { status: 403; body: ProblemDetails; headers: Headers }> };
     /**
      * Renew the session tokens
      *
      * The session token is valid for 60 seconds, the client renews it before it expires.
      */
-    renewSession: { (args?: { headers?: Record<string, string> }): Promise<SessionTokens>; raw(args?: { headers?: Record<string, string> }): Promise<{ status: 200; body: SessionTokens; headers: Headers } | { status: 401; body: ProblemDetails; headers: Headers }> };
+    renewSession: { (args?: { headers?: Record<string, string> | undefined }): Promise<SessionTokens>; raw(args?: { headers?: Record<string, string> | undefined }): Promise<{ status: 200; body: SessionTokens; headers: Headers } | { status: 401; body: ProblemDetails; headers: Headers }> };
   };
   config: {
     /** Settings of the web UI */
-    getUiConfig: { (args?: { headers?: Record<string, string> }): Promise<UiConfig>; raw(args?: { headers?: Record<string, string> }): Promise<{ status: 200; body: UiConfig; headers: Headers } | { status: 401; body: ProblemDetails; headers: Headers }> };
+    getUiConfig: { (args?: { headers?: Record<string, string> | undefined }): Promise<UiConfig>; raw(args?: { headers?: Record<string, string> | undefined }): Promise<{ status: 200; body: UiConfig; headers: Headers } | { status: 401; body: ProblemDetails; headers: Headers }> };
   };
   connections: {
     /** List the connections */
-    listConnections: { (args?: { headers?: Record<string, string> }): Promise<Array<Connection>>; raw(args?: { headers?: Record<string, string> }): Promise<{ status: 200; body: Array<Connection>; headers: Headers } | { status: 401; body: ProblemDetails; headers: Headers }> };
+    listConnections: { (args?: { headers?: Record<string, string> | undefined }): Promise<Array<Connection>>; raw(args?: { headers?: Record<string, string> | undefined }): Promise<{ status: 200; body: Array<Connection>; headers: Headers } | { status: 401; body: ProblemDetails; headers: Headers }> };
     /**
      * Add a connection
      *
      * Connects to the server and adds the connection; it is saved in the config unless "noSave" is set. The password is not returned.
      */
-    addConnection: { (args: { body: NewConnectionInput; headers?: Record<string, string> }): Promise<Connection>; raw(args: { body: NewConnectionInput; headers?: Record<string, string> }): Promise<{ status: 201; body: Connection; headers: Headers } | { status: 401; body: ProblemDetails; headers: Headers } | { status: 409; body: ProblemDetails; headers: Headers } | { status: 422; body: ProblemDetails; headers: Headers }> };
+    addConnection: { (args: { body: NewConnectionInput; headers?: Record<string, string> | undefined }): Promise<Connection>; raw(args: { body: NewConnectionInput; headers?: Record<string, string> | undefined }): Promise<{ status: 201; body: Connection; headers: Headers } | { status: 401; body: ProblemDetails; headers: Headers } | { status: 409; body: ProblemDetails; headers: Headers } | { status: 422; body: ProblemDetails; headers: Headers }> };
     /**
      * Detect the databases of a server
      *
      * Connects to database 0 of the server to read the databases holding keys and the number of databases. Adds no connection.
      */
-    detectDatabases: { (args: { body: NewConnectionInput; headers?: Record<string, string> }): Promise<DatabaseInfo>; raw(args: { body: NewConnectionInput; headers?: Record<string, string> }): Promise<{ status: 200; body: DatabaseInfo; headers: Headers } | { status: 401; body: ProblemDetails; headers: Headers } | { status: 422; body: ProblemDetails; headers: Headers }> };
+    detectDatabases: { (args: { body: NewConnectionInput; headers?: Record<string, string> | undefined }): Promise<DatabaseInfo>; raw(args: { body: NewConnectionInput; headers?: Record<string, string> | undefined }): Promise<{ status: 200; body: DatabaseInfo; headers: Headers } | { status: 401; body: ProblemDetails; headers: Headers } | { status: 422; body: ProblemDetails; headers: Headers }> };
     /**
      * Remove a connection
      *
      * Closes the connection and removes it from the saved config.
      */
-    removeConnection: { (args: { params: { connectionId: ConnectionId }; headers?: Record<string, string> }): Promise<void>; raw(args: { params: { connectionId: ConnectionId }; headers?: Record<string, string> }): Promise<{ status: 204; body: void; headers: Headers } | { status: 401; body: ProblemDetails; headers: Headers } | { status: 404; body: ProblemDetails; headers: Headers }> };
+    removeConnection: { (args: { params: { connectionId: ConnectionId }; headers?: Record<string, string> | undefined }): Promise<void>; raw(args: { params: { connectionId: ConnectionId }; headers?: Record<string, string> | undefined }): Promise<{ status: 204; body: void; headers: Headers } | { status: 401; body: ProblemDetails; headers: Headers } | { status: 404; body: ProblemDetails; headers: Headers }> };
   };
   server: {
     /**
@@ -1441,17 +1443,17 @@ export interface Client {
      *
      * A server that cannot be queried is in the list with available false and the error.
      */
-    listServerInfos: { (args?: { headers?: Record<string, string> }): Promise<Array<ServerInfo>>; raw(args?: { headers?: Record<string, string> }): Promise<{ status: 200; body: Array<ServerInfo>; headers: Headers } | { status: 401; body: ProblemDetails; headers: Headers }> };
+    listServerInfos: { (args?: { headers?: Record<string, string> | undefined }): Promise<Array<ServerInfo>>; raw(args?: { headers?: Record<string, string> | undefined }): Promise<{ status: 200; body: Array<ServerInfo>; headers: Headers } | { status: 401; body: ProblemDetails; headers: Headers }> };
     /** Info of the server of a connection */
-    getServerInfo: { (args: { params: { connectionId: ConnectionId }; headers?: Record<string, string> }): Promise<ServerInfo>; raw(args: { params: { connectionId: ConnectionId }; headers?: Record<string, string> }): Promise<{ status: 200; body: ServerInfo; headers: Headers } | { status: 401; body: ProblemDetails; headers: Headers } | { status: 404; body: ProblemDetails; headers: Headers }> };
+    getServerInfo: { (args: { params: { connectionId: ConnectionId }; headers?: Record<string, string> | undefined }): Promise<ServerInfo>; raw(args: { params: { connectionId: ConnectionId }; headers?: Record<string, string> | undefined }): Promise<{ status: 200; body: ServerInfo; headers: Headers } | { status: 401; body: ProblemDetails; headers: Headers } | { status: 404; body: ProblemDetails; headers: Headers }> };
     /** Nodes of the cluster of a connection */
-    listClusterNodes: { (args: { params: { connectionId: ConnectionId }; headers?: Record<string, string> }): Promise<Array<ClusterNode>>; raw(args: { params: { connectionId: ConnectionId }; headers?: Record<string, string> }): Promise<{ status: 200; body: Array<ClusterNode>; headers: Headers } | { status: 401; body: ProblemDetails; headers: Headers } | { status: 404; body: ProblemDetails; headers: Headers } | { status: 409; body: ProblemDetails; headers: Headers }> };
+    listClusterNodes: { (args: { params: { connectionId: ConnectionId }; headers?: Record<string, string> | undefined }): Promise<Array<ClusterNode>>; raw(args: { params: { connectionId: ConnectionId }; headers?: Record<string, string> | undefined }): Promise<{ status: 200; body: Array<ClusterNode>; headers: Headers } | { status: 401; body: ProblemDetails; headers: Headers } | { status: 404; body: ProblemDetails; headers: Headers } | { status: 409; body: ProblemDetails; headers: Headers }> };
     /**
      * Redis commands for the autocomplete of the CLI
      *
      * Command with its arguments, e.g. "GET key". Read commands only in read-only mode.
      */
-    listCommands: { (args?: { headers?: Record<string, string> }): Promise<Array<string>>; raw(args?: { headers?: Record<string, string> }): Promise<{ status: 200; body: Array<string>; headers: Headers } | { status: 401; body: ProblemDetails; headers: Headers }> };
+    listCommands: { (args?: { headers?: Record<string, string> | undefined }): Promise<Array<string>>; raw(args?: { headers?: Record<string, string> | undefined }): Promise<{ status: 200; body: Array<string>; headers: Headers } | { status: 401; body: ProblemDetails; headers: Headers }> };
   };
   keys: {
     /**
@@ -1459,87 +1461,87 @@ export interface Client {
      *
      * The keys starting with the prefix, grouped by the next part of their name (parts separated by the folding char of the connection): folders with their number of keys, and keys with their type and size. Sorted by bytes, paged. The top level shows the keys of redis.rootPattern.
      */
-    getKeyTree: { (args?: { query?: KeyTreeQueryInput; headers?: Record<string, string> }): Promise<KeyTreePage>; raw(args?: { query?: KeyTreeQueryInput; headers?: Record<string, string> }): Promise<{ status: 200; body: KeyTreePage; headers: Headers } | { status: 401; body: ProblemDetails; headers: Headers } | { status: 404; body: ProblemDetails; headers: Headers }> };
+    getKeyTree: { (args?: { query?: KeyTreeQueryInput | undefined; headers?: Record<string, string> | undefined }): Promise<KeyTreePage>; raw(args?: { query?: KeyTreeQueryInput | undefined; headers?: Record<string, string> | undefined }): Promise<{ status: 200; body: KeyTreePage; headers: Headers } | { status: 401; body: ProblemDetails; headers: Headers } | { status: 404; body: ProblemDetails; headers: Headers }> };
     /**
      * Search keys by a glob pattern
      *
      * SCAN MATCH with the pattern, stops at the limit.
      */
-    searchKeys: { (args?: { query?: KeySearchQueryInput; headers?: Record<string, string> }): Promise<KeySearchResult>; raw(args?: { query?: KeySearchQueryInput; headers?: Record<string, string> }): Promise<{ status: 200; body: KeySearchResult; headers: Headers } | { status: 401; body: ProblemDetails; headers: Headers } | { status: 404; body: ProblemDetails; headers: Headers }> };
+    searchKeys: { (args?: { query?: KeySearchQueryInput | undefined; headers?: Record<string, string> | undefined }): Promise<KeySearchResult>; raw(args?: { query?: KeySearchQueryInput | undefined; headers?: Record<string, string> | undefined }): Promise<{ status: 200; body: KeySearchResult; headers: Headers } | { status: 401; body: ProblemDetails; headers: Headers } | { status: 404; body: ProblemDetails; headers: Headers }> };
     /** Type, time to live and size of a key */
-    getKeyInfo: { (args?: { query?: KeyRefInput; headers?: Record<string, string> }): Promise<KeyInfo>; raw(args?: { query?: KeyRefInput; headers?: Record<string, string> }): Promise<{ status: 200; body: KeyInfo; headers: Headers } | { status: 401; body: ProblemDetails; headers: Headers } | { status: 404; body: ProblemDetails; headers: Headers }> };
+    getKeyInfo: { (args?: { query?: KeyRefInput | undefined; headers?: Record<string, string> | undefined }): Promise<KeyInfo>; raw(args?: { query?: KeyRefInput | undefined; headers?: Record<string, string> | undefined }): Promise<{ status: 200; body: KeyInfo; headers: Headers } | { status: 401; body: ProblemDetails; headers: Headers } | { status: 404; body: ProblemDetails; headers: Headers }> };
     /** Create a key with its initial value */
-    createKey: { (args: { body: CreateKeyRequestInput; headers?: Record<string, string> }): Promise<KeyInfo>; raw(args: { body: CreateKeyRequestInput; headers?: Record<string, string> }): Promise<{ status: 201; body: KeyInfo; headers: Headers } | { status: 401; body: ProblemDetails; headers: Headers } | { status: 403; body: ProblemDetails; headers: Headers } | { status: 404; body: ProblemDetails; headers: Headers } | { status: 409; body: ProblemDetails; headers: Headers } | { status: 422; body: ProblemDetails; headers: Headers }> };
+    createKey: { (args: { body: CreateKeyRequestInput; headers?: Record<string, string> | undefined }): Promise<KeyInfo>; raw(args: { body: CreateKeyRequestInput; headers?: Record<string, string> | undefined }): Promise<{ status: 201; body: KeyInfo; headers: Headers } | { status: 401; body: ProblemDetails; headers: Headers } | { status: 403; body: ProblemDetails; headers: Headers } | { status: 404; body: ProblemDetails; headers: Headers } | { status: 409; body: ProblemDetails; headers: Headers } | { status: 422; body: ProblemDetails; headers: Headers }> };
     /** Rename a key */
-    renameKey: { (args: { body: RenameKeyRequestInput; headers?: Record<string, string> }): Promise<void>; raw(args: { body: RenameKeyRequestInput; headers?: Record<string, string> }): Promise<{ status: 204; body: void; headers: Headers } | { status: 401; body: ProblemDetails; headers: Headers } | { status: 403; body: ProblemDetails; headers: Headers } | { status: 404; body: ProblemDetails; headers: Headers } | { status: 409; body: ProblemDetails; headers: Headers }> };
+    renameKey: { (args: { body: RenameKeyRequestInput; headers?: Record<string, string> | undefined }): Promise<void>; raw(args: { body: RenameKeyRequestInput; headers?: Record<string, string> | undefined }): Promise<{ status: 204; body: void; headers: Headers } | { status: 401; body: ProblemDetails; headers: Headers } | { status: 403; body: ProblemDetails; headers: Headers } | { status: 404; body: ProblemDetails; headers: Headers } | { status: 409; body: ProblemDetails; headers: Headers }> };
     /** Set or remove the time to live of a key */
-    setKeyTtl: { (args: { body: SetTtlRequestInput; headers?: Record<string, string> }): Promise<void>; raw(args: { body: SetTtlRequestInput; headers?: Record<string, string> }): Promise<{ status: 204; body: void; headers: Headers } | { status: 401; body: ProblemDetails; headers: Headers } | { status: 403; body: ProblemDetails; headers: Headers } | { status: 404; body: ProblemDetails; headers: Headers }> };
+    setKeyTtl: { (args: { body: SetTtlRequestInput; headers?: Record<string, string> | undefined }): Promise<void>; raw(args: { body: SetTtlRequestInput; headers?: Record<string, string> | undefined }): Promise<{ status: 204; body: void; headers: Headers } | { status: 401; body: ProblemDetails; headers: Headers } | { status: 403; body: ProblemDetails; headers: Headers } | { status: 404; body: ProblemDetails; headers: Headers }> };
     /** Delete a key */
-    deleteKey: { (args?: { query?: KeyRefInput; headers?: Record<string, string> }): Promise<void>; raw(args?: { query?: KeyRefInput; headers?: Record<string, string> }): Promise<{ status: 204; body: void; headers: Headers } | { status: 401; body: ProblemDetails; headers: Headers } | { status: 403; body: ProblemDetails; headers: Headers } | { status: 404; body: ProblemDetails; headers: Headers }> };
+    deleteKey: { (args?: { query?: KeyRefInput | undefined; headers?: Record<string, string> | undefined }): Promise<void>; raw(args?: { query?: KeyRefInput | undefined; headers?: Record<string, string> | undefined }): Promise<{ status: 204; body: void; headers: Headers } | { status: 401; body: ProblemDetails; headers: Headers } | { status: 403; body: ProblemDetails; headers: Headers } | { status: 404; body: ProblemDetails; headers: Headers }> };
     /**
      * Delete all keys starting with a prefix
      *
      * Deletes a branch of the key tree. The prefix must not be empty.
      */
-    deleteKeysWithPrefix: { (args: { body: DeletePrefixRequestInput; headers?: Record<string, string> }): Promise<{ deleted: number }>; raw(args: { body: DeletePrefixRequestInput; headers?: Record<string, string> }): Promise<{ status: 200; body: { deleted: number }; headers: Headers } | { status: 401; body: ProblemDetails; headers: Headers } | { status: 403; body: ProblemDetails; headers: Headers } | { status: 404; body: ProblemDetails; headers: Headers }> };
+    deleteKeysWithPrefix: { (args: { body: DeletePrefixRequestInput; headers?: Record<string, string> | undefined }): Promise<{ deleted: number }>; raw(args: { body: DeletePrefixRequestInput; headers?: Record<string, string> | undefined }): Promise<{ status: 200; body: { deleted: number }; headers: Headers } | { status: 401; body: ProblemDetails; headers: Headers } | { status: 403; body: ProblemDetails; headers: Headers } | { status: 404; body: ProblemDetails; headers: Headers }> };
   };
   values: {
     /** Value of a string key */
-    getString: { (args?: { query?: KeyRefInput; headers?: Record<string, string> }): Promise<StringValue>; raw(args?: { query?: KeyRefInput; headers?: Record<string, string> }): Promise<{ status: 200; body: StringValue; headers: Headers } | { status: 401; body: ProblemDetails; headers: Headers } | { status: 404; body: ProblemDetails; headers: Headers } | { status: 409; body: ProblemDetails; headers: Headers }> };
+    getString: { (args?: { query?: KeyRefInput | undefined; headers?: Record<string, string> | undefined }): Promise<StringValue>; raw(args?: { query?: KeyRefInput | undefined; headers?: Record<string, string> | undefined }): Promise<{ status: 200; body: StringValue; headers: Headers } | { status: 401; body: ProblemDetails; headers: Headers } | { status: 404; body: ProblemDetails; headers: Headers } | { status: 409; body: ProblemDetails; headers: Headers }> };
     /** Replace the value of a string key */
-    setString: { (args: { body: SetStringRequestInput; headers?: Record<string, string> }): Promise<void>; raw(args: { body: SetStringRequestInput; headers?: Record<string, string> }): Promise<{ status: 204; body: void; headers: Headers } | { status: 401; body: ProblemDetails; headers: Headers } | { status: 403; body: ProblemDetails; headers: Headers } | { status: 404; body: ProblemDetails; headers: Headers } | { status: 409; body: ProblemDetails; headers: Headers }> };
+    setString: { (args: { body: SetStringRequestInput; headers?: Record<string, string> | undefined }): Promise<void>; raw(args: { body: SetStringRequestInput; headers?: Record<string, string> | undefined }): Promise<{ status: 204; body: void; headers: Headers } | { status: 401; body: ProblemDetails; headers: Headers } | { status: 403; body: ProblemDetails; headers: Headers } | { status: 404; body: ProblemDetails; headers: Headers } | { status: 409; body: ProblemDetails; headers: Headers }> };
     /** Document of a JSON key (RedisJSON) */
-    getJson: { (args?: { query?: KeyRefInput; headers?: Record<string, string> }): Promise<ReJsonValue>; raw(args?: { query?: KeyRefInput; headers?: Record<string, string> }): Promise<{ status: 200; body: ReJsonValue; headers: Headers } | { status: 401; body: ProblemDetails; headers: Headers } | { status: 404; body: ProblemDetails; headers: Headers } | { status: 409; body: ProblemDetails; headers: Headers }> };
+    getJson: { (args?: { query?: KeyRefInput | undefined; headers?: Record<string, string> | undefined }): Promise<ReJsonValue>; raw(args?: { query?: KeyRefInput | undefined; headers?: Record<string, string> | undefined }): Promise<{ status: 200; body: ReJsonValue; headers: Headers } | { status: 401; body: ProblemDetails; headers: Headers } | { status: 404; body: ProblemDetails; headers: Headers } | { status: 409; body: ProblemDetails; headers: Headers }> };
     /** Replace the document of a JSON key (RedisJSON) */
-    setJson: { (args: { body: SetJsonRequestInput; headers?: Record<string, string> }): Promise<void>; raw(args: { body: SetJsonRequestInput; headers?: Record<string, string> }): Promise<{ status: 204; body: void; headers: Headers } | { status: 401; body: ProblemDetails; headers: Headers } | { status: 403; body: ProblemDetails; headers: Headers } | { status: 404; body: ProblemDetails; headers: Headers } | { status: 409; body: ProblemDetails; headers: Headers }> };
+    setJson: { (args: { body: SetJsonRequestInput; headers?: Record<string, string> | undefined }): Promise<void>; raw(args: { body: SetJsonRequestInput; headers?: Record<string, string> | undefined }): Promise<{ status: 204; body: void; headers: Headers } | { status: 401; body: ProblemDetails; headers: Headers } | { status: 403; body: ProblemDetails; headers: Headers } | { status: 404; body: ProblemDetails; headers: Headers } | { status: 409; body: ProblemDetails; headers: Headers }> };
     /** Elements of a list key, by index */
-    getList: { (args?: { query?: RangeQueryInput; headers?: Record<string, string> }): Promise<ListValue>; raw(args?: { query?: RangeQueryInput; headers?: Record<string, string> }): Promise<{ status: 200; body: ListValue; headers: Headers } | { status: 401; body: ProblemDetails; headers: Headers } | { status: 404; body: ProblemDetails; headers: Headers } | { status: 409; body: ProblemDetails; headers: Headers }> };
+    getList: { (args?: { query?: RangeQueryInput | undefined; headers?: Record<string, string> | undefined }): Promise<ListValue>; raw(args?: { query?: RangeQueryInput | undefined; headers?: Record<string, string> | undefined }): Promise<{ status: 200; body: ListValue; headers: Headers } | { status: 401; body: ProblemDetails; headers: Headers } | { status: 404; body: ProblemDetails; headers: Headers } | { status: 409; body: ProblemDetails; headers: Headers }> };
     /** Add an element at the head or the tail of a list */
-    addListItem: { (args: { body: AddListItemRequestInput; headers?: Record<string, string> }): Promise<void>; raw(args: { body: AddListItemRequestInput; headers?: Record<string, string> }): Promise<{ status: 204; body: void; headers: Headers } | { status: 401; body: ProblemDetails; headers: Headers } | { status: 403; body: ProblemDetails; headers: Headers } | { status: 404; body: ProblemDetails; headers: Headers } | { status: 409; body: ProblemDetails; headers: Headers }> };
+    addListItem: { (args: { body: AddListItemRequestInput; headers?: Record<string, string> | undefined }): Promise<void>; raw(args: { body: AddListItemRequestInput; headers?: Record<string, string> | undefined }): Promise<{ status: 204; body: void; headers: Headers } | { status: 401; body: ProblemDetails; headers: Headers } | { status: 403; body: ProblemDetails; headers: Headers } | { status: 404; body: ProblemDetails; headers: Headers } | { status: 409; body: ProblemDetails; headers: Headers }> };
     /** Replace the element at an index of a list */
-    setListItem: { (args: { body: SetListItemRequestInput; headers?: Record<string, string> }): Promise<void>; raw(args: { body: SetListItemRequestInput; headers?: Record<string, string> }): Promise<{ status: 204; body: void; headers: Headers } | { status: 401; body: ProblemDetails; headers: Headers } | { status: 403; body: ProblemDetails; headers: Headers } | { status: 404; body: ProblemDetails; headers: Headers } | { status: 409; body: ProblemDetails; headers: Headers }> };
+    setListItem: { (args: { body: SetListItemRequestInput; headers?: Record<string, string> | undefined }): Promise<void>; raw(args: { body: SetListItemRequestInput; headers?: Record<string, string> | undefined }): Promise<{ status: 204; body: void; headers: Headers } | { status: 401; body: ProblemDetails; headers: Headers } | { status: 403; body: ProblemDetails; headers: Headers } | { status: 404; body: ProblemDetails; headers: Headers } | { status: 409; body: ProblemDetails; headers: Headers }> };
     /** Remove the element at an index of a list */
-    deleteListItem: { (args?: { query?: ListItemQueryInput; headers?: Record<string, string> }): Promise<void>; raw(args?: { query?: ListItemQueryInput; headers?: Record<string, string> }): Promise<{ status: 204; body: void; headers: Headers } | { status: 401; body: ProblemDetails; headers: Headers } | { status: 403; body: ProblemDetails; headers: Headers } | { status: 404; body: ProblemDetails; headers: Headers } | { status: 409; body: ProblemDetails; headers: Headers }> };
+    deleteListItem: { (args?: { query?: ListItemQueryInput | undefined; headers?: Record<string, string> | undefined }): Promise<void>; raw(args?: { query?: ListItemQueryInput | undefined; headers?: Record<string, string> | undefined }): Promise<{ status: 204; body: void; headers: Headers } | { status: 401; body: ProblemDetails; headers: Headers } | { status: 403; body: ProblemDetails; headers: Headers } | { status: 404; body: ProblemDetails; headers: Headers } | { status: 409; body: ProblemDetails; headers: Headers }> };
     /**
      * Members of a set key, a part at a time
      *
      * One SSCAN step: read from cursor "0" and pass the returned cursor until it is "0" again. A member may be returned more than once if the set changes meanwhile.
      */
-    getSet: { (args?: { query?: ScanQueryInput; headers?: Record<string, string> }): Promise<SetValue>; raw(args?: { query?: ScanQueryInput; headers?: Record<string, string> }): Promise<{ status: 200; body: SetValue; headers: Headers } | { status: 401; body: ProblemDetails; headers: Headers } | { status: 404; body: ProblemDetails; headers: Headers } | { status: 409; body: ProblemDetails; headers: Headers }> };
+    getSet: { (args?: { query?: ScanQueryInput | undefined; headers?: Record<string, string> | undefined }): Promise<SetValue>; raw(args?: { query?: ScanQueryInput | undefined; headers?: Record<string, string> | undefined }): Promise<{ status: 200; body: SetValue; headers: Headers } | { status: 401; body: ProblemDetails; headers: Headers } | { status: 404; body: ProblemDetails; headers: Headers } | { status: 409; body: ProblemDetails; headers: Headers }> };
     /** Add a member to a set */
-    addSetMember: { (args: { body: AddSetMemberRequestInput; headers?: Record<string, string> }): Promise<void>; raw(args: { body: AddSetMemberRequestInput; headers?: Record<string, string> }): Promise<{ status: 204; body: void; headers: Headers } | { status: 401; body: ProblemDetails; headers: Headers } | { status: 403; body: ProblemDetails; headers: Headers } | { status: 404; body: ProblemDetails; headers: Headers } | { status: 409; body: ProblemDetails; headers: Headers }> };
+    addSetMember: { (args: { body: AddSetMemberRequestInput; headers?: Record<string, string> | undefined }): Promise<void>; raw(args: { body: AddSetMemberRequestInput; headers?: Record<string, string> | undefined }): Promise<{ status: 204; body: void; headers: Headers } | { status: 401; body: ProblemDetails; headers: Headers } | { status: 403; body: ProblemDetails; headers: Headers } | { status: 404; body: ProblemDetails; headers: Headers } | { status: 409; body: ProblemDetails; headers: Headers }> };
     /** Replace a member of a set */
-    replaceSetMember: { (args: { body: ReplaceSetMemberRequestInput; headers?: Record<string, string> }): Promise<void>; raw(args: { body: ReplaceSetMemberRequestInput; headers?: Record<string, string> }): Promise<{ status: 204; body: void; headers: Headers } | { status: 401; body: ProblemDetails; headers: Headers } | { status: 403; body: ProblemDetails; headers: Headers } | { status: 404; body: ProblemDetails; headers: Headers } | { status: 409; body: ProblemDetails; headers: Headers }> };
+    replaceSetMember: { (args: { body: ReplaceSetMemberRequestInput; headers?: Record<string, string> | undefined }): Promise<void>; raw(args: { body: ReplaceSetMemberRequestInput; headers?: Record<string, string> | undefined }): Promise<{ status: 204; body: void; headers: Headers } | { status: 401; body: ProblemDetails; headers: Headers } | { status: 403; body: ProblemDetails; headers: Headers } | { status: 404; body: ProblemDetails; headers: Headers } | { status: 409; body: ProblemDetails; headers: Headers }> };
     /** Remove a member from a set */
-    deleteSetMember: { (args?: { query?: MemberQueryInput; headers?: Record<string, string> }): Promise<void>; raw(args?: { query?: MemberQueryInput; headers?: Record<string, string> }): Promise<{ status: 204; body: void; headers: Headers } | { status: 401; body: ProblemDetails; headers: Headers } | { status: 403; body: ProblemDetails; headers: Headers } | { status: 404; body: ProblemDetails; headers: Headers } | { status: 409; body: ProblemDetails; headers: Headers }> };
+    deleteSetMember: { (args?: { query?: MemberQueryInput | undefined; headers?: Record<string, string> | undefined }): Promise<void>; raw(args?: { query?: MemberQueryInput | undefined; headers?: Record<string, string> | undefined }): Promise<{ status: 204; body: void; headers: Headers } | { status: 401; body: ProblemDetails; headers: Headers } | { status: 403; body: ProblemDetails; headers: Headers } | { status: 404; body: ProblemDetails; headers: Headers } | { status: 409; body: ProblemDetails; headers: Headers }> };
     /** Members of a sorted set key with their scores, by index, highest score first */
-    getZSet: { (args?: { query?: RangeQueryInput; headers?: Record<string, string> }): Promise<ZSetValue>; raw(args?: { query?: RangeQueryInput; headers?: Record<string, string> }): Promise<{ status: 200; body: ZSetValue; headers: Headers } | { status: 401; body: ProblemDetails; headers: Headers } | { status: 404; body: ProblemDetails; headers: Headers } | { status: 409; body: ProblemDetails; headers: Headers }> };
+    getZSet: { (args?: { query?: RangeQueryInput | undefined; headers?: Record<string, string> | undefined }): Promise<ZSetValue>; raw(args?: { query?: RangeQueryInput | undefined; headers?: Record<string, string> | undefined }): Promise<{ status: 200; body: ZSetValue; headers: Headers } | { status: 401; body: ProblemDetails; headers: Headers } | { status: 404; body: ProblemDetails; headers: Headers } | { status: 409; body: ProblemDetails; headers: Headers }> };
     /** Add a member to a sorted set */
-    addZSetMember: { (args: { body: AddZSetMemberRequestInput; headers?: Record<string, string> }): Promise<void>; raw(args: { body: AddZSetMemberRequestInput; headers?: Record<string, string> }): Promise<{ status: 204; body: void; headers: Headers } | { status: 401; body: ProblemDetails; headers: Headers } | { status: 403; body: ProblemDetails; headers: Headers } | { status: 404; body: ProblemDetails; headers: Headers } | { status: 409; body: ProblemDetails; headers: Headers }> };
+    addZSetMember: { (args: { body: AddZSetMemberRequestInput; headers?: Record<string, string> | undefined }): Promise<void>; raw(args: { body: AddZSetMemberRequestInput; headers?: Record<string, string> | undefined }): Promise<{ status: 204; body: void; headers: Headers } | { status: 401; body: ProblemDetails; headers: Headers } | { status: 403; body: ProblemDetails; headers: Headers } | { status: 404; body: ProblemDetails; headers: Headers } | { status: 409; body: ProblemDetails; headers: Headers }> };
     /** Change the score of a member of a sorted set, and optionally the member */
-    updateZSetMember: { (args: { body: UpdateZSetMemberRequestInput; headers?: Record<string, string> }): Promise<void>; raw(args: { body: UpdateZSetMemberRequestInput; headers?: Record<string, string> }): Promise<{ status: 204; body: void; headers: Headers } | { status: 401; body: ProblemDetails; headers: Headers } | { status: 403; body: ProblemDetails; headers: Headers } | { status: 404; body: ProblemDetails; headers: Headers } | { status: 409; body: ProblemDetails; headers: Headers }> };
+    updateZSetMember: { (args: { body: UpdateZSetMemberRequestInput; headers?: Record<string, string> | undefined }): Promise<void>; raw(args: { body: UpdateZSetMemberRequestInput; headers?: Record<string, string> | undefined }): Promise<{ status: 204; body: void; headers: Headers } | { status: 401; body: ProblemDetails; headers: Headers } | { status: 403; body: ProblemDetails; headers: Headers } | { status: 404; body: ProblemDetails; headers: Headers } | { status: 409; body: ProblemDetails; headers: Headers }> };
     /** Remove a member from a sorted set */
-    deleteZSetMember: { (args?: { query?: MemberQueryInput; headers?: Record<string, string> }): Promise<void>; raw(args?: { query?: MemberQueryInput; headers?: Record<string, string> }): Promise<{ status: 204; body: void; headers: Headers } | { status: 401; body: ProblemDetails; headers: Headers } | { status: 403; body: ProblemDetails; headers: Headers } | { status: 404; body: ProblemDetails; headers: Headers } | { status: 409; body: ProblemDetails; headers: Headers }> };
+    deleteZSetMember: { (args?: { query?: MemberQueryInput | undefined; headers?: Record<string, string> | undefined }): Promise<void>; raw(args?: { query?: MemberQueryInput | undefined; headers?: Record<string, string> | undefined }): Promise<{ status: 204; body: void; headers: Headers } | { status: 401; body: ProblemDetails; headers: Headers } | { status: 403; body: ProblemDetails; headers: Headers } | { status: 404; body: ProblemDetails; headers: Headers } | { status: 409; body: ProblemDetails; headers: Headers }> };
     /**
      * Fields of a hash key, a part at a time
      *
      * One HSCAN step: read from cursor "0" and pass the returned cursor until it is "0" again. A field may be returned more than once if the hash changes meanwhile. Values with ui.maxHashFieldSize bytes or more are left out (0: no limit), read them with GET /hashes/fields.
      */
-    getHash: { (args?: { query?: ScanQueryInput; headers?: Record<string, string> }): Promise<HashValue>; raw(args?: { query?: ScanQueryInput; headers?: Record<string, string> }): Promise<{ status: 200; body: HashValue; headers: Headers } | { status: 401; body: ProblemDetails; headers: Headers } | { status: 404; body: ProblemDetails; headers: Headers } | { status: 409; body: ProblemDetails; headers: Headers }> };
+    getHash: { (args?: { query?: ScanQueryInput | undefined; headers?: Record<string, string> | undefined }): Promise<HashValue>; raw(args?: { query?: ScanQueryInput | undefined; headers?: Record<string, string> | undefined }): Promise<{ status: 200; body: HashValue; headers: Headers } | { status: 401; body: ProblemDetails; headers: Headers } | { status: 404; body: ProblemDetails; headers: Headers } | { status: 409; body: ProblemDetails; headers: Headers }> };
     /** One field of a hash with its whole value */
-    getHashField: { (args?: { query?: HashFieldQueryInput; headers?: Record<string, string> }): Promise<HashField>; raw(args?: { query?: HashFieldQueryInput; headers?: Record<string, string> }): Promise<{ status: 200; body: HashField; headers: Headers } | { status: 401; body: ProblemDetails; headers: Headers } | { status: 404; body: ProblemDetails; headers: Headers } | { status: 409; body: ProblemDetails; headers: Headers }> };
+    getHashField: { (args?: { query?: HashFieldQueryInput | undefined; headers?: Record<string, string> | undefined }): Promise<HashField>; raw(args?: { query?: HashFieldQueryInput | undefined; headers?: Record<string, string> | undefined }): Promise<{ status: 200; body: HashField; headers: Headers } | { status: 401; body: ProblemDetails; headers: Headers } | { status: 404; body: ProblemDetails; headers: Headers } | { status: 409; body: ProblemDetails; headers: Headers }> };
     /** Add a field to a hash */
-    addHashField: { (args: { body: AddHashFieldRequestInput; headers?: Record<string, string> }): Promise<void>; raw(args: { body: AddHashFieldRequestInput; headers?: Record<string, string> }): Promise<{ status: 204; body: void; headers: Headers } | { status: 401; body: ProblemDetails; headers: Headers } | { status: 403; body: ProblemDetails; headers: Headers } | { status: 404; body: ProblemDetails; headers: Headers } | { status: 409; body: ProblemDetails; headers: Headers }> };
+    addHashField: { (args: { body: AddHashFieldRequestInput; headers?: Record<string, string> | undefined }): Promise<void>; raw(args: { body: AddHashFieldRequestInput; headers?: Record<string, string> | undefined }): Promise<{ status: 204; body: void; headers: Headers } | { status: 401; body: ProblemDetails; headers: Headers } | { status: 403; body: ProblemDetails; headers: Headers } | { status: 404; body: ProblemDetails; headers: Headers } | { status: 409; body: ProblemDetails; headers: Headers }> };
     /** Change the value of a field of a hash, and optionally its name */
-    updateHashField: { (args: { body: UpdateHashFieldRequestInput; headers?: Record<string, string> }): Promise<void>; raw(args: { body: UpdateHashFieldRequestInput; headers?: Record<string, string> }): Promise<{ status: 204; body: void; headers: Headers } | { status: 401; body: ProblemDetails; headers: Headers } | { status: 403; body: ProblemDetails; headers: Headers } | { status: 404; body: ProblemDetails; headers: Headers } | { status: 409; body: ProblemDetails; headers: Headers }> };
+    updateHashField: { (args: { body: UpdateHashFieldRequestInput; headers?: Record<string, string> | undefined }): Promise<void>; raw(args: { body: UpdateHashFieldRequestInput; headers?: Record<string, string> | undefined }): Promise<{ status: 204; body: void; headers: Headers } | { status: 401; body: ProblemDetails; headers: Headers } | { status: 403; body: ProblemDetails; headers: Headers } | { status: 404; body: ProblemDetails; headers: Headers } | { status: 409; body: ProblemDetails; headers: Headers }> };
     /** Remove a field from a hash */
-    deleteHashField: { (args?: { query?: HashFieldQueryInput; headers?: Record<string, string> }): Promise<void>; raw(args?: { query?: HashFieldQueryInput; headers?: Record<string, string> }): Promise<{ status: 204; body: void; headers: Headers } | { status: 401; body: ProblemDetails; headers: Headers } | { status: 403; body: ProblemDetails; headers: Headers } | { status: 404; body: ProblemDetails; headers: Headers } | { status: 409; body: ProblemDetails; headers: Headers }> };
+    deleteHashField: { (args?: { query?: HashFieldQueryInput | undefined; headers?: Record<string, string> | undefined }): Promise<void>; raw(args?: { query?: HashFieldQueryInput | undefined; headers?: Record<string, string> | undefined }): Promise<{ status: 204; body: void; headers: Headers } | { status: 401; body: ProblemDetails; headers: Headers } | { status: 403; body: ProblemDetails; headers: Headers } | { status: 404; body: ProblemDetails; headers: Headers } | { status: 409; body: ProblemDetails; headers: Headers }> };
     /** Entries of a stream key, oldest first, from an entry id on */
-    getStream: { (args?: { query?: StreamQueryInput; headers?: Record<string, string> }): Promise<StreamValue>; raw(args?: { query?: StreamQueryInput; headers?: Record<string, string> }): Promise<{ status: 200; body: StreamValue; headers: Headers } | { status: 401; body: ProblemDetails; headers: Headers } | { status: 404; body: ProblemDetails; headers: Headers } | { status: 409; body: ProblemDetails; headers: Headers }> };
+    getStream: { (args?: { query?: StreamQueryInput | undefined; headers?: Record<string, string> | undefined }): Promise<StreamValue>; raw(args?: { query?: StreamQueryInput | undefined; headers?: Record<string, string> | undefined }): Promise<{ status: 200; body: StreamValue; headers: Headers } | { status: 401; body: ProblemDetails; headers: Headers } | { status: 404; body: ProblemDetails; headers: Headers } | { status: 409; body: ProblemDetails; headers: Headers }> };
     /** Add an entry to a stream */
-    addStreamEntry: { (args: { body: AddStreamEntryRequestInput; headers?: Record<string, string> }): Promise<{ id: string }>; raw(args: { body: AddStreamEntryRequestInput; headers?: Record<string, string> }): Promise<{ status: 201; body: { id: string }; headers: Headers } | { status: 401; body: ProblemDetails; headers: Headers } | { status: 403; body: ProblemDetails; headers: Headers } | { status: 404; body: ProblemDetails; headers: Headers } | { status: 409; body: ProblemDetails; headers: Headers } | { status: 422; body: ProblemDetails; headers: Headers }> };
+    addStreamEntry: { (args: { body: AddStreamEntryRequestInput; headers?: Record<string, string> | undefined }): Promise<{ id: string }>; raw(args: { body: AddStreamEntryRequestInput; headers?: Record<string, string> | undefined }): Promise<{ status: 201; body: { id: string }; headers: Headers } | { status: 401; body: ProblemDetails; headers: Headers } | { status: 403; body: ProblemDetails; headers: Headers } | { status: 404; body: ProblemDetails; headers: Headers } | { status: 409; body: ProblemDetails; headers: Headers } | { status: 422; body: ProblemDetails; headers: Headers }> };
     /** Remove an entry from a stream */
-    deleteStreamEntry: { (args?: { query?: StreamEntryQueryInput; headers?: Record<string, string> }): Promise<void>; raw(args?: { query?: StreamEntryQueryInput; headers?: Record<string, string> }): Promise<{ status: 204; body: void; headers: Headers } | { status: 401; body: ProblemDetails; headers: Headers } | { status: 403; body: ProblemDetails; headers: Headers } | { status: 404; body: ProblemDetails; headers: Headers } | { status: 409; body: ProblemDetails; headers: Headers }> };
+    deleteStreamEntry: { (args?: { query?: StreamEntryQueryInput | undefined; headers?: Record<string, string> | undefined }): Promise<void>; raw(args?: { query?: StreamEntryQueryInput | undefined; headers?: Record<string, string> | undefined }): Promise<{ status: 204; body: void; headers: Headers } | { status: 401; body: ProblemDetails; headers: Headers } | { status: 403; body: ProblemDetails; headers: Headers } | { status: 404; body: ProblemDetails; headers: Headers } | { status: 409; body: ProblemDetails; headers: Headers }> };
   };
   cli: {
     /**
@@ -1547,7 +1549,7 @@ export interface Client {
      *
      * An error reply of Redis (e.g. an unknown command) is a reply of type "error", not an error of the request. In read-only mode only read commands run. MULTI and MONITOR are not supported. All users share one connection per server: commands changing it (SELECT, SUBSCRIBE, QUIT) or blocking it affect everybody.
      */
-    execCommand: { (args: { body: ExecRequest; headers?: Record<string, string> }): Promise<RedisReply>; raw(args: { body: ExecRequest; headers?: Record<string, string> }): Promise<{ status: 200; body: RedisReply; headers: Headers } | { status: 401; body: ProblemDetails; headers: Headers } | { status: 403; body: ProblemDetails; headers: Headers } | { status: 404; body: ProblemDetails; headers: Headers } | { status: 422; body: ProblemDetails; headers: Headers }> };
+    execCommand: { (args: { body: ExecRequest; headers?: Record<string, string> | undefined }): Promise<RedisReply>; raw(args: { body: ExecRequest; headers?: Record<string, string> | undefined }): Promise<{ status: 200; body: RedisReply; headers: Headers } | { status: 401; body: ProblemDetails; headers: Headers } | { status: 403; body: ProblemDetails; headers: Headers } | { status: 404; body: ProblemDetails; headers: Headers } | { status: 422; body: ProblemDetails; headers: Headers }> };
   };
   importExport: {
     /**
@@ -1555,13 +1557,13 @@ export interface Client {
      *
      * A download: with http auth a browser sends the single use token (queryToken) in the query parameter "token", other clients may send the session token in the header. Keys are read with SCAN, keys changed meanwhile may be missing or in the state of another time.
      */
-    exportKeys: { (args?: { query?: ExportQueryInput; headers?: Record<string, string> }): Promise<Blob>; raw(args?: { query?: ExportQueryInput; headers?: Record<string, string> }): Promise<{ status: 200; body: Blob; headers: Headers } | { status: 401; body: ProblemDetails; headers: Headers } | { status: 404; body: ProblemDetails; headers: Headers } | { status: 422; body: ProblemDetails; headers: Headers }> };
+    exportKeys: { (args?: { query?: ExportQueryInput | undefined; headers?: Record<string, string> | undefined }): Promise<Blob>; raw(args?: { query?: ExportQueryInput | undefined; headers?: Record<string, string> | undefined }): Promise<{ status: 200; body: Blob; headers: Headers } | { status: 401; body: ProblemDetails; headers: Headers } | { status: 404; body: ProblemDetails; headers: Headers } | { status: 422; body: ProblemDetails; headers: Headers }> };
     /**
      * Import a file of Redis commands
      *
      * Runs the commands of a file as written by the export types "redis" and "dump-base64", only commands writing data are allowed. A failed command is counted and reported, the others still run. The file may have at most server.clientMaxBodySize bytes.
      */
-    importKeys: { (args: { body: ImportRequest; headers?: Record<string, string> }): Promise<ImportResult>; raw(args: { body: ImportRequest; headers?: Record<string, string> }): Promise<{ status: 200; body: ImportResult; headers: Headers } | { status: 401; body: ProblemDetails; headers: Headers } | { status: 403; body: ProblemDetails; headers: Headers } | { status: 404; body: ProblemDetails; headers: Headers } | { status: 413; body: ProblemDetails; headers: Headers } | { status: 422; body: ProblemDetails; headers: Headers }> };
+    importKeys: { (args: { body: ImportRequest; headers?: Record<string, string> | undefined }): Promise<ImportResult>; raw(args: { body: ImportRequest; headers?: Record<string, string> | undefined }): Promise<{ status: 200; body: ImportResult; headers: Headers } | { status: 401; body: ProblemDetails; headers: Headers } | { status: 403; body: ProblemDetails; headers: Headers } | { status: 404; body: ProblemDetails; headers: Headers } | { status: 413; body: ProblemDetails; headers: Headers } | { status: 422; body: ProblemDetails; headers: Headers }> };
   };
 }
 
