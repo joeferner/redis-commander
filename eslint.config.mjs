@@ -92,6 +92,14 @@ export default [
     // the React web client runs in the browser
     files: ['packages/client/src/**/*.{ts,tsx}'],
     languageOptions: { globals: { ...globals.browser } },
+    rules: {
+      // data access only through the generated client and its TanStack Query bindings (src/api/*.gen.ts)
+      'no-restricted-globals': [
+        'error',
+        { name: 'fetch', message: 'Use the generated API client hooks (src/api/api.hooks.gen.ts).' },
+        { name: 'XMLHttpRequest', message: 'Use the generated API client hooks (src/api/api.hooks.gen.ts).' },
+      ],
+    },
   },
   { ...reactHooks.configs.flat.recommended, files: ['packages/client/src/**/*.{ts,tsx}'] },
   prettier,

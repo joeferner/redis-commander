@@ -8,6 +8,7 @@ import {
   Delete,
   Get,
   HttpResponse,
+  Paginate,
   Post,
   Query,
   QueryParam,
@@ -34,6 +35,7 @@ export class StreamController {
   @Get('')
   @Summary('Entries of a stream key, oldest first, from an entry id on')
   @Query(StreamQuery)
+  @Paginate({ param: 'start', next: 'next' })
   @Returns(200, StreamValue)
   @ReturnsProblem(404, { description: 'No connection with this id, or no such key' })
   @ReturnsProblem(409, { description: 'The key is not a stream' })
