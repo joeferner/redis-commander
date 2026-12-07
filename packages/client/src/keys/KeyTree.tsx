@@ -36,6 +36,8 @@ export function KeyTree(props: {
   onSelect: (key: SelectedKey) => void;
   /** add, rename, delete, TTL, import (not in read-only mode), export: left out for none */
   onAction?: (action: KeyAction) => void;
+  /** shows the server info (clears the selection): left out for none */
+  onShowServer?: () => void;
   /** entries per request of a level */
   pageSize?: number;
 }) {
@@ -217,7 +219,7 @@ export function KeyTree(props: {
           <Button variant="subtle" size="compact-sm" px={6} color="gray" onClick={() => refresh(() => true)}>
             Refresh
           </Button>
-          {onExport && (
+          {(onExport ?? props.onShowServer) && (
             <Menu position="bottom-end">
               <Menu.Target>
                 <ActionIcon variant="subtle" color="gray" size="sm" aria-label="More actions">
@@ -225,7 +227,8 @@ export function KeyTree(props: {
                 </ActionIcon>
               </Menu.Target>
               <Menu.Dropdown>
-                <Menu.Item onClick={() => onExport({ kind: 'export', prefix: '' })}>Export…</Menu.Item>
+                {props.onShowServer && <Menu.Item onClick={props.onShowServer}>Server info</Menu.Item>}
+                {onExport && <Menu.Item onClick={() => onExport({ kind: 'export', prefix: '' })}>Export…</Menu.Item>}
                 {onAction && <Menu.Item onClick={() => onAction({ kind: 'import' })}>Import…</Menu.Item>}
               </Menu.Dropdown>
             </Menu>

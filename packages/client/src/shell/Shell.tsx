@@ -26,6 +26,7 @@ import { connectionName } from '../connections/connectionName';
 import { RemoveConnectionDialog } from '../connections/RemoveConnectionDialog';
 import { KeyActionDialog, type KeyAction, type KeyActionResult } from '../keys/actions/KeyActionDialog';
 import { nameId, startsWith } from '../keys/keyNames';
+import { ServerInfoView } from '../server/ServerInfoView';
 import { KeyDetails } from '../values/KeyDetails';
 import { KeyTree, type SelectedKey } from '../keys/KeyTree';
 import { ConnectionSelect } from './ConnectionSelect';
@@ -155,6 +156,7 @@ function Layout({ config }: { config: UiConfig }) {
             selected={selectedName}
             onSelect={setSelectedKey}
             onAction={setKeyAction}
+            onShowServer={() => setSelectedKey(null)}
           />
         ) : (
           <Text c="dimmed" size="sm" p="md">
@@ -178,7 +180,7 @@ function Layout({ config }: { config: UiConfig }) {
             <Button onClick={() => setAdding(true)}>Add a connection</Button>
           </Stack>
         )}
-        {connection && !selectedName && <Text c="dimmed">Select a key in the tree to see its value.</Text>}
+        {connection && !selectedName && <ServerInfoView key={connection.id} connection={connection} />}
         {selectedKey && selectedName && (
           // a new view per key: nothing edited of the previous one
           <KeyDetails
