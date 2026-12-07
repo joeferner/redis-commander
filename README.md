@@ -513,8 +513,9 @@ a database that contains keys they did not create. `npm run coverage` runs them 
 [c8](https://github.com/bcoe/c8) and writes a coverage report of the server code to `packages/server/coverage/`
 (open its `index.html`); CI adds it to the summary of the test job.
 
-The end-to-end tests in `e2e/` drive the web UI in Chromium with [Playwright](https://playwright.dev),
-against the same Redis database. Install the browser once with
+The end-to-end tests in `e2e/` drive the web client (`packages/client`, served at `/ui/`) in Chromium with
+[Playwright](https://playwright.dev), against the same Redis database. They find elements by their role and
+accessible name, as a user sees them. Install the browser once with
 `npx playwright install --with-deps chromium`, then run `npm run test:e2e` (in the dev container
 `REDIS_TEST_HOST=172.17.0.1 npm run test:e2e`). Failed tests keep a trace in `test-results/`, open it
 with `npx playwright show-trace <path to trace.zip>`; in CI the report is attached to the workflow run.

@@ -1,4 +1,18 @@
-import { Alert, Button, Checkbox, FileInput, Group, List, Modal, Radio, Stack, Text, TextInput } from '@mantine/core';
+import {
+  Alert,
+  Button,
+  Checkbox,
+  FileInput,
+  Group,
+  List,
+  Modal,
+  Radio,
+  SegmentedControl,
+  Stack,
+  Text,
+  Textarea,
+  TextInput,
+} from '@mantine/core';
 import { useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import type { ExportType, ImportResult } from '../../api/api.gen';
@@ -105,10 +119,15 @@ export function ExportDialog(props: { connectionId: string; prefix: string; onCl
   );
 }
 
-/** Runs the commands of an exported file (types "redis" and "dump-base64") on the connection */
+/**
+ * Runs the commands of an exported file (types "redis" and "dump-base64") on the connection, or commands pasted as
+ * text (sent as a file too)
+ */
 export function ImportDialog(props: { connectionId: string; onDone: () => void; onClose: () => void }) {
   const queryClient = useQueryClient();
+  const [source, setSource] = useState<'file' | 'text'>('file');
   const [file, setFile] = useState<File | null>(null);
+  const [text, setText] = useState('');
   const [clear, setClear] = useState(false);
   const [result, setResult] = useState<ImportResult | null>(null);
   const importKeys = useImportExportImportKeys({
@@ -118,6 +137,8 @@ export function ImportDialog(props: { connectionId: string; onDone: () => void; 
     },
   });
   const close = result ? props.onDone : props.onClose;
+  const upload =
+    source === 'file' ? file : text.trim() === '' ? null : new File([text], 'commands.redis', { type: 'text/plain' });
 
   return (
     <Modal opened onClose={close} title="Import keys" size="lg">
@@ -126,14 +147,36 @@ export function ImportDialog(props: { connectionId: string; onDone: () => void; 
           <ImportReport result={result} />
         ) : (
           <>
-            <FileInput
-              label="File"
-              description='A file of the export formats "Redis commands" or "Redis commands with DUMP"'
-              placeholder="Choose a file"
-              clearable
-              value={file}
-              onChange={setFile}
+            <SegmentedControl
+              aria-label="Import from"
+              value={source}
+              onChange={setSource}
+              data={[
+                { value: 'file', label: 'File' },
+                { value: 'text', label: 'Text' },
+              ]}
             />
+            {source === 'file' ? (
+              <FileInput
+                label="File"
+                description='A file of the export formats "Redis commands" or "Redis commands with DUMP"'
+                placeholder="Choose a file"
+                clearable
+                value={file}
+                onChange={setFile}
+              />
+            ) : (
+              <Textarea
+                label="Commands"
+                description='One command per line, quoted like redis-cli, e.g. SET greeting "hello world"'
+                autosize
+                minRows={6}
+                maxRows={16}
+                styles={{ input: { fontFamily: 'var(--mantine-font-family-monospace)' } }}
+                value={text}
+                onChange={(event) => setText(event.currentTarget.value)}
+              />
+            )}
             <Checkbox
               label="Delete all keys of the database first"
               color="red"
@@ -162,13 +205,13 @@ export function ImportDialog(props: { connectionId: string; onDone: () => void; 
               </Button>
               <Button
                 {...(clear && { color: 'red' })}
-                disabled={file === null}
+                disabled={upload === null}
                 loading={importKeys.isPending}
                 onClick={() =>
-                  file &&
+                  upload &&
                   importKeys.mutate({
                     // form fields are strings; typed unknown in the generated client (covenix#97)
-                    body: { connectionId: props.connectionId, file, clear: clear ? 'true' : 'false' },
+                    body: { connectionId: props.connectionId, file: upload, clear: clear ? 'true' : 'false' },
                   })
                 }
               >

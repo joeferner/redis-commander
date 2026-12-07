@@ -139,6 +139,22 @@ describe('import', () => {
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
   });
 
+  it('sends commands pasted as text', async () => {
+    const user = userEvent.setup();
+    const { fake, imports } = server();
+    renderApp(fake);
+    await user.click(within(await moreMenu(user)).getByRole('menuitem', { name: 'Import…' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Import keys' });
+    await user.click(within(dialog).getByText('Text'));
+    const importButton = within(dialog).getByRole('button', { name: 'Import' });
+    expect(importButton).toHaveProperty('disabled', true);
+    await user.type(within(dialog).getByRole('textbox', { name: 'Commands' }), 'SET a "x y"');
+    await user.click(importButton);
+    expect(await within(dialog).findByText('2 commands ran, 1 failed.')).toBeDefined();
+    expect(imports[0]?.get('clear')).toBe('false');
+    expect(await (imports[0]?.get('file') as File).text()).toBe('SET a "x y"');
+  });
+
   it('is not offered in read-only mode, export is', async () => {
     const user = userEvent.setup();
     renderApp(server({ readOnly: true }).fake);

@@ -36,7 +36,7 @@
     "healthcheck": "npm run healthcheck -w packages/server --",
     "test": "npm test -w packages/shared -w packages/client -w packages/server",
     "coverage": "npm run coverage -w packages/server",
-    "test:e2e": "npm run build:server -w packages/server && playwright test",
+    "test:e2e": "npm run build:server -w packages/server && npm run build -w packages/client && playwright test",
     "lint": "eslint .",
     "format": "prettier --write .",
     "format:check": "prettier --check .",

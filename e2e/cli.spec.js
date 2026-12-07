@@ -1,19 +1,26 @@
-// web CLI at the bottom of the page: run commands, autocomplete commands and key names
+// CLI at the bottom of the page: run commands, complete command and key names, history
 
 import { test, expect, openApp } from './fixtures.js';
 
+/** opens the CLI from its bar at the bottom */
+async function openCli(page) {
+  await page.getByRole('button', { name: /^CLI/ }).click();
+  await expect(input(page)).toBeFocused();
+}
+
+const input = (page) => page.getByRole('textbox', { name: 'Command' });
+const output = (page) => page.getByRole('log', { name: 'CLI output' });
+
+async function run(page, cmd) {
+  await input(page).fill(cmd);
+  await input(page).press('Enter');
+}
+
 test.describe('CLI', () => {
-  const input = (page) => page.locator('#_readline_input');
-  const output = (page) => page.locator('#commandLineOutput');
-
-  async function run(page, cmd) {
-    await input(page).fill(cmd);
-    await input(page).press('Enter');
-  }
-
   test('runs a command and shows the result', async ({ page, redis }) => {
     await redis.set('greeting', 'hello');
     await openApp(page);
+    await openCli(page);
     await run(page, 'GET greeting');
     await expect(output(page)).toContainText('GET greeting');
     await expect(output(page)).toContainText('"hello"');
@@ -21,6 +28,7 @@ test.describe('CLI', () => {
 
   test('runs a write command', async ({ page, redis }) => {
     await openApp(page);
+    await openCli(page);
     await run(page, 'SET written "a b"');
     await expect(output(page)).toContainText('OK');
     expect(await redis.get('written')).toBe('a b');
@@ -29,12 +37,14 @@ test.describe('CLI', () => {
   test('shows Redis errors', async ({ page, redis }) => {
     await redis.set('str', 'v');
     await openApp(page);
+    await openCli(page);
     await run(page, 'LPUSH str x');
     await expect(output(page)).toContainText('WRONGTYPE');
   });
 
   test('autocompletes command names', async ({ page }) => {
     await openApp(page);
+    await openCli(page);
     await input(page).fill('ZAD');
     await input(page).press('Tab');
     await expect(input(page)).toHaveValue('ZADD ');
@@ -45,15 +55,18 @@ test.describe('CLI', () => {
     await redis.set('stream:1', 'v');
     await redis.set('other', 'v');
     await openApp(page);
-    await input(page).fill('GET st');
+    await openCli(page);
+    await input(page).pressSequentially('GET st');
+    const keys = page.getByRole('listbox', { name: 'Keys' });
+    await expect(keys.getByRole('option')).toHaveText(['str', 'stream:1']);
+    await input(page).pressSequentially('re');
     await input(page).press('Tab');
-    const popup = page.locator('#_readline_autocomplete');
-    await expect(popup).toBeVisible();
-    await expect(popup.locator('div')).toHaveText(['str', 'stream:']);
+    await expect(input(page)).toHaveValue('GET stream:1 ');
   });
 
   test('recalls the previous command with arrow up', async ({ page }) => {
     await openApp(page);
+    await openCli(page);
     await run(page, 'PING');
     await expect(output(page)).toContainText('PONG');
     await input(page).press('ArrowUp');

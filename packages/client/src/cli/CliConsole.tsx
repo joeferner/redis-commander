@@ -1,13 +1,23 @@
 import { Alert, Box, Button, Combobox, Group, Text, TextInput, useCombobox } from '@mantine/core';
-import { useQueryClient } from '@tanstack/react-query';
+import { keepPreviousData, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react';
 import type { Connection } from '../api/api.gen';
-import { useCliExecCommand, useServerListCommands } from '../api/api.hooks.gen';
+import { useCliExecCommand, useKeysSearchKeys, useServerListCommands } from '../api/api.hooks.gen';
 import { errorMessage } from '../api/errors';
 import { connectionName } from '../connections/connectionName';
 import { invalidateConnection } from '../keys/keyTreeQueries';
 import classes from './CliConsole.module.css';
-import { commandName, entryName, formatReply, riskOf, suggestions, syntaxOf } from './cli';
+import {
+  commandName,
+  completeKey,
+  entryName,
+  formatReply,
+  keyArgument,
+  keyPrefixPattern,
+  riskOf,
+  suggestions,
+  syntaxOf,
+} from './cli';
 import { useCommandHistory } from './useCommandHistory';
 
 interface Entry {
@@ -22,11 +32,13 @@ interface Entry {
 
 /** Entries kept in the output at most */
 const MAX_ENTRIES = 500;
+/** Key names suggested at most */
+const MAX_KEY_SUGGESTIONS = 20;
 
 /**
  * The CLI: runs command lines on the selected connection like redis-cli and prints the replies. Up and down walk
- * through the history, the command names complete while the first words are typed (tab completes), and the syntax of
- * the command shows below the line. Commands that change or block the connection all users share ask first. The key
+ * through the history, the command names complete while the first words are typed and key names where the syntax of
+ * the command has a key (tab completes), and the syntax of the command shows below the line. Commands that change or block the connection all users share ask first. The key
  * tree and the key details reload after each command.
  */
 export function CliConsole(props: { connection: Connection; active: boolean }) {
@@ -43,7 +55,23 @@ export function CliConsole(props: { connection: Connection; active: boolean }) {
   const inputRef = useRef<HTMLInputElement>(null);
   const outputRef = useRef<HTMLDivElement>(null);
   const combobox = useCombobox({ onDropdownClose: () => combobox.resetSelectedOption() });
-  const options = suggestions(commands, line);
+  // a key name being typed: the keys starting with it (SCAN MATCH), text names only
+  const keyPartial = keyArgument(commands, line);
+  const keySearch = useKeysSearchKeys(
+    { query: { connectionId: connection.id, pattern: keyPrefixPattern(keyPartial ?? ''), limit: MAX_KEY_SUGGESTIONS } },
+    { enabled: keyPartial !== undefined, staleTime: 5000, placeholderData: keepPreviousData },
+  );
+  const keyOptions = useMemo(
+    () =>
+      keyPartial === undefined
+        ? []
+        : (keySearch.data?.keys ?? [])
+            .filter((name) => name.keyEncoding === 'utf8' && name.key.startsWith(keyPartial))
+            .map((name) => name.key)
+            .sort(),
+    [keyPartial, keySearch.data],
+  );
+  const options = keyPartial === undefined ? suggestions(commands, line) : keyOptions;
   const syntax = syntaxOf(commands, line);
   const prompt = connectionName(connection);
 
@@ -87,8 +115,8 @@ export function CliConsole(props: { connection: Connection; active: boolean }) {
     else void execute(command);
   };
 
-  const complete = (entry: string) => {
-    setLine(`${entryName(entry)} `);
+  const complete = (option: string) => {
+    setLine(keyPartial === undefined ? `${entryName(option)} ` : completeKey(line, option));
     combobox.closeDropdown();
     inputRef.current?.focus();
   };
@@ -111,7 +139,14 @@ export function CliConsole(props: { connection: Connection; active: boolean }) {
       if (next !== undefined) setLine(next);
     } else if (event.key === 'Tab' && options.length > 0) {
       event.preventDefault();
-      setLine(`${commonPrefix(options.map(entryName))}${options.length === 1 ? ' ' : ''}`);
+      if (keyPartial === undefined) {
+        setLine(`${commonPrefix(options.map(entryName))}${options.length === 1 ? ' ' : ''}`);
+      } else if (options.length === 1) {
+        setLine(completeKey(line, options[0] ?? ''));
+      } else {
+        setLine(line.replace(/\S+$/, commonPrefix(options)));
+      }
+      combobox.openDropdown();
     } else if (event.key === 'Escape') {
       if (combobox.dropdownOpened) combobox.closeDropdown();
       else setLine('');
@@ -198,7 +233,7 @@ export function CliConsole(props: { connection: Connection; active: boolean }) {
           />
         </Combobox.Target>
         <Combobox.Dropdown hidden={options.length === 0}>
-          <Combobox.Options aria-label="Commands">
+          <Combobox.Options aria-label={keyPartial === undefined ? 'Commands' : 'Keys'}>
             {options.map((option) => (
               <Combobox.Option value={option} key={option} className={classes.option}>
                 {option}

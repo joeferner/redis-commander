@@ -24,6 +24,12 @@ function cliServer() {
   const server: FakeServer = (request) => {
     const route = `${request.method} ${request.path}`;
     if (route === 'GET /api/v3/commands') return json(['GET key', 'GETSET key value', 'PING', 'SELECT index']);
+    if (route === 'GET /api/v3/keys/search') {
+      // SCAN MATCH "st*": the keys of the database starting with "st"
+      const prefix = (request.query.get('pattern') ?? '').replace(/\*$/, '');
+      const keys = ['str', 'stream:1', 'other', 'st ring'].filter((key) => key.startsWith(prefix));
+      return json({ keys: keys.map((key) => ({ key, keyEncoding: 'utf8' })), truncated: false });
+    }
     if (route === 'POST /api/v3/exec') {
       const { command } = request.body as ExecRequest;
       lines.push(command);
@@ -103,6 +109,29 @@ describe('CliConsole', () => {
     await user.type(input, 'pi');
     await user.click(await screen.findByRole('option', { name: 'PING' }));
     expect(input).toHaveProperty('value', 'PING ');
+  });
+
+  it('suggests and completes key names where the command has a key', async () => {
+    const user = userEvent.setup();
+    const { input } = renderCli();
+    await user.type(input, 'GET st');
+    const list = await screen.findByRole('listbox', { name: 'Keys' });
+    expect(
+      within(list)
+        .getAllByRole('option')
+        .map((option) => option.textContent),
+    ).toEqual(['st ring', 'str', 'stream:1']);
+    await user.type(input, 'r');
+    await user.keyboard('{Tab}');
+    expect(input).toHaveProperty('value', 'GET str');
+    await user.type(input, 'e');
+    await user.keyboard('{Tab}');
+    expect(input).toHaveProperty('value', 'GET stream:1 ');
+
+    await user.clear(input);
+    await user.type(input, 'GET st');
+    await user.click(await screen.findByRole('option', { name: 'st ring' }));
+    expect(input).toHaveProperty('value', 'GET "st ring" ');
   });
 
   it('asks before a command that changes the shared connection', async () => {

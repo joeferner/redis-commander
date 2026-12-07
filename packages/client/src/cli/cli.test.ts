@@ -1,5 +1,15 @@
 import { describe, expect, it } from 'vitest';
-import { commandName, entryName, formatReply, riskOf, suggestions, syntaxOf } from './cli';
+import {
+  commandName,
+  completeKey,
+  entryName,
+  formatReply,
+  keyArgument,
+  keyPrefixPattern,
+  riskOf,
+  suggestions,
+  syntaxOf,
+} from './cli';
 
 const COMMANDS = [
   'GET key',
@@ -71,5 +81,32 @@ describe('commands', () => {
     expect(riskOf('XREAD COUNT 1 STREAMS s 0')).toBeUndefined();
     expect(riskOf('flushdb')).toBe('deletes all keys of the database');
     expect(riskOf('GET a')).toBeUndefined();
+  });
+});
+
+describe('key names', () => {
+  const commands = ['GET key', 'DEL key [key ...]', 'HGET key field', 'MEMORY USAGE key [SAMPLES count]', 'PING'];
+
+  it('completes the words where the syntax has a key', () => {
+    expect(keyArgument(commands, 'GET us')).toBe('us');
+    expect(keyArgument(commands, 'get us')).toBe('us');
+    expect(keyArgument(commands, 'DEL a b')).toBe('b');
+    expect(keyArgument(commands, 'MEMORY USAGE us')).toBe('us');
+    expect(keyArgument(commands, 'HGET h f')).toBeUndefined();
+    expect(keyArgument(commands, 'GET us ')).toBeUndefined();
+    expect(keyArgument(commands, 'GET "us')).toBeUndefined();
+    expect(keyArgument(commands, 'GE')).toBeUndefined();
+    expect(keyArgument(commands, 'PING x')).toBeUndefined();
+  });
+
+  it('searches the keys starting with the word, glob characters escaped', () => {
+    expect(keyPrefixPattern('user:')).toBe('user:*');
+    expect(keyPrefixPattern('a*b?[c]\\')).toBe('a\\*b\\?\\[c\\]\\\\*');
+  });
+
+  it('puts the key in place of the last word, quoted if needed', () => {
+    expect(completeKey('GET us', 'user:1')).toBe('GET user:1 ');
+    expect(completeKey('DEL a b', 'my key')).toBe('DEL a "my key" ');
+    expect(completeKey('GET q', 'say "hi"')).toBe('GET "say \\"hi\\"" ');
   });
 });
