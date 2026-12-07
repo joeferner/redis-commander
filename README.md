@@ -117,10 +117,10 @@ A new REST API (v3) is being built with [covenix](https://github.com/joeferner/c
 legacy `/apiv1` and `/apiv2` routes. Its OpenAPI document is served at `/api/v3/openapi.json` and the API
 docs at `/api/docs` (both below `server.urlPrefix` if set). Endpoints so far: the sign-in (`/api/v3/auth`),
 the connections (`/api/v3/connections`), the UI settings (`/api/v3/config`), the server info
-(`/api/v3/servers`) and the CLI commands (`/api/v3/commands`). With http auth configured,
-sign in with `POST /api/v3/auth/signin` and send the returned `bearerToken` as `Authorization: Bearer <token>`
-(or in the header set by `server.httpAuthHeaderName`); it is valid for 60 seconds, renew it with
-`POST /api/v3/auth/token`.
+(`/api/v3/servers`), the CLI commands (`/api/v3/commands`) and the keys (`/api/v3/keys`). With http auth
+configured, sign in with `POST /api/v3/auth/signin` and send the returned `bearerToken` as
+`Authorization: Bearer <token>` (or in the header set by `server.httpAuthHeaderName`); it is valid for 60
+seconds, renew it with `POST /api/v3/auth/token`.
 
 ## Configuration
 
