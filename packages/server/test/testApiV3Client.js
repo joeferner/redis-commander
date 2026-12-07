@@ -1,28 +1,10 @@
 // The generated client of the API v3 (packages/client/src/api/api.gen.ts, npm run generate:client) against the app:
 // it is committed, these tests show it works with the API (paths, query and body encoding, validation, errors)
 
-import { mkdir, readFile, writeFile } from 'node:fs/promises';
-import { transform } from 'esbuild';
 import { describe, it, beforeAll, afterAll, beforeEach, expect } from 'vitest';
 import { startApp } from './helpers/app.js';
 import { getTestRedis, flushTestDb, closeTestRedis, redisTestConfig } from './helpers/redis.js';
-
-/** the generated client as JavaScript
- *  TODO: import the .ts file (type stripping of node) once it has no parameter properties:
- *  https://github.com/joeferner/covenix/issues/84
- */
-async function importClient() {
-  const source = await readFile(new URL('../../client/src/api/api.gen.ts', import.meta.url), 'utf8');
-  const { code } = await transform(source, { loader: 'ts', format: 'esm', target: 'es2022' });
-  // in the workspace: imports (zod) resolve from its node_modules; not below build/ (in the npm package)
-  const dir = new URL('./.generated/', import.meta.url);
-  await mkdir(dir, { recursive: true });
-  const file = new URL('api.gen.js', dir);
-  await writeFile(file, code);
-  return import(file.href);
-}
-
-const { CovenixClientError, createClient } = await importClient();
+import { CovenixClientError, createClient } from '../../client/src/api/api.gen.ts';
 
 const connectionId = `R:${redisTestConfig.host}:${redisTestConfig.port}:${redisTestConfig.db}`;
 

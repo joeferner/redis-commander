@@ -9,9 +9,9 @@
     "noEmit": true,
     "declaration": false,
     "declarationMap": false,
-    "sourceMap": false
-    // TODO: "exactOptionalPropertyTypes": true once the generated client compiles with it:
-    // https://github.com/joeferner/covenix/issues/83
+    "sourceMap": false,
+    "exactOptionalPropertyTypes": true,
+    "erasableSyntaxOnly": true
   },
   "include": ["src"]
 }
