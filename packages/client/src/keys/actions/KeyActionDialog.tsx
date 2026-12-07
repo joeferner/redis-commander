@@ -26,6 +26,7 @@ import { formatTtl } from '../../values/format';
 import { invalidateKey, removeKey } from '../../values/keyQueries';
 import { displayName } from '../keyNames';
 import { invalidateKeyTree } from '../keyTreeQueries';
+import { ExportDialog, ImportDialog } from './ImportExportDialogs';
 import { EMPTY_NEW_KEY, KEY_TYPES, parseTtl, toNewKeyValue, validateNewKey, type NewKeyForm } from './newKey';
 
 /** An action on the keys of a connection, from the key tree or the key details */
@@ -36,7 +37,10 @@ export type KeyAction =
   /** ttl: the current time to live in seconds, -1 for none, undefined if not known */
   | { kind: 'ttl'; name: KeyName; ttl?: number | undefined }
   | { kind: 'delete'; name: KeyName }
-  | { kind: 'deletePrefix'; prefix: KeyName };
+  | { kind: 'deletePrefix'; prefix: KeyName }
+  /** prefix: of the keys to export, empty for all */
+  | { kind: 'export'; prefix: string }
+  | { kind: 'import' };
 
 /** What changed, for the selection of the shell */
 export type KeyActionResult =
@@ -64,6 +68,10 @@ export function KeyActionDialog(props: {
       return <DeleteKeyDialog {...props} name={action.name} />;
     case 'deletePrefix':
       return <DeletePrefixDialog {...props} prefix={action.prefix} />;
+    case 'export':
+      return <ExportDialog connectionId={props.connectionId} prefix={action.prefix} onClose={props.onClose} />;
+    case 'import':
+      return <ImportDialog {...props} onDone={() => props.onDone({ kind: 'changed' })} />;
   }
 }
 

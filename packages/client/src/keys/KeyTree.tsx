@@ -1,4 +1,4 @@
-import { Box, Button, Group, Loader, Menu, Text, UnstyledButton } from '@mantine/core';
+import { ActionIcon, Box, Button, Group, Loader, Menu, Text, UnstyledButton } from '@mantine/core';
 import { useQueryClient } from '@tanstack/react-query';
 import { useVirtualizer } from '@tanstack/react-virtual';
 import { useEffect, useId, useRef, useState, type KeyboardEvent, type MouseEvent } from 'react';
@@ -34,13 +34,15 @@ export function KeyTree(props: {
   connection: Connection;
   selected: KeyName | null;
   onSelect: (key: SelectedKey) => void;
-  /** add, rename, delete, TTL: left out (or read-only mode) for none */
+  /** add, rename, delete, TTL, import (not in read-only mode), export: left out for none */
   onAction?: (action: KeyAction) => void;
   /** entries per request of a level */
   pageSize?: number;
 }) {
   const { connection } = props;
   const readOnly = useReadOnly();
+  // export only reads: also in read-only mode
+  const onExport = props.onAction;
   const onAction = readOnly ? undefined : props.onAction;
   const queryClient = useQueryClient();
   const domId = useId();
@@ -197,7 +199,7 @@ export function KeyTree(props: {
 
   return (
     <Box className={classes.root}>
-      <Group justify="space-between" px="md" py="xs" wrap="nowrap">
+      <Group justify="space-between" pl="md" pr="xs" py="xs" gap="xs" wrap="nowrap">
         <Text fw={600} style={{ whiteSpace: 'nowrap' }}>
           Keys{' '}
           {rootTotal !== undefined && (
@@ -206,15 +208,28 @@ export function KeyTree(props: {
             </Text>
           )}
         </Text>
-        <Group gap={4} wrap="nowrap">
+        <Group gap={0} wrap="nowrap">
           {onAction && (
-            <Button variant="subtle" size="compact-sm" onClick={() => onAction({ kind: 'add', prefix: '' })}>
+            <Button variant="subtle" size="compact-sm" px={6} onClick={() => onAction({ kind: 'add', prefix: '' })}>
               Add key
             </Button>
           )}
-          <Button variant="subtle" size="compact-sm" color="gray" onClick={() => refresh(() => true)}>
+          <Button variant="subtle" size="compact-sm" px={6} color="gray" onClick={() => refresh(() => true)}>
             Refresh
           </Button>
+          {onExport && (
+            <Menu position="bottom-end">
+              <Menu.Target>
+                <ActionIcon variant="subtle" color="gray" size="sm" aria-label="More actions">
+                  ⋯
+                </ActionIcon>
+              </Menu.Target>
+              <Menu.Dropdown>
+                <Menu.Item onClick={() => onExport({ kind: 'export', prefix: '' })}>Export…</Menu.Item>
+                {onAction && <Menu.Item onClick={() => onAction({ kind: 'import' })}>Import…</Menu.Item>}
+              </Menu.Dropdown>
+            </Menu>
+          )}
         </Group>
       </Group>
       {rootTotal === 0 && (
@@ -292,8 +307,15 @@ export function KeyTree(props: {
               >
                 {menu.row.kind === 'folder' ? 'Copy prefix' : 'Copy name'}
               </Menu.Item>
+              {onExport && menu.row.kind === 'folder' && (
+                <Menu.Item
+                  disabled={menu.row.name.keyEncoding !== 'utf8'}
+                  onClick={() => onExport({ kind: 'export', prefix: menu.row.name.key })}
+                >
+                  Export folder…
+                </Menu.Item>
+              )}
               {onAction && <RowActions row={menu.row} onAction={onAction} />}
-              {/* TODO: export (Phase 5 item "Import/export dialogs") */}
             </>
           )}
         </Menu.Dropdown>

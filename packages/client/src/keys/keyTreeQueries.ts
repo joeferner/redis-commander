@@ -21,3 +21,13 @@ export function isTreeQuery(query: Query, connectionId: string, levels: (id: str
 export function invalidateKeyTree(queryClient: QueryClient, connectionId: string): Promise<void> {
   return queryClient.invalidateQueries({ predicate: (query) => isTreeQuery(query, connectionId, () => true) });
 }
+
+/** Reloads everything read of a connection (key tree, key details), e.g. after a command or an import changed keys */
+export function invalidateConnection(queryClient: QueryClient, connectionId: string): Promise<void> {
+  return queryClient.invalidateQueries({
+    predicate: (query) => {
+      const args = query.queryKey[2] as { query?: { connectionId?: unknown } } | undefined;
+      return args?.query?.connectionId === connectionId;
+    },
+  });
+}
