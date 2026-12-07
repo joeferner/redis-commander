@@ -11,6 +11,7 @@ import { securitySchemes, type ApiAuthOptions } from './security.js';
 import { AuthController } from './controllers/auth.js';
 import { ConfigController } from './controllers/config.js';
 import { ConnectionsController } from './controllers/connections.js';
+import { ExecController } from './controllers/exec.js';
 import { ServerController } from './controllers/server.js';
 import { HashController } from './controllers/hash.js';
 import { KeysController } from './controllers/keys.js';
@@ -50,7 +51,8 @@ export function createApi(version: string, urlPrefix: string, auth: ApiAuthOptio
       .register(new SetController())
       .register(new ZSetController())
       .register(new HashController())
-      .register(new StreamController()),
+      .register(new StreamController())
+      .register(new ExecController()),
   );
   return api;
 }
