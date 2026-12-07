@@ -23,6 +23,8 @@ import { ApiErrorAlert } from '../components/ApiErrorAlert';
 import { AddConnectionDialog } from '../connections/AddConnectionDialog';
 import { connectionName } from '../connections/connectionName';
 import { RemoveConnectionDialog } from '../connections/RemoveConnectionDialog';
+import { displayName } from '../keys/keyNames';
+import { KeyTree, type SelectedKey } from '../keys/KeyTree';
 import { ConnectionSelect } from './ConnectionSelect';
 import classes from './Shell.module.css';
 import { UiConfigContext } from './UiConfigContext';
@@ -71,6 +73,9 @@ function Layout({ config }: { config: UiConfig }) {
   const [selectedId, setSelectedId] = useState<string | null>(null);
   // the first connection until the user picks one, and again if the picked one is removed
   const connection = connections.data?.find((item) => item.id === selectedId) ?? connections.data?.[0];
+  const [selectedKey, setSelectedKey] = useState<SelectedKey | null>(null);
+  // the selected key of another connection is not shown
+  const selectedName = selectedKey && selectedKey.connectionId === connection?.id ? selectedKey.name : null;
   const [adding, setAdding] = useState(false);
   const [removing, setRemoving] = useState<Connection | null>(null);
   const [cliOpen, setCliOpen] = useState(config.cliOpen);
@@ -137,14 +142,15 @@ function Layout({ config }: { config: UiConfig }) {
         </Group>
       </AppShell.Header>
 
-      <AppShell.Navbar p="md" aria-label="Keys">
-        <Text fw={600} mb="xs">
-          Keys
-        </Text>
-        {/* TODO: key tree (Phase 5 item "Key tree") */}
-        <Text c="dimmed" size="sm">
-          {connection ? `The keys of ${connectionName(connection)}.` : 'No connection selected.'}
-        </Text>
+      <AppShell.Navbar aria-label="Keys">
+        {connection ? (
+          // a new tree per connection: nothing expanded or selected of the previous one
+          <KeyTree key={connection.id} connection={connection} selected={selectedName} onSelect={setSelectedKey} />
+        ) : (
+          <Text c="dimmed" size="sm" p="md">
+            No connection selected.
+          </Text>
+        )}
         <Box className={classes.handleX} {...sidebarHandle} />
       </AppShell.Navbar>
 
@@ -162,8 +168,20 @@ function Layout({ config }: { config: UiConfig }) {
             <Button onClick={() => setAdding(true)}>Add a connection</Button>
           </Stack>
         )}
-        {/* TODO: details of the selected key (Phase 5 item "Value views and editors per type") */}
-        {connection && <Text c="dimmed">Select a key in the tree to see its value.</Text>}
+        {/* TODO: the value of the selected key (Phase 5 item "Value views and editors per type") */}
+        {connection && !selectedName && <Text c="dimmed">Select a key in the tree to see its value.</Text>}
+        {selectedKey && selectedName && (
+          <Stack gap={4}>
+            <Title order={2} size="h4" ff="monospace" style={{ wordBreak: 'break-all' }}>
+              {displayName(selectedName)}
+            </Title>
+            <Text c="dimmed" size="sm">
+              {selectedKey.node.type}
+              {selectedKey.node.size !== undefined &&
+                ` · ${selectedKey.node.size.toLocaleString()} ${selectedKey.node.size === 1 ? 'element' : 'elements'}`}
+            </Text>
+          </Stack>
+        )}
       </AppShell.Main>
 
       <AppShell.Footer component="section" aria-label="CLI">

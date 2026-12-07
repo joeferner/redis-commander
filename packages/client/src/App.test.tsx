@@ -59,7 +59,7 @@ describe('App', () => {
   it('shows the shell without http auth, with the first connection selected', async () => {
     renderApp(server({ signInRequired: false }));
     expect(await findConnectionSelect()).toHaveProperty('value', 'cache');
-    expect(screen.getByText('The keys of cache.')).toBeDefined();
+    expect(await screen.findByRole('tree', { name: 'Keys of cache' })).toBeDefined();
     expect(screen.queryByText('Read-only')).toBeNull();
     expect(screen.queryByRole('button', { name: 'Sign out' })).toBeNull();
   });

@@ -3,6 +3,7 @@
 import { MantineProvider } from '@mantine/core';
 import { QueryClientProvider } from '@tanstack/react-query';
 import { cleanup, render } from '@testing-library/react';
+import type { ReactNode } from 'react';
 import { afterEach } from 'vitest';
 import { App } from '../App';
 import { CovenixClientProvider } from '../api/api.hooks.gen';
@@ -32,6 +33,8 @@ if (!('fonts' in document)) {
     value: { addEventListener: () => undefined, removeEventListener: () => undefined },
   });
 }
+// jsdom has no layout: elements are 600 pixels high for the virtual lists (TanStack Virtual reads clientHeight)
+Object.defineProperty(HTMLElement.prototype, 'clientHeight', { configurable: true, get: () => 600 });
 globalThis.ResizeObserver ??= class {
   observe() {}
   unobserve() {}
@@ -43,6 +46,7 @@ afterEach(cleanup);
 export interface FakeRequest {
   method: string;
   path: string;
+  query: URLSearchParams;
   headers: Headers;
   body: unknown;
 }
@@ -60,6 +64,11 @@ export function problem(status: number, title: string) {
 
 /** Renders the App against the fake server; returns the requests it made and its session store */
 export function renderApp(server: FakeServer, store = new SessionStore(undefined)) {
+  return renderWithServer(<App store={store} />, server, store);
+}
+
+/** Renders a part of the app with the providers of the app against the fake server */
+export function renderWithServer(ui: ReactNode, server: FakeServer, store = new SessionStore(undefined)) {
   const requests: FakeRequest[] = [];
   // the generated client calls fetch with the url as a string
   const fakeFetch = (input: RequestInfo | URL, init?: RequestInit): Promise<Response> => {
@@ -67,6 +76,7 @@ export function renderApp(server: FakeServer, store = new SessionStore(undefined
     const request: FakeRequest = {
       method: init?.method ?? 'GET',
       path: url.pathname,
+      query: url.searchParams,
       headers: new Headers(init?.headers),
       body: typeof init?.body === 'string' ? JSON.parse(init.body) : undefined,
     };
@@ -88,9 +98,7 @@ export function renderApp(server: FakeServer, store = new SessionStore(undefined
   const result = render(
     <MantineProvider theme={theme}>
       <QueryClientProvider client={queryClient}>
-        <CovenixClientProvider client={createApiClient(store, fakeFetch)}>
-          <App store={store} />
-        </CovenixClientProvider>
+        <CovenixClientProvider client={createApiClient(store, fakeFetch)}>{ui}</CovenixClientProvider>
       </QueryClientProvider>
     </MantineProvider>,
   );
