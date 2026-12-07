@@ -16,14 +16,15 @@ import {
   useMantineColorScheme,
 } from '@mantine/core';
 import { useState } from 'react';
-import type { Connection, UiConfig } from '../api/api.gen';
+import type { Connection, KeyName, UiConfig } from '../api/api.gen';
 import { useConfigGetUiConfig, useConnectionsListConnections } from '../api/api.hooks.gen';
 import { useAuth } from '../auth/AuthContext';
 import { ApiErrorAlert } from '../components/ApiErrorAlert';
 import { AddConnectionDialog } from '../connections/AddConnectionDialog';
 import { connectionName } from '../connections/connectionName';
 import { RemoveConnectionDialog } from '../connections/RemoveConnectionDialog';
-import { nameId } from '../keys/keyNames';
+import { KeyActionDialog, type KeyAction, type KeyActionResult } from '../keys/actions/KeyActionDialog';
+import { nameId, startsWith } from '../keys/keyNames';
 import { KeyDetails } from '../values/KeyDetails';
 import { KeyTree, type SelectedKey } from '../keys/KeyTree';
 import { ConnectionSelect } from './ConnectionSelect';
@@ -77,6 +78,7 @@ function Layout({ config }: { config: UiConfig }) {
   const [selectedKey, setSelectedKey] = useState<SelectedKey | null>(null);
   // the selected key of another connection is not shown
   const selectedName = selectedKey && selectedKey.connectionId === connection?.id ? selectedKey.name : null;
+  const [keyAction, setKeyAction] = useState<KeyAction | null>(null);
   const [adding, setAdding] = useState(false);
   const [removing, setRemoving] = useState<Connection | null>(null);
   const [cliOpen, setCliOpen] = useState(config.cliOpen);
@@ -146,7 +148,13 @@ function Layout({ config }: { config: UiConfig }) {
       <AppShell.Navbar aria-label="Keys">
         {connection ? (
           // a new tree per connection: nothing expanded or selected of the previous one
-          <KeyTree key={connection.id} connection={connection} selected={selectedName} onSelect={setSelectedKey} />
+          <KeyTree
+            key={connection.id}
+            connection={connection}
+            selected={selectedName}
+            onSelect={setSelectedKey}
+            onAction={setKeyAction}
+          />
         ) : (
           <Text c="dimmed" size="sm" p="md">
             No connection selected.
@@ -172,7 +180,12 @@ function Layout({ config }: { config: UiConfig }) {
         {connection && !selectedName && <Text c="dimmed">Select a key in the tree to see its value.</Text>}
         {selectedKey && selectedName && (
           // a new view per key: nothing edited of the previous one
-          <KeyDetails key={nameId(selectedName)} connectionId={selectedKey.connectionId} name={selectedName} />
+          <KeyDetails
+            key={nameId(selectedName)}
+            connectionId={selectedKey.connectionId}
+            name={selectedName}
+            onAction={setKeyAction}
+          />
         )}
       </AppShell.Main>
 
@@ -206,8 +219,39 @@ function Layout({ config }: { config: UiConfig }) {
         onAdded={(added) => setSelectedId(added.id)}
       />
       <RemoveConnectionDialog connection={removing} onClose={() => setRemoving(null)} />
+      {connection && keyAction && (
+        <KeyActionDialog
+          key={connection.id}
+          connectionId={connection.id}
+          action={keyAction}
+          onClose={() => setKeyAction(null)}
+          onDone={(result) => {
+            setKeyAction(null);
+            const next = selectionAfter(result, selectedName);
+            if (next !== undefined) setSelectedKey(next && { connectionId: connection.id, name: next });
+          }}
+        />
+      )}
     </AppShell>
   );
+}
+
+/** The key to select after a key action: undefined keeps the selection, null clears it */
+function selectionAfter(result: KeyActionResult, selected: KeyName | null): KeyName | null | undefined {
+  const isSelected = (name: KeyName) =>
+    selected !== null && name.key === selected.key && name.keyEncoding === selected.keyEncoding;
+  switch (result.kind) {
+    case 'created':
+      return result.name;
+    case 'renamed':
+      return isSelected(result.from) ? result.to : undefined;
+    case 'deleted':
+      return isSelected(result.name) ? null : undefined;
+    case 'deletedPrefix':
+      return selected && startsWith(selected, result.prefix) ? null : undefined;
+    case 'changed':
+      return undefined;
+  }
 }
 
 function ColorSchemeToggle() {

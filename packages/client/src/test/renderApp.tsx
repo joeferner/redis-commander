@@ -33,6 +33,10 @@ if (!('fonts' in document)) {
     value: { addEventListener: () => undefined, removeEventListener: () => undefined },
   });
 }
+// the options of a Select scroll into view when the keyboard moves; jsdom has no scrolling
+if (!('scrollIntoView' in Element.prototype)) {
+  Object.defineProperty(Element.prototype, 'scrollIntoView', { configurable: true, value: () => undefined });
+}
 // jsdom has no layout: elements are 600 pixels high for the virtual lists (TanStack Virtual reads clientHeight)
 Object.defineProperty(HTMLElement.prototype, 'clientHeight', { configurable: true, get: () => 600 });
 globalThis.ResizeObserver ??= class {

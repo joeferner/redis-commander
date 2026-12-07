@@ -22,3 +22,6 @@ export function elementId(text: string, encoding: Encoding): string {
 
 /** A score of a sorted set as Redis takes it: a number, or inf / -inf */
 export const SCORE_PATTERN = /^(?:[+-]?inf|[+-]?(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?)$/;
+
+/** An entry id XADD takes: "*" (Redis makes one), a time ("5"), a time and a sequence ("5-1") or "5-*" */
+export const STREAM_ID_PATTERN = /^(?:\*|\d+(?:-(?:\d+|\*))?)$/;

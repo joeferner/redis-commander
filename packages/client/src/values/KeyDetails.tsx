@@ -3,7 +3,9 @@ import { useQueryClient } from '@tanstack/react-query';
 import type { KeyName, KeyRef } from '../api/api.gen';
 import { useKeysGetKeyInfo } from '../api/api.hooks.gen';
 import { errorMessage, hasStatus } from '../api/errors';
+import type { KeyAction } from '../keys/actions/KeyActionDialog';
 import { displayName } from '../keys/keyNames';
+import { useReadOnly } from '../shell/UiConfigContext';
 import { formatTtl } from './format';
 import { invalidateKey } from './keyQueries';
 import { HashValueView } from './collection/HashValueView';
@@ -14,9 +16,16 @@ import { ZSetValueView } from './collection/ZSetValueView';
 import { ReJsonValueView } from './ReJsonValueView';
 import { StringValueView } from './StringValueView';
 
-/** The selected key: its name, type, time to live and size, and the view of its value */
-export function KeyDetails(props: { connectionId: string; name: KeyName }) {
+/** The selected key: its name, type, time to live and size, actions on it, and the view of its value */
+export function KeyDetails(props: {
+  connectionId: string;
+  name: KeyName;
+  /** rename, delete, TTL: left out (or read-only mode) for none */
+  onAction?: (action: KeyAction) => void;
+}) {
   const queryClient = useQueryClient();
+  const readOnly = useReadOnly();
+  const onAction = readOnly ? undefined : props.onAction;
   const keyRef: KeyRef = { connectionId: props.connectionId, key: props.name.key, keyEncoding: props.name.keyEncoding };
   const info = useKeysGetKeyInfo({ query: keyRef }, { refetchOnWindowFocus: false });
 
@@ -26,9 +35,44 @@ export function KeyDetails(props: { connectionId: string; name: KeyName }) {
         <Title order={2} size="h4" ff="monospace" style={{ wordBreak: 'break-all' }}>
           {displayName(props.name)}
         </Title>
-        <Button variant="subtle" size="compact-sm" color="gray" onClick={() => void invalidateKey(queryClient, keyRef)}>
-          Refresh
-        </Button>
+        <Group gap={4} wrap="nowrap">
+          {onAction && info.data && (
+            <>
+              <Button
+                variant="subtle"
+                size="compact-sm"
+                color="gray"
+                onClick={() => onAction({ kind: 'ttl', name: props.name, ttl: info.data.ttl })}
+              >
+                TTL…
+              </Button>
+              <Button
+                variant="subtle"
+                size="compact-sm"
+                color="gray"
+                onClick={() => onAction({ kind: 'rename', name: props.name })}
+              >
+                Rename…
+              </Button>
+              <Button
+                variant="subtle"
+                size="compact-sm"
+                color="red"
+                onClick={() => onAction({ kind: 'delete', name: props.name })}
+              >
+                Delete…
+              </Button>
+            </>
+          )}
+          <Button
+            variant="subtle"
+            size="compact-sm"
+            color="gray"
+            onClick={() => void invalidateKey(queryClient, keyRef)}
+          >
+            Refresh
+          </Button>
+        </Group>
       </Group>
       {info.isPending && <Text c="dimmed">Loading…</Text>}
       {info.isError && (
