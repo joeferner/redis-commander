@@ -1,0 +1,61 @@
+import { Alert, Badge, Button, Group, Stack, Text, Title } from '@mantine/core';
+import { useQueryClient } from '@tanstack/react-query';
+import type { KeyName, KeyRef } from '../api/api.gen';
+import { useKeysGetKeyInfo } from '../api/api.hooks.gen';
+import { errorMessage, hasStatus } from '../api/errors';
+import { displayName } from '../keys/keyNames';
+import { formatTtl } from './format';
+import { invalidateKey } from './keyQueries';
+import { StringValueView } from './StringValueView';
+
+/** The selected key: its name, type, time to live and size, and the view of its value */
+export function KeyDetails(props: { connectionId: string; name: KeyName }) {
+  const queryClient = useQueryClient();
+  const keyRef: KeyRef = { connectionId: props.connectionId, key: props.name.key, keyEncoding: props.name.keyEncoding };
+  const info = useKeysGetKeyInfo({ query: keyRef }, { refetchOnWindowFocus: false });
+
+  return (
+    <Stack gap="sm">
+      <Group justify="space-between" align="flex-start" wrap="nowrap">
+        <Title order={2} size="h4" ff="monospace" style={{ wordBreak: 'break-all' }}>
+          {displayName(props.name)}
+        </Title>
+        <Button variant="subtle" size="compact-sm" color="gray" onClick={() => void invalidateKey(queryClient, keyRef)}>
+          Refresh
+        </Button>
+      </Group>
+      {info.isPending && <Text c="dimmed">Loading…</Text>}
+      {info.isError && (
+        <Alert
+          color="red"
+          title={hasStatus(info.error, 404) ? 'The key does not exist' : 'The key could not be loaded'}
+        >
+          {hasStatus(info.error, 404)
+            ? 'It may have expired or been deleted. Refresh the key tree.'
+            : errorMessage(info.error)}
+        </Alert>
+      )}
+      {info.data && (
+        <>
+          <Group gap="xs">
+            <Badge variant="light">{info.data.type}</Badge>
+            <Text size="sm" c="dimmed">
+              TTL {formatTtl(info.data.ttl)}
+            </Text>
+            {info.data.size !== undefined && (
+              <Text size="sm" c="dimmed">
+                · {info.data.size.toLocaleString()} {info.data.size === 1 ? 'element' : 'elements'}
+              </Text>
+            )}
+          </Group>
+          {info.data.type === 'string' ? (
+            <StringValueView keyRef={keyRef} />
+          ) : (
+            // TODO: the other types (Phase 5 items "Lists, sets, sorted sets", "Hashes, streams", "ReJSON")
+            <Text c="dimmed">The values of type {info.data.type} cannot be shown yet.</Text>
+          )}
+        </>
+      )}
+    </Stack>
+  );
+}

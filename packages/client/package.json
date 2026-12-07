@@ -13,6 +13,7 @@
   },
   "dependencies": {
     "@codemirror/lang-json": "^6.0.2",
+    "@codemirror/view": "^6.44.2",
     "@mantine/core": "^9.9.0",
     "@mantine/form": "^9.9.0",
     "@mantine/hooks": "^9.9.0",

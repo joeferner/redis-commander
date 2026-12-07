@@ -1,27 +1,20 @@
 import type { KeyName } from '../api/api.gen';
+import { escapeBytes, fromBytes, toBytes } from '../api/bytes';
 
 // Key names are binary-safe: the API sends a name as text if its bytes are valid UTF-8, else as base64 (keyEncoding).
 // The tree joins the parts of a name as bytes and encodes the result the same way as the server, so equal names
 // are equal KeyNames (and equal ids).
 
-const encoder = new TextEncoder();
-// keeps a byte order mark, like the server (Buffer.toString)
-const decoder = new TextDecoder('utf-8', { fatal: true, ignoreBOM: true });
-
 export const ROOT: KeyName = { key: '', keyEncoding: 'utf8' };
 
 export function nameBytes(name: KeyName): Uint8Array {
-  if (name.keyEncoding === 'utf8') return encoder.encode(name.key);
-  return Uint8Array.from(atob(name.key), (char) => char.charCodeAt(0));
+  return toBytes(name.key, name.keyEncoding);
 }
 
 /** The name of bytes: text if they are valid UTF-8, else base64 */
 export function nameOf(bytes: Uint8Array): KeyName {
-  try {
-    return { key: decoder.decode(bytes), keyEncoding: 'utf8' };
-  } catch {
-    return { key: btoa(String.fromCharCode(...bytes)), keyEncoding: 'base64' };
-  }
+  const { text, encoding } = fromBytes(bytes);
+  return { key: text, keyEncoding: encoding };
 }
 
 /** The name of a prefix followed by a part (a node of the key tree) */
@@ -51,10 +44,5 @@ export function nameId(name: KeyName): string {
 
 /** The name for the user: the text, or the bytes of a binary name with the not printable ones as \xNN */
 export function displayName(name: KeyName): string {
-  if (name.keyEncoding === 'utf8') return name.key;
-  return Array.from(nameBytes(name), (byte) =>
-    byte >= 0x20 && byte < 0x7f && byte !== 0x5c
-      ? String.fromCharCode(byte)
-      : `\\x${byte.toString(16).padStart(2, '0')}`,
-  ).join('');
+  return name.keyEncoding === 'utf8' ? name.key : escapeBytes(nameBytes(name));
 }

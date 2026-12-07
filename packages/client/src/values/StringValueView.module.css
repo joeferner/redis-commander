@@ -1,0 +1,11 @@
+/* the JSON tree on the colors and font of the app, not those of react-json-view-lite */
+.json {
+  padding: var(--mantine-spacing-xs);
+  overflow: auto;
+  max-height: 60vh;
+  border: 1px solid var(--mantine-color-default-border);
+  border-radius: var(--mantine-radius-sm);
+  background: var(--mantine-color-body);
+  font-family: var(--mantine-font-family-monospace);
+  font-size: var(--mantine-font-size-sm);
+}
