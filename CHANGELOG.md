@@ -14,6 +14,7 @@
 * API v3 CLI (`POST /api/v3/exec`): runs a command line, the reply of Redis as a tree (strings, binary as base64, integers, nil, errors, arrays); an error reply of Redis is a reply, read-only mode answers write commands with 403
 * API v3 export as a file download (`GET /api/v3/export`, with http auth a browser sends the single use token in the query parameter `token`) and import of an uploaded file of Redis commands (`POST /api/v3/import`, at most `server.clientMaxBodySize`)
 * typed client of the API v3 generated from its controllers (`npm run generate:client`, `packages/client/src/api/api.gen.ts`): types and zod validators of all requests and responses; CI fails if the committed client is out of date
+* preview of the new web UI (React) at `/ui/`, below `server.urlPrefix` if set; the npm package and the Docker image contain it; the old UI stays at `/` until it is removed
 * deprecated: `/apiv1`, `/apiv2` and the JSON routes of the old UI (`/connections`, `/login`, `/config`, `/logout`, `/tools/export`, `/tools/import`, the sign-in at `server.signinPath`), replaced by the API v3; they answer with a `Deprecation` header (RFC 9745) and a `Link` to the API docs, and will be removed in the next major version
 
 ## Version 0.12.0

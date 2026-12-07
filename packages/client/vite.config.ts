@@ -5,6 +5,8 @@ import react from '@vitejs/plugin-react';
 const apiTarget = process.env.REDIS_COMMANDER_URL ?? 'http://localhost:8081';
 
 export default defineConfig({
+  // relative asset urls: the server serves the build below its url prefix ({urlPrefix}/ui/)
+  base: './',
   plugins: [react()],
   server: {
     // IPv4: "localhost" is only ::1 in the dev container, and the port forwarding of VS Code connects to

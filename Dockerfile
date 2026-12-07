@@ -1,4 +1,4 @@
-# ---- build: type check with tsc, build the server with esbuild ---------------------------------
+# ---- build: type check with tsc, build the server with esbuild and the web client with Vite -----
 # the output is JavaScript for every platform: runs once on the platform of the build machine
 FROM --platform=$BUILDPLATFORM alpine:3.24 AS build
 
@@ -9,11 +9,14 @@ RUN apk add --no-cache nodejs npm
 COPY package.json package-lock.json tsconfig.json tsconfig.base.json ./
 COPY packages/shared/package.json packages/shared/
 COPY packages/server/package.json packages/server/
+COPY packages/client/package.json packages/client/
 RUN npm ci --ignore-scripts -s
 COPY packages/shared/ packages/shared/
 COPY packages/server/ packages/server/
+COPY packages/client/ packages/client/
 RUN npm run build:server -w packages/server -s \
-  && find packages/server/build \( -name '*.map' -o -name '*.tsbuildinfo' \) -delete
+  && find packages/server/build \( -name '*.map' -o -name '*.tsbuildinfo' \) -delete \
+  && npm run build -w packages/client -s
 
 # ---- runtime image ------------------------------------------------------------------------------
 FROM alpine:3.24
@@ -30,12 +33,14 @@ ENV HOME=/redis-commander
 ENV NODE_ENV=production
 
 # the files of the npm package of the server (packages/server) at /redis-commander:
-# /redis-commander/{bin,build,config,web}, with the docker scripts in /redis-commander/docker
+# /redis-commander/{bin,build,client,config,web}, with the docker scripts in /redis-commander/docker
 COPY packages/server/package.json ./
 COPY packages/server/bin/ ./bin/
 COPY packages/server/config/ ./config/
 COPY packages/server/web/ ./web/
 COPY --from=build /src/packages/server/build/ ./build/
+# the web client, served at {urlPrefix}/ui/ (lib/ui.ts)
+COPY --from=build /src/packages/client/dist/ ./client/
 COPY docker/ ./docker/
 # npm workspace files to install the exact dependency versions of package-lock.json
 COPY package.json package-lock.json /tmp/workspace/

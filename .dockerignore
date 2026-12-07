@@ -23,6 +23,7 @@ packages/server/dist/
 packages/server/build/
 packages/shared/dist/
 packages/client/dist/
+packages/server/client/
 k8s/
 **/node_modules/
 packages/*/test/

@@ -16,6 +16,7 @@ import { allowedHostsProtection, crossOriginProtection, securityHeaders } from '
 import type { ConnectionWrapper } from './connections.js';
 import { createApi, mountApi } from './api/index.js';
 import { mountDocs } from './api/docs.js';
+import { mountUi } from './ui.js';
 import type { AppLocals } from './types.js';
 
 // resolves the files of the packages served to the browser
@@ -89,6 +90,9 @@ export default function createApp(redisConnections: ConnectionWrapper): express.
     `${urlPrefix}/json-viewer`,
     express.static(path.join(path.dirname(require.resolve('jquery.json-viewer/package.json')), 'json-viewer')),
   );
+
+  // the React client at {urlPrefix}/ui/, public like the old UI's page (the API checks the sign-in)
+  mountUi(app, urlPrefix);
 
   app.get(`${urlPrefix}/`, getIndexPage);
 

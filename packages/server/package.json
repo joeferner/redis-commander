@@ -75,6 +75,7 @@
   "files": [
     "bin/",
     "build/**/*.js",
+    "client/",
     "config/custom-environment-variables.json",
     "config/default.json",
     "dist/",
@@ -91,8 +92,8 @@
     "dev": "tsx watch --conditions=redis-commander-source --include config --exclude 'config/local*.json' lib/cli.ts",
     "healthcheck": "./bin/healthcheck.js",
     "postinstall": "echo '==> INFO: Errors with module \"bcrypt\" can be ignored'",
-    "prepack": "npm run build:server && node -e \"for (const f of ['README.md', 'LICENSE']) require('fs').copyFileSync('../../' + f, f)\"",
-    "postpack": "node -e \"for (const f of ['README.md', 'LICENSE']) require('fs').rmSync(f, { force: true })\"",
+    "prepack": "npm run build:server && npm run build --prefix ../client && node scripts/copyClient.js && node -e \"for (const f of ['README.md', 'LICENSE']) require('fs').copyFileSync('../../' + f, f)\"",
+    "postpack": "node scripts/copyClient.js --remove && node -e \"for (const f of ['README.md', 'LICENSE']) require('fs').rmSync(f, { force: true })\"",
     "test": "npm run build:server && vitest run",
     "coverage": "npm run build:server && c8 vitest run"
   }

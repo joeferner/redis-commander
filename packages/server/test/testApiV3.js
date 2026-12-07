@@ -174,6 +174,12 @@ describe('API v3', function () {
       for (const p of Object.keys(doc.paths)) expect(p.startsWith('/api/v3/')).to.equal(true);
     });
 
+    it('serves the web client below the prefix', async function () {
+      const res = await prefixed.fetch('/rc/ui', { redirect: 'manual' });
+      expect(res.status).to.equal(301);
+      expect(res.headers.get('location')).to.equal('/rc/ui/');
+    });
+
     it('answers unknown API routes below the prefix with Problem Details', async function () {
       await expectProblem(await prefixed.fetch('/rc/api/v3/nope'), 404);
     });

@@ -23,6 +23,7 @@ const { Util: configUtil } = await import('config/lib/util.js');
 const myUtils = await import('./util.js');
 const connectionWrapper = await import('./connections.js');
 const { default: app } = await import('./app.js');
+const { UI_PATH } = await import('./ui.js');
 
 /** the config values the command line parameters overwrite (ALLOW_CONFIG_MUTATIONS is set above) */
 type MutableConfig = ConfigWithConnections & {
@@ -765,11 +766,9 @@ function startWebApp(): void {
     }
     console.log(`listening on ${config.get<string>('server.address')}:${config.get<number>('server.port')}`);
 
-    let msg = `access with browser at http://${browserAddress()}:${config.get<number>('server.port')}`;
-    if (urlPrefix) {
-      console.log(`using url prefix ${urlPrefix}`);
-      msg += urlPrefix;
-    }
-    console.log(msg);
+    if (urlPrefix) console.log(`using url prefix ${urlPrefix}`);
+    const url = `http://${browserAddress()}:${config.get<number>('server.port')}${urlPrefix}`;
+    console.log(`access with browser at ${url}`);
+    console.log(`the new web UI (preview) is at ${url}${UI_PATH}/`);
   });
 }
