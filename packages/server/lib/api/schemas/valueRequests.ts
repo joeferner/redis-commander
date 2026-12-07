@@ -5,7 +5,7 @@
 import { z } from 'zod';
 import { Encoding, checkBase64Fields } from './encoding.js';
 import { keyRefShape as keyFields } from './key.js';
-import { ZSetScore } from './values.js';
+import { NewStreamEntryId, NewStreamFields, ZSetScore } from './values.js';
 
 /** a binary-safe string field `name` of a request with its `${name}Encoding` field, UTF-8 if left out */
 function binaryInput<N extends string>(name: N, description: string) {
@@ -136,3 +136,61 @@ export const UpdateZSetMemberRequest = z
   .superRefine(checkBase64Fields('key', 'member', 'newMember'))
   .meta({ id: 'UpdateZSetMemberRequest' });
 export type UpdateZSetMemberRequest = z.infer<typeof UpdateZSetMemberRequest>;
+
+/** a field of a hash */
+export const HashFieldQuery = z
+  .object({ ...keyFields, ...binaryInput('field', 'Name of the field') })
+  .superRefine(checkBase64Fields('key', 'field'));
+export type HashFieldQuery = z.infer<typeof HashFieldQuery>;
+
+/** adds a field to a hash */
+export const AddHashFieldRequest = z
+  .object({ ...keyFields, ...binaryInput('field', 'Name of the field'), ...binaryInput('value', 'The value') })
+  .superRefine(checkBase64Fields('key', 'field', 'value'))
+  .meta({ id: 'AddHashFieldRequest' });
+export type AddHashFieldRequest = z.infer<typeof AddHashFieldRequest>;
+
+/** changes the value of a field of a hash, and optionally the name of the field */
+export const UpdateHashFieldRequest = z
+  .object({
+    ...keyFields,
+    ...binaryInput('field', 'Name of the field'),
+    newField: z
+      .string()
+      .optional()
+      .meta({ description: 'The new name of the field, written as newFieldEncoding says; left out to keep the name' }),
+    newFieldEncoding: Encoding.default('utf8'),
+    ...binaryInput('value', 'The new value'),
+  })
+  .superRefine(checkBase64Fields('key', 'field', 'newField', 'value'))
+  .meta({ id: 'UpdateHashFieldRequest' });
+export type UpdateHashFieldRequest = z.infer<typeof UpdateHashFieldRequest>;
+
+const STREAM_ID = /^\d+-\d+$/;
+
+/** a part of a stream, by entry id */
+export const StreamQuery = z
+  .object({
+    ...keyFields,
+    start: z
+      .string()
+      .regex(/^(?:-|\d+(?:-\d+)?)$/)
+      .default('-')
+      .meta({ description: 'Id of the first entry to read ("-": the first entry), the next of the previous part' }),
+    count: count.meta({ description: 'Number of entries to read' }),
+  })
+  .superRefine(checkBase64Fields('key'));
+export type StreamQuery = z.infer<typeof StreamQuery>;
+
+/** an entry of a stream */
+export const StreamEntryQuery = z
+  .object({ ...keyFields, id: z.string().regex(STREAM_ID).meta({ description: 'Id of the entry' }) })
+  .superRefine(checkBase64Fields('key'));
+export type StreamEntryQuery = z.infer<typeof StreamEntryQuery>;
+
+/** adds an entry to a stream */
+export const AddStreamEntryRequest = z
+  .object({ ...keyFields, id: NewStreamEntryId, fields: NewStreamFields })
+  .superRefine(checkBase64Fields('key'))
+  .meta({ id: 'AddStreamEntryRequest' });
+export type AddStreamEntryRequest = z.infer<typeof AddStreamEntryRequest>;

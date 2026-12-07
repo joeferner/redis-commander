@@ -12,10 +12,12 @@ import { AuthController } from './controllers/auth.js';
 import { ConfigController } from './controllers/config.js';
 import { ConnectionsController } from './controllers/connections.js';
 import { ServerController } from './controllers/server.js';
+import { HashController } from './controllers/hash.js';
 import { KeysController } from './controllers/keys.js';
 import { ListController } from './controllers/list.js';
 import { ReJsonController } from './controllers/rejson.js';
 import { SetController } from './controllers/set.js';
+import { StreamController } from './controllers/stream.js';
 import { StringController } from './controllers/string.js';
 import { ZSetController } from './controllers/zset.js';
 
@@ -46,7 +48,9 @@ export function createApi(version: string, urlPrefix: string, auth: ApiAuthOptio
       .register(new ReJsonController())
       .register(new ListController())
       .register(new SetController())
-      .register(new ZSetController()),
+      .register(new ZSetController())
+      .register(new HashController())
+      .register(new StreamController()),
   );
   return api;
 }

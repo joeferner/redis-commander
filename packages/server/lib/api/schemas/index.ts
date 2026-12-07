@@ -5,9 +5,12 @@ export { AuthStatus, SessionTokens, SignInRequest, SsoSignInRequest } from './au
 export { JsonViewType, UiConfig } from './config.js';
 export { ClusterNode, ServerInfo } from './server.js';
 export {
+  AddHashFieldRequest,
   AddListItemRequest,
   AddSetMemberRequest,
+  AddStreamEntryRequest,
   AddZSetMemberRequest,
+  HashFieldQuery,
   ListItemQuery,
   MemberQuery,
   RangeQuery,
@@ -16,6 +19,9 @@ export {
   SetJsonRequest,
   SetListItemRequest,
   SetStringRequest,
+  StreamEntryQuery,
+  StreamQuery,
+  UpdateHashFieldRequest,
   UpdateZSetMemberRequest,
 } from './valueRequests.js';
 export { Encoding, isBase64, checkBase64Fields } from './encoding.js';
@@ -47,6 +53,7 @@ export type { KeyRefInput } from './key.js';
 export { KeyTreeNode, KeyType } from './keyTree.js';
 export { ProblemDetails } from './problem.js';
 export {
+  HashField,
   HashValue,
   ListValue,
   NewKeyValue,
