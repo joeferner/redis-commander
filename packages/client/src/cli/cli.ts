@@ -120,7 +120,8 @@ export function suggestions(commands: readonly string[], line: string, limit = 8
   return commands
     .filter((command) => {
       const name = entryName(command);
-      return name.startsWith(typed) && name !== typed.trim();
+      // "get" also shows "GET key": the name typed in full is a choice too
+      return name.startsWith(typed);
     })
     .slice(0, limit);
 }

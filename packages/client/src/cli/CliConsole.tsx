@@ -39,9 +39,16 @@ const MAX_KEY_SUGGESTIONS = 20;
  * The CLI: runs command lines on the selected connection like redis-cli and prints the replies. Up and down walk
  * through the history, the command names complete while the first words are typed and key names where the syntax of
  * the command has a key (tab completes), and the syntax of the command shows below the line. Commands that change or block the connection all users share ask first. The key
- * tree and the key details reload after each command.
+ * tree and the key details reload after each command. Collapsed (`expanded` false) only the command line and the syntax show; `onRun`
+ * tells the shell that a command runs, it then opens the CLI to show the reply.
  */
-export function CliConsole(props: { connection: Connection; active: boolean }) {
+export function CliConsole(props: {
+  connection: Connection;
+  /** the output shows; false: only the command line and the syntax */
+  expanded: boolean;
+  /** a command line is run or asks to run */
+  onRun?: () => void;
+}) {
   const { connection } = props;
   const queryClient = useQueryClient();
   const commandList = useServerListCommands(undefined, { staleTime: Infinity });
@@ -76,8 +83,8 @@ export function CliConsole(props: { connection: Connection; active: boolean }) {
   const prompt = connectionName(connection);
 
   useEffect(() => {
-    if (props.active) inputRef.current?.focus();
-  }, [props.active]);
+    if (props.expanded) inputRef.current?.focus();
+  }, [props.expanded]);
   useEffect(() => {
     const output = outputRef.current;
     if (output) output.scrollTop = output.scrollHeight;
@@ -110,6 +117,7 @@ export function CliConsole(props: { connection: Connection; active: boolean }) {
     history.add(command);
     setLine('');
     combobox.closeDropdown();
+    props.onRun?.();
     const reason = riskOf(command);
     if (reason) setConfirm({ line: command, reason });
     else void execute(command);
@@ -122,21 +130,31 @@ export function CliConsole(props: { connection: Connection; active: boolean }) {
   };
 
   const onKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
+    // the arrows choose in the list of suggestions while it shows (opened by typing), else walk the history
     const choosing = combobox.dropdownOpened && options.length > 0;
-    if (choosing && combobox.getSelectedOptionIndex() !== -1 && ['Enter', 'ArrowUp', 'ArrowDown'].includes(event.key)) {
-      return; // the list of suggestions handles them
-    }
-    if (event.key === 'Enter') {
+    if (choosing && event.key === 'ArrowDown') {
+      event.preventDefault();
+      combobox.selectNextOption();
+    } else if (choosing && event.key === 'ArrowUp') {
+      event.preventDefault();
+      combobox.selectPreviousOption();
+    } else if (choosing && event.key === 'Enter' && combobox.getSelectedOptionIndex() !== -1) {
+      event.preventDefault();
+      combobox.clickSelectedOption();
+    } else if (event.key === 'Enter') {
       event.preventDefault();
       run();
-    } else if (event.key === 'ArrowUp' && !choosing) {
+    } else if (event.key === 'ArrowUp') {
       event.preventDefault();
       const previous = history.previous(line);
       if (previous !== undefined) setLine(previous);
-    } else if (event.key === 'ArrowDown' && !choosing) {
+      // a line of the history may be a command name ("PING"): its suggestion would take the next arrow key
+      combobox.closeDropdown();
+    } else if (event.key === 'ArrowDown') {
       event.preventDefault();
       const next = history.next();
       if (next !== undefined) setLine(next);
+      combobox.closeDropdown();
     } else if (event.key === 'Tab' && options.length > 0) {
       event.preventDefault();
       if (keyPartial === undefined) {
@@ -158,7 +176,7 @@ export function CliConsole(props: { connection: Connection; active: boolean }) {
 
   return (
     <Box className={classes.root}>
-      <div ref={outputRef} className={classes.output} role="log" aria-label="CLI output">
+      <div ref={outputRef} className={classes.output} role="log" aria-label="CLI output" hidden={!props.expanded}>
         {entries.length === 0 && (
           <Text size="sm" c="dimmed">
             Commands run on the selected connection, like redis-cli. Up and down: history, tab: complete, ctrl+L: clear.
@@ -211,7 +229,8 @@ export function CliConsole(props: { connection: Connection; active: boolean }) {
         </Alert>
       )}
       <Combobox store={combobox} onOptionSubmit={complete} position="top-start">
-        <Combobox.Target>
+        {/* the arrow keys are handled in onKeyDown: they also walk the history */}
+        <Combobox.Target withKeyboardNavigation={false}>
           <TextInput
             ref={inputRef}
             className={classes.input}
@@ -242,6 +261,7 @@ export function CliConsole(props: { connection: Connection; active: boolean }) {
           </Combobox.Options>
         </Combobox.Dropdown>
       </Combobox>
+      {/* below the line, also while collapsed */}
       <Text size="xs" c="dimmed" className={classes.syntax} aria-live="polite">
         {syntax ?? ' '}
       </Text>

@@ -64,7 +64,8 @@ function keyTree(page) {
 /** open the client and wait for the keys of the connection to be loaded */
 async function openApp(page) {
   await page.goto('./ui/');
-  await expect(keyTree(page)).toBeVisible();
+  // attached, not visible: the tree of an empty database has no height
+  await expect(keyTree(page)).toBeAttached();
   await expect(page.getByRole('combobox', { name: 'Connection' })).toHaveValue(/^local/);
 }
 

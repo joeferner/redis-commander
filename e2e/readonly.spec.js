@@ -45,7 +45,6 @@ test.describe('read-only mode', () => {
 
   test('the CLI refuses write commands', async ({ page, redis }) => {
     await openApp(page);
-    await page.getByRole('button', { name: /^CLI/ }).click();
     const input = page.getByRole('textbox', { name: 'Command' });
     await input.fill('SET k v');
     await input.press('Enter');

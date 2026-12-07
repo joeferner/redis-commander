@@ -61,7 +61,9 @@ describe('commands', () => {
   });
 
   it('suggests the commands whose names continue the line', () => {
-    expect(suggestions(COMMANDS, 'get')).toEqual(['GETRANGE key start end', 'GETSET key value']);
+    expect(suggestions(COMMANDS, 'get')).toEqual(['GET key', 'GETRANGE key start end', 'GETSET key value']);
+    // after the name and a space: the arguments, no more names
+    expect(suggestions(COMMANDS, 'get ')).toEqual([]);
     expect(suggestions(COMMANDS, 'client ')).toEqual(['CLIENT LIST', 'CLIENT REPLY ON|OFF|SKIP']);
     expect(suggestions(COMMANDS, 'get a')).toEqual([]);
     expect(suggestions(COMMANDS, ' ')).toEqual([]);

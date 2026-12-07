@@ -49,7 +49,7 @@ function cliServer() {
 
 function renderCli() {
   const { server, lines } = cliServer();
-  renderWithServer(<CliConsole connection={connection} active />, server);
+  renderWithServer(<CliConsole connection={connection} expanded />, server);
   return { lines, input: screen.getByRole('textbox', { name: 'Command' }), output: screen.getByRole('log') };
 }
 
@@ -99,11 +99,24 @@ describe('CliConsole', () => {
     ).toEqual(['GET key', 'GETSET key value']);
     await user.keyboard('{Tab}');
     expect(input).toHaveProperty('value', 'GET');
-    expect(screen.getByText('GET key')).toBeDefined();
+    // the name typed in full is still a choice, and its syntax shows below the line
+    expect(within(list).getByRole('option', { name: 'GET key' })).toBeDefined();
+    expect(screen.getAllByText('GET key')).toHaveLength(2);
     await user.type(input, 's');
     await user.keyboard('{Tab}');
     expect(input).toHaveProperty('value', 'GETSET ');
     expect(screen.getByText('GETSET key value')).toBeDefined();
+
+    // a name typed in full is a choice; the arrows and enter choose it
+    await user.clear(input);
+    await user.type(input, 'get');
+    expect(
+      within(await screen.findByRole('listbox', { name: 'Commands' }))
+        .getAllByRole('option')
+        .map((option) => option.textContent),
+    ).toEqual(['GET key', 'GETSET key value']);
+    await user.keyboard('{ArrowDown}{Enter}');
+    expect(input).toHaveProperty('value', 'GET ');
 
     await user.clear(input);
     await user.type(input, 'pi');
