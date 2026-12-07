@@ -1,5 +1,5 @@
 import { Alert, Button, Group, Loader, Modal, Text, TextInput } from '@mantine/core';
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import type { Encoding, KeyRef } from '../../api/api.gen';
 import {
   useValuesAddHashField,
@@ -108,8 +108,11 @@ function OpenHashField(props: {
     { query: { ...props.keyRef, field: item.field.text, fieldEncoding: item.field.encoding } },
     { enabled: item.value === undefined, refetchOnWindowFocus: false },
   );
-  const value: ElementValue | undefined =
-    item.value ?? (loaded.data && { text: loaded.data.value, encoding: loaded.data.valueEncoding });
+  // kept between renders: the dialog decodes it ("Decode as") and must not start again on each render
+  const value: ElementValue | undefined = useMemo(
+    () => item.value ?? (loaded.data && { text: loaded.data.value, encoding: loaded.data.valueEncoding }),
+    [item.value, loaded.data],
+  );
   if (value === undefined) {
     return (
       <Modal opened onClose={props.onClose} title="Field" size="xl">

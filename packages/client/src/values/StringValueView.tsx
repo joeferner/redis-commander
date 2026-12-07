@@ -9,6 +9,8 @@ import { escapeBytes, toBytes } from '../api/bytes';
 import { errorMessage } from '../api/errors';
 import { LazyCodeEditor } from '../components/LazyCodeEditor';
 import { useReadOnly, useUiConfig } from '../shell/UiConfigContext';
+import { DecodedValue, DecodeSelect } from './decode/DecodeAs';
+import type { DecodeKind } from './decode/decode';
 import { formatBytes } from './format';
 import { HexView } from './HexView';
 import classes from './StringValueView.module.css';
@@ -29,6 +31,7 @@ export function StringValueView({ keyRef }: { keyRef: KeyRef }) {
   const value = useValuesGetString({ query: keyRef }, { refetchOnWindowFocus: false });
   const [draft, setDraft] = useState<string | null>(null);
   const [mode, setMode] = useState<StringMode | null>(null);
+  const [decodeAs, setDecodeAs] = useState<DecodeKind | null>(null);
   const save = useValuesSetString({
     onSuccess: async () => {
       setDraft(null);
@@ -45,6 +48,8 @@ export function StringValueView({ keyRef }: { keyRef: KeyRef }) {
       data ? (draft === null ? toBytes(data.value, data.valueEncoding) : toBytes(draft, 'utf8')) : new Uint8Array(),
     [data, draft],
   );
+  // "Decode as" decodes the saved value, not the text being edited
+  const savedBytes = useMemo(() => (data ? toBytes(data.value, data.valueEncoding) : new Uint8Array()), [data]);
   const parsedSaved = useMemo(
     () => (data && !binary && data.value.length <= MAX_AUTO_JSON_LENGTH ? parseJsonDocument(data.value) : undefined),
     [data, binary],
@@ -66,7 +71,7 @@ export function StringValueView({ keyRef }: { keyRef: KeyRef }) {
 
   return (
     <Stack gap="xs">
-      <Group justify="space-between">
+      <Group>
         <SegmentedControl
           size="xs"
           aria-label="Show the value as"
@@ -78,7 +83,8 @@ export function StringValueView({ keyRef }: { keyRef: KeyRef }) {
             { value: 'hex', label: 'Hex' },
           ]}
         />
-        <Text size="sm" c="dimmed">
+        <DecodeSelect value={decodeAs} onChange={setDecodeAs} />
+        <Text size="sm" c="dimmed" ml="auto">
           {formatBytes(bytes.length)}
           {binary && ' · binary'}
         </Text>
@@ -105,6 +111,7 @@ export function StringValueView({ keyRef }: { keyRef: KeyRef }) {
         />
       )}
       {shown === 'hex' && <HexView bytes={bytes} label="Value as hex dump" />}
+      {decodeAs !== null && <DecodedValue bytes={savedBytes} kind={decodeAs} />}
 
       {binary && (
         <Text size="xs" c="dimmed">
