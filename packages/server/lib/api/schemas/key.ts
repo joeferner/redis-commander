@@ -7,7 +7,8 @@ import { Encoding, checkBase64Fields } from './encoding.js';
 import { KeyTreeNode, KeyType } from './keyTree.js';
 import { NewKeyValue } from './values.js';
 
-const keyRefShape = {
+/** the fields of a key in requests and queries: keyEncoding may be left out for UTF-8 key names */
+export const keyRefShape = {
   connectionId: ConnectionId,
   key: z.string().meta({ description: 'Name of the key, written as keyEncoding says' }),
   keyEncoding: Encoding.default('utf8'),

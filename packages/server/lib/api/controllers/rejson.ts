@@ -1,32 +1,14 @@
 // Documents of JSON keys (RedisJSON module, type ReJSON-RL). Replaces the ReJSON parts of GET /apiv2/key and
 // POST /apiv2/key. Keys are created with POST /keys and deleted with DELETE /keys.
 
-import {
-  Body,
-  BodyParam,
-  CovenixError,
-  Get,
-  Put,
-  Query,
-  QueryParam,
-  Returns,
-  ReturnsProblem,
-  Route,
-  Summary,
-  Tags,
-} from 'covenix';
+import { Body, BodyParam, CovenixError, Get, Put, Query, Returns, ReturnsProblem, Route, Summary, Tags } from 'covenix';
 import type { ConnectionWrapper } from '../../connections.js';
 import * as rejsonService from '../../services/rejson.js';
 import { toBytes } from '../binary.js';
-import { RedisConnections } from '../params.js';
+import { QueryObject, RedisConnections } from '../params.js';
 import { connectionById, redisCommand, requireType } from '../redis.js';
 import { KeyQuery, ReJsonValue, SetJsonRequest, type KeyRef } from '../schemas/index.js';
 import { Authenticated, Writes } from '../security.js';
-
-/** injects the whole query string parsed by @Query
- *  TODO: use @QueryParam() once its name is optional: https://github.com/joeferner/covenix/issues/63
- */
-const QueryObject = QueryParam as unknown as () => ParameterDecorator;
 
 /** the RedisJSON type name of TYPE */
 const JSON_TYPE = 'ReJSON-RL';

@@ -1,19 +1,14 @@
 // Values of string keys. Replaces the string parts of GET /apiv2/key and POST /apiv2/key (stringValue).
 // Keys are created with POST /keys and deleted with DELETE /keys.
 
-import { Body, BodyParam, Get, Put, Query, QueryParam, Returns, ReturnsProblem, Route, Summary, Tags } from 'covenix';
+import { Body, BodyParam, Get, Put, Query, Returns, ReturnsProblem, Route, Summary, Tags } from 'covenix';
 import type { ConnectionWrapper } from '../../connections.js';
 import * as stringService from '../../services/string.js';
 import { fromBytes, toBytes } from '../binary.js';
-import { RedisConnections } from '../params.js';
+import { QueryObject, RedisConnections } from '../params.js';
 import { connectionById, redisCommand, requireType } from '../redis.js';
 import { KeyQuery, SetStringRequest, StringValue, type KeyRef } from '../schemas/index.js';
 import { Authenticated, Writes } from '../security.js';
-
-/** injects the whole query string parsed by @Query
- *  TODO: use @QueryParam() once its name is optional: https://github.com/joeferner/covenix/issues/63
- */
-const QueryObject = QueryParam as unknown as () => ParameterDecorator;
 
 // method names are the operationIds, unique in the API
 @Route('strings')
