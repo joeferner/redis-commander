@@ -30,6 +30,7 @@ function binary<N extends string>(name: N, description: string) {
 export const StringValue = z
   .object({ type: z.literal('string'), ...binary('value', 'The value') })
   .meta({ id: 'StringValue' });
+export type StringValue = z.infer<typeof StringValue>;
 
 export const ListValue = z
   .object({
@@ -39,6 +40,7 @@ export const ListValue = z
     length: z.number().int().min(0).meta({ description: 'Number of elements of the whole list' }),
   })
   .meta({ id: 'ListValue' });
+export type ListValue = z.infer<typeof ListValue>;
 
 export const SetValue = z
   .object({
@@ -48,6 +50,7 @@ export const SetValue = z
     length: z.number().int().min(0).meta({ description: 'Number of members of the whole set' }),
   })
   .meta({ id: 'SetValue' });
+export type SetValue = z.infer<typeof SetValue>;
 
 export const ZSetValue = z
   .object({
@@ -57,6 +60,7 @@ export const ZSetValue = z
     length: z.number().int().min(0).meta({ description: 'Number of members of the whole sorted set' }),
   })
   .meta({ id: 'ZSetValue' });
+export type ZSetValue = z.infer<typeof ZSetValue>;
 
 export const HashValue = z
   .object({
@@ -76,6 +80,7 @@ export const HashValue = z
     length: z.number().int().min(0).meta({ description: 'Number of fields of the whole hash' }),
   })
   .meta({ id: 'HashValue' });
+export type HashValue = z.infer<typeof HashValue>;
 
 export const StreamEntry = z
   .object({
@@ -88,6 +93,7 @@ export const StreamEntry = z
       .meta({ description: 'The fields in their order, names can repeat' }),
   })
   .meta({ id: 'StreamEntry' });
+export type StreamEntry = z.infer<typeof StreamEntry>;
 
 export const StreamValue = z
   .object({
@@ -97,6 +103,7 @@ export const StreamValue = z
     length: z.number().int().min(0).meta({ description: 'Number of entries of the whole stream' }),
   })
   .meta({ id: 'StreamValue' });
+export type StreamValue = z.infer<typeof StreamValue>;
 
 export const ReJsonValue = z
   .object({
@@ -104,6 +111,7 @@ export const ReJsonValue = z
     value: z.json().meta({ description: 'The JSON document' }),
   })
   .meta({ id: 'ReJsonValue' });
+export type ReJsonValue = z.infer<typeof ReJsonValue>;
 
 /** the value of a key, by its type */
 export const RedisValue = z

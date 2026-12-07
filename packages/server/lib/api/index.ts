@@ -13,6 +13,8 @@ import { ConfigController } from './controllers/config.js';
 import { ConnectionsController } from './controllers/connections.js';
 import { ServerController } from './controllers/server.js';
 import { KeysController } from './controllers/keys.js';
+import { ReJsonController } from './controllers/rejson.js';
+import { StringController } from './controllers/string.js';
 
 /** base path of the API v3, below the url prefix */
 export const API_V3_PATH = '/api/v3';
@@ -36,7 +38,9 @@ export function createApi(version: string, urlPrefix: string, auth: ApiAuthOptio
       .register(new ConfigController())
       .register(new ConnectionsController())
       .register(new ServerController())
-      .register(new KeysController()),
+      .register(new KeysController())
+      .register(new StringController())
+      .register(new ReJsonController()),
   );
   return api;
 }
