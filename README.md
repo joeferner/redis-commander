@@ -449,7 +449,12 @@ To use the stock Node.js image builder do the following.
    The dev container uses the host's Docker daemon, so Redis is not on `localhost` inside the
    container; `172.17.0.1` is the default Docker bridge gateway. When running outside the dev
    container, use `npm run dev` (defaults to `localhost:6379`).
-1. Click on http://127.0.0.1:8081 in the terminal
+1. Click on http://127.0.0.1:8081 in the terminal (the current UI)
+1. For the new web client (work in progress) start the Vite dev server in a second terminal and open
+   http://localhost:5173:
+   ```bash
+   npm run dev:client
+   ```
 1. Stop Redis when done with `docker stop redis-dev`
 
 The repository is an npm workspace. The published npm package `redis-commander` is
@@ -475,10 +480,10 @@ the files in `config/` change (except the `local*.json` files the app writes its
 pick up changes there. Run `npm run build` only if the browserified client dependencies
 (`readline-browserify`, `cmdparser`, `lossless-json`) change.
 
-To work on the web client, start the server with `npm run dev` as above and the Vite dev server with
-`npm run dev:client` in a second terminal, then open http://localhost:5173. Vite reloads the page on
-changes and forwards the `/api` requests to the server on port 8081; set `REDIS_COMMANDER_URL` (e.g.
-`REDIS_COMMANDER_URL=http://localhost:8082 npm run dev:client`) for a server elsewhere.
+The Vite dev server of the web client (`npm run dev:client`, http://localhost:5173) needs the server
+started with `npm run dev`. Vite reloads the page on changes and forwards the `/api` requests to the
+server on port 8081; set `REDIS_COMMANDER_URL` (e.g. `REDIS_COMMANDER_URL=http://localhost:8082 npm run
+dev:client`) for a server elsewhere.
 
 Run the tests with `npm test`: the [vitest](https://vitest.dev) tests of `packages/shared`
 (`test/`, type checked by `tsc -b` too) and of the server (`packages/server/test/`). The integration tests of the server start the app as a separate process on a free
