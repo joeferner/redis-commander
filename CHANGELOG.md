@@ -13,6 +13,7 @@
 * API v3 values of hash and stream keys (`/api/v3/hashes`, `/api/v3/streams`): read in parts (hashes by cursor, streams by entry id), values of `ui.maxHashFieldSize` bytes or more left out and read one at a time, add, change and remove hash fields, add and remove stream entries
 * API v3 CLI (`POST /api/v3/exec`): runs a command line, the reply of Redis as a tree (strings, binary as base64, integers, nil, errors, arrays); an error reply of Redis is a reply, read-only mode answers write commands with 403
 * API v3 export as a file download (`GET /api/v3/export`, with http auth a browser sends the single use token in the query parameter `token`) and import of an uploaded file of Redis commands (`POST /api/v3/import`, at most `server.clientMaxBodySize`)
+* typed client of the API v3 generated from its controllers (`npm run generate:client`, `packages/client/src/api/api.gen.ts`): types and zod validators of all requests and responses; CI fails if the committed client is out of date
 
 ## Version 0.12.0
 #### Upgrade notes

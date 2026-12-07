@@ -16,6 +16,8 @@ export default [
       // TypeScript build output
       'packages/shared/dist/',
       'packages/server/build/',
+      // the generated client of the API v3 transpiled by testApiV3Client.js
+      'packages/server/test/.generated/',
       // vendored third-party code and the generated browser bundle
       'packages/server/web/static/bootstrap/',
       'packages/server/web/static/scripts/jquery-*.js',
