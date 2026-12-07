@@ -25,6 +25,7 @@ packages/shared/dist/
 k8s/
 **/node_modules/
 packages/*/test/
+packages/*/bench/
 e2e/
 test-results/
 playwright-report/
