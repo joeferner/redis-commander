@@ -9,6 +9,7 @@ import {
   CovenixError,
   Get,
   Post,
+  Public,
   Req,
   Returns,
   ReturnsProblem,
@@ -25,6 +26,7 @@ import { Authenticated, sessionPrincipal, type ApiAuthOptions } from '../securit
 // method names are the operationIds, unique in the API
 @Route('auth')
 @Tags('auth')
+@Public()
 export class AuthController {
   constructor(private readonly auth: ApiAuthOptions) {}
 
@@ -32,7 +34,7 @@ export class AuthController {
   @Summary('Authentication settings and whether the request is signed in')
   @Description('Public. Tells the client whether to show the sign-in and if the SSO sign-in is available.')
   @Returns(200, AuthStatus)
-  // TODO: optional @Security with @Principal() once available: https://github.com/joeferner/covenix/issues/58
+  // not @AllowAnonymous(): an invalid or expired token would be a 401, the status answers authenticated: false
   async getAuthStatus(@Req() req: Request): Promise<AuthStatus> {
     let authenticated = false;
     if (!this.auth.disabled) {

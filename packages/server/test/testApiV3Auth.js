@@ -180,9 +180,9 @@ describe('API v3 auth', function () {
 
     it('is described in the OpenAPI document, only the renewal needs a session', async function () {
       const doc = await (await app.fetch('/api/v3/openapi.json')).json();
-      expect(doc.paths['/api/v3/auth/status'].get.security).to.equal(undefined);
-      expect(doc.paths['/api/v3/auth/signin'].post.security).to.equal(undefined);
-      expect(doc.paths['/api/v3/auth/sso'].post.security).to.equal(undefined);
+      expect(doc.paths['/api/v3/auth/status'].get.security).to.deep.equal([]);
+      expect(doc.paths['/api/v3/auth/signin'].post.security).to.deep.equal([]);
+      expect(doc.paths['/api/v3/auth/sso'].post.security).to.deep.equal([]);
       expect(doc.paths['/api/v3/auth/token'].post.security).to.deep.equal([{ session: [] }]);
       expect(doc.paths['/api/v3/auth/signin'].post.requestBody.content['application/json'].schema).to.deep.equal({
         $ref: '#/components/schemas/SignInRequest',

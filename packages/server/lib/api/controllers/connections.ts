@@ -114,7 +114,6 @@ export function connectionOf(client: RedisConnection): Connection {
 }
 
 // method names are the operationIds, unique in the API
-// TODO: covenix does not detect duplicates yet: https://github.com/joeferner/covenix/issues/61
 @Route('connections')
 @Tags('connections')
 @Authenticated()

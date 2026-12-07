@@ -1,6 +1,5 @@
 // Requests reading and changing the values of keys, per Redis type. The key is in the body or the query string (never
-// in the url path). Query schemas are unnamed: covenix documents no parameters of a named @Query schema.
-// TODO: name them once fixed: https://github.com/joeferner/covenix/issues/64
+// in the url path).
 
 import { z } from 'zod';
 import { Encoding, checkBase64Fields } from './encoding.js';
@@ -41,7 +40,6 @@ export type SetStringRequest = z.infer<typeof SetStringRequest>;
 export const SetJsonRequest = z
   .object({
     ...keyFields,
-    // TODO: the client generation of covenix fails on z.json(): https://github.com/joeferner/covenix/issues/62
     value: z.json().meta({ description: 'The new JSON document' }),
   })
   .superRefine(checkBase64Fields('key'))
@@ -49,7 +47,10 @@ export const SetJsonRequest = z
 export type SetJsonRequest = z.infer<typeof SetJsonRequest>;
 
 /** a part of a list or a sorted set, by index */
-export const RangeQuery = z.object({ ...keyFields, start, count }).superRefine(checkBase64Fields('key'));
+export const RangeQuery = z
+  .object({ ...keyFields, start, count })
+  .superRefine(checkBase64Fields('key'))
+  .meta({ id: 'RangeQuery' });
 export type RangeQuery = z.infer<typeof RangeQuery>;
 
 /** a part of a set, by SSCAN cursor */
@@ -63,19 +64,22 @@ export const ScanQuery = z
       .meta({ description: 'Cursor returned by the previous part, "0" for the first part' }),
     count: count.meta({ description: 'Number of members to read, a hint: Redis may return more or fewer' }),
   })
-  .superRefine(checkBase64Fields('key'));
+  .superRefine(checkBase64Fields('key'))
+  .meta({ id: 'ScanQuery' });
 export type ScanQuery = z.infer<typeof ScanQuery>;
 
 /** an element of a list, by index */
 export const ListItemQuery = z
   .object({ ...keyFields, index: z.coerce.number().int().meta({ description: INDEX_DESCRIPTION }) })
-  .superRefine(checkBase64Fields('key'));
+  .superRefine(checkBase64Fields('key'))
+  .meta({ id: 'ListItemQuery' });
 export type ListItemQuery = z.infer<typeof ListItemQuery>;
 
 /** a member of a set or a sorted set */
 export const MemberQuery = z
   .object({ ...keyFields, ...binaryInput('member', 'The member') })
-  .superRefine(checkBase64Fields('key', 'member'));
+  .superRefine(checkBase64Fields('key', 'member'))
+  .meta({ id: 'MemberQuery' });
 export type MemberQuery = z.infer<typeof MemberQuery>;
 
 /** adds an element at the head or the tail of a list */
@@ -140,7 +144,8 @@ export type UpdateZSetMemberRequest = z.infer<typeof UpdateZSetMemberRequest>;
 /** a field of a hash */
 export const HashFieldQuery = z
   .object({ ...keyFields, ...binaryInput('field', 'Name of the field') })
-  .superRefine(checkBase64Fields('key', 'field'));
+  .superRefine(checkBase64Fields('key', 'field'))
+  .meta({ id: 'HashFieldQuery' });
 export type HashFieldQuery = z.infer<typeof HashFieldQuery>;
 
 /** adds a field to a hash */
@@ -179,13 +184,15 @@ export const StreamQuery = z
       .meta({ description: 'Id of the first entry to read ("-": the first entry), the next of the previous part' }),
     count: count.meta({ description: 'Number of entries to read' }),
   })
-  .superRefine(checkBase64Fields('key'));
+  .superRefine(checkBase64Fields('key'))
+  .meta({ id: 'StreamQuery' });
 export type StreamQuery = z.infer<typeof StreamQuery>;
 
 /** an entry of a stream */
 export const StreamEntryQuery = z
   .object({ ...keyFields, id: z.string().regex(STREAM_ID).meta({ description: 'Id of the entry' }) })
-  .superRefine(checkBase64Fields('key'));
+  .superRefine(checkBase64Fields('key'))
+  .meta({ id: 'StreamEntryQuery' });
 export type StreamEntryQuery = z.infer<typeof StreamEntryQuery>;
 
 /** adds an entry to a stream */

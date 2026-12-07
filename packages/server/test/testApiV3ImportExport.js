@@ -137,10 +137,10 @@ describe('API v3 import and export', function () {
       expect(await redis.exists('a')).to.equal(0);
     });
 
-    it('rejects files larger than server.clientMaxBodySize with 422', async function () {
+    it('rejects files larger than server.clientMaxBodySize with 413', async function () {
       const smallApp = await startApp({ env: { CLIENT_MAX_BODY_SIZE: '1kb' } });
       try {
-        await expectProblem(await importFile(smallApp, `SET a "${'x'.repeat(2000)}"`), 422);
+        await expectProblem(await importFile(smallApp, `SET a "${'x'.repeat(2000)}"`), 413);
         expect(await redis.exists('a')).to.equal(0);
         expect((await importFile(smallApp, 'SET a 1')).status).to.equal(200);
       } finally {

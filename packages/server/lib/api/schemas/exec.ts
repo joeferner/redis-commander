@@ -25,8 +25,6 @@ export type RedisReply =
   | { type: 'error'; message: string }
   | { type: 'array'; items: RedisReply[] };
 
-// TODO: the document has no definition of RedisReply (a self $ref) until fixed, a recursive schema is a case of it:
-// https://github.com/joeferner/covenix/issues/60
 export const RedisReply: z.ZodType<RedisReply> = z
   .discriminatedUnion('type', [
     z

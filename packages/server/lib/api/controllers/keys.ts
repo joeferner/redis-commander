@@ -13,6 +13,7 @@ import {
   Post,
   Put,
   Query,
+  QueryParam,
   Returns,
   ReturnsProblem,
   Route,
@@ -26,12 +27,11 @@ import { connectionById, redisCommand } from '../redis.js';
 import * as keyBytes from '../../services/keyBytes.js';
 import type { RedisConnection } from '../../types.js';
 import { fromBytes, toBytes } from '../binary.js';
-import { QueryObject, RedisConnections } from '../params.js';
+import { RedisConnections } from '../params.js';
 import {
   CreateKeyRequest,
   DeletePrefixRequest,
   KeyInfo,
-  KeyQuery,
   KeyRef,
   KeySearchQuery,
   KeySearchResult,
@@ -107,7 +107,7 @@ export class KeysController {
   @Returns(200, KeyTreePage)
   @ReturnsProblem(404, { description: 'No connection with this id' })
   async getKeyTree(
-    @QueryObject() query: z.infer<typeof KeyTreeQuery>,
+    @QueryParam() query: z.infer<typeof KeyTreeQuery>,
     @RedisConnections() connections: ConnectionWrapper,
   ): Promise<KeyTreePage> {
     const redis = connectionById(connections, query.connectionId);
@@ -142,7 +142,7 @@ export class KeysController {
   @Returns(200, KeySearchResult)
   @ReturnsProblem(404, { description: 'No connection with this id' })
   async searchKeys(
-    @QueryObject() query: z.infer<typeof KeySearchQuery>,
+    @QueryParam() query: z.infer<typeof KeySearchQuery>,
     @RedisConnections() connections: ConnectionWrapper,
   ): Promise<KeySearchResult> {
     const redis = connectionById(connections, query.connectionId);
@@ -160,10 +160,10 @@ export class KeysController {
 
   @Get('info')
   @Summary('Type, time to live and size of a key')
-  @Query(KeyQuery)
+  @Query(KeyRef)
   @Returns(200, KeyInfo)
   @ReturnsProblem(404, { description: 'No connection with this id, or no such key' })
-  async getKeyInfo(@QueryObject() query: KeyRef, @RedisConnections() connections: ConnectionWrapper): Promise<KeyInfo> {
+  async getKeyInfo(@QueryParam() query: KeyRef, @RedisConnections() connections: ConnectionWrapper): Promise<KeyInfo> {
     const redis = connectionById(connections, query.connectionId);
     return keyInfo(redis, toBytes(query.key, query.keyEncoding));
   }
@@ -228,10 +228,10 @@ export class KeysController {
   @Delete('')
   @Summary('Delete a key')
   @Writes()
-  @Query(KeyQuery)
+  @Query(KeyRef)
   @Returns(204)
   @ReturnsProblem(404, { description: 'No connection with this id, or no such key' })
-  async deleteKey(@QueryObject() query: KeyRef, @RedisConnections() connections: ConnectionWrapper): Promise<void> {
+  async deleteKey(@QueryParam() query: KeyRef, @RedisConnections() connections: ConnectionWrapper): Promise<void> {
     const redis = connectionById(connections, query.connectionId);
     if (!(await redisCommand(keyBytes.deleteKey(redis, toBytes(query.key, query.keyEncoding))))) {
       throw new CovenixError(404, 'No such key');

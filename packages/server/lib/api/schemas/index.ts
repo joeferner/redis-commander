@@ -42,7 +42,6 @@ export {
   DeletePrefixRequest,
   KeyInfo,
   KeyName,
-  KeyQuery,
   KeyRef,
   KeySearchQuery,
   KeySearchResult,

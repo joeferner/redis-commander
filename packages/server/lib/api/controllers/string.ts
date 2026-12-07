@@ -1,13 +1,13 @@
 // Values of string keys. Replaces the string parts of GET /apiv2/key and POST /apiv2/key (stringValue).
 // Keys are created with POST /keys and deleted with DELETE /keys.
 
-import { Body, BodyParam, Get, Put, Query, Returns, ReturnsProblem, Route, Summary, Tags } from 'covenix';
+import { Body, BodyParam, Get, Put, Query, QueryParam, Returns, ReturnsProblem, Route, Summary, Tags } from 'covenix';
 import type { ConnectionWrapper } from '../../connections.js';
 import * as stringService from '../../services/string.js';
 import { fromBytes, toBytes } from '../binary.js';
-import { QueryObject, RedisConnections } from '../params.js';
+import { RedisConnections } from '../params.js';
 import { connectionById, redisCommand, requireType } from '../redis.js';
-import { KeyQuery, SetStringRequest, StringValue, type KeyRef } from '../schemas/index.js';
+import { SetStringRequest, StringValue, KeyRef } from '../schemas/index.js';
 import { Authenticated, Writes } from '../security.js';
 
 // method names are the operationIds, unique in the API
@@ -17,12 +17,12 @@ import { Authenticated, Writes } from '../security.js';
 export class StringController {
   @Get('')
   @Summary('Value of a string key')
-  @Query(KeyQuery)
+  @Query(KeyRef)
   @Returns(200, StringValue)
   @ReturnsProblem(404, { description: 'No connection with this id, or no such key' })
   @ReturnsProblem(409, { description: 'The key is not a string' })
   async getString(
-    @QueryObject() query: KeyRef,
+    @QueryParam() query: KeyRef,
     @RedisConnections() connections: ConnectionWrapper,
   ): Promise<StringValue> {
     const redis = connectionById(connections, query.connectionId);

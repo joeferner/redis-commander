@@ -56,13 +56,26 @@ describe('API v3', function () {
       for (const p of Object.keys(doc.paths)) expect(p).to.not.include(':');
     });
 
-    // TODO: covenix emits named schemas used directly by a route as a $ref to themselves; turn into it() once fixed:
-    // https://github.com/joeferner/covenix/issues/60
-    it.fails('defines every component (no component is a $ref to itself)', async function () {
+    it('defines every component (no component is a $ref to itself)', async function () {
       const doc = await (await app.fetch('/api/v3/openapi.json')).json();
       for (const [name, schema] of Object.entries(doc.components.schemas)) {
         expect(schema.$ref, name).to.not.equal(`#/components/schemas/${name}`);
       }
+    });
+
+    it('requires the session token by default, the sign-in and the auth status are public', async function () {
+      const doc = await (await app.fetch('/api/v3/openapi.json')).json();
+      expect(doc.security).to.deep.equal([{ session: [] }]);
+      const ops = Object.entries(doc.paths).flatMap(([p, methods]) =>
+        Object.entries(methods).map(([method, op]) => [`${method.toUpperCase()} ${p}`, op.security]),
+      );
+      const open = ops.filter(([, security]) => security?.length === 0).map(([op]) => op);
+      expect(open.sort()).to.deep.equal([
+        'GET /api/v3/auth/status',
+        'POST /api/v3/auth/signin',
+        'POST /api/v3/auth/sso',
+      ]);
+      expect(Object.fromEntries(ops)['POST /api/v3/auth/token']).to.deep.equal([{ session: [] }]);
     });
 
     it('has the security headers of all responses', async function () {
@@ -277,7 +290,8 @@ describe('API v3', function () {
     it('the named schemas are components of the OpenAPI document', async function () {
       const doc = await (await fetch(`${baseUrl}/api/v3/openapi.json`)).json();
       expect(Object.keys(doc.components.schemas)).to.include.members([
-        'KeyRef',
+        // request form of KeyRef (keyEncoding has a default)
+        'KeyRefInput',
         'ConnectionId',
         'Encoding',
         'RedisValue',
@@ -287,7 +301,7 @@ describe('API v3', function () {
       ]);
       const operation = doc.paths['/api/v3/value/read'].post;
       expect(operation.requestBody.content['application/json'].schema).to.deep.equal({
-        $ref: '#/components/schemas/KeyRef',
+        $ref: '#/components/schemas/KeyRefInput',
       });
       expect(operation.responses['200'].content['application/json'].schema).to.deep.equal({
         $ref: '#/components/schemas/RedisValue',
