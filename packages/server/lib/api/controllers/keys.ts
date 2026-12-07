@@ -21,9 +21,9 @@ import {
   Tags,
 } from 'covenix';
 import config from 'config';
-import { ReplyError } from 'ioredis';
 import { z } from 'zod';
 import type { ConnectionWrapper } from '../../connections.js';
+import { connectionById, redisCommand } from '../redis.js';
 import * as keyBytes from '../../services/keyBytes.js';
 import type { RedisConnection } from '../../types.js';
 import { fromBytes, toBytes } from '../binary.js';
@@ -49,23 +49,6 @@ import { Authenticated, Writes } from '../security.js';
  *  TODO: use @QueryParam() once its name is optional: https://github.com/joeferner/covenix/issues/63
  */
 const QueryObject = QueryParam as unknown as () => ParameterDecorator;
-
-/** the connection with this id, 404 if there is none */
-export function connectionById(connections: ConnectionWrapper, connectionId: string): RedisConnection {
-  const connection = connections.findByConnectionId(connectionId);
-  if (!connection) throw new CovenixError(404, `No connection ${connectionId}`);
-  return connection;
-}
-
-/** runs a Redis command, an error reply of Redis (e.g. WRONGTYPE, an invalid stream id) is a 422 with its message */
-async function redisCommand<T>(command: Promise<T>): Promise<T> {
-  try {
-    return await command;
-  } catch (err) {
-    if (err instanceof (ReplyError as new () => Error)) throw new CovenixError(422, err.message);
-    throw err;
-  }
-}
 
 /** the value of a new key as bytes */
 function newValueBytes(value: NewKeyValue): keyBytes.NewValueBytes {

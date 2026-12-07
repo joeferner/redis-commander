@@ -8,6 +8,7 @@
 * API v3 UI settings (`/api/v3/config`); the auth status tells the header to send the session token in
 * API v3 server info by section with the keys of Redis, cluster nodes (`/api/v3/servers`) and the commands for the CLI autocomplete (`/api/v3/commands`)
 * API v3 keys (`/api/v3/keys`): key tree per prefix (paged), search, type/TTL/size, create with a value of any type, rename, TTL, delete, delete a branch; key names and values may be any bytes (base64)
+* API v3 values of string and JSON keys (`/api/v3/strings`, `/api/v3/json`): read and replace, the time to live is kept
 
 ## Version 0.12.0
 #### Upgrade notes
