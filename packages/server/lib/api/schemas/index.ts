@@ -15,13 +15,27 @@ export {
   TlsSettings,
 } from './connection.js';
 export type { NewConnectionInput } from './connection.js';
-export { KeyRef } from './key.js';
+export {
+  CreateKeyRequest,
+  DeletePrefixRequest,
+  KeyInfo,
+  KeyName,
+  KeyQuery,
+  KeyRef,
+  KeySearchQuery,
+  KeySearchResult,
+  KeyTreePage,
+  KeyTreeQuery,
+  RenameKeyRequest,
+  SetTtlRequest,
+} from './key.js';
 export type { KeyRefInput } from './key.js';
 export { KeyTreeNode, KeyType } from './keyTree.js';
 export { ProblemDetails } from './problem.js';
 export {
   HashValue,
   ListValue,
+  NewKeyValue,
   ReJsonValue,
   RedisValue,
   SetValue,
