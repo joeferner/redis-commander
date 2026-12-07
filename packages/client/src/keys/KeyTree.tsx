@@ -1,14 +1,14 @@
 import { Box, Button, Group, Loader, Menu, Text, UnstyledButton } from '@mantine/core';
-import { useQueryClient, type Query } from '@tanstack/react-query';
+import { useQueryClient } from '@tanstack/react-query';
 import { useVirtualizer } from '@tanstack/react-virtual';
 import { useEffect, useId, useRef, useState, type KeyboardEvent, type MouseEvent } from 'react';
 import type { Connection, KeyName, KeyTreeNode } from '../api/api.gen';
-import { queryKeys } from '../api/api.hooks.gen';
 import { errorMessage } from '../api/errors';
 import { connectionName } from '../connections/connectionName';
 import classes from './KeyTree.module.css';
 import { ROOT, startsWith } from './keyNames';
-import { buildRows, levelId, ROOT_LEVEL, type NodeRow, type TreeRow } from './treeRows';
+import { isTreeQuery } from './keyTreeQueries';
+import { buildRows, ROOT_LEVEL, type NodeRow, type TreeRow } from './treeRows';
 import { PAGE_SIZE, useKeyTreeLevels, type LevelRequest } from './useKeyTreeLevels';
 
 /** A key the user selected in the tree */
@@ -20,20 +20,6 @@ export interface SelectedKey {
 
 const ROW_HEIGHT = 28;
 const INDENT = 16;
-
-/** true for a query of a level of the key tree of the connection whose level id is accepted by `levels` */
-function isTreeQuery(query: Query, connectionId: string, levels: (id: string) => boolean): boolean {
-  const [group, operation, args] = query.queryKey as [unknown, unknown, { query?: Record<string, unknown> }?];
-  const q = args?.query;
-  if (group !== queryKeys.keys.all[0] || operation !== 'getKeyTree' || q?.['connectionId'] !== connectionId) {
-    return false;
-  }
-  const prefix: KeyName = {
-    key: typeof q['prefix'] === 'string' ? q['prefix'] : '',
-    keyEncoding: q['prefixEncoding'] === 'base64' ? 'base64' : 'utf8',
-  };
-  return levels(levelId(prefix));
-}
 
 /**
  * The keys of a connection as a tree: the parts of the key names separated by the folding char of the connection are

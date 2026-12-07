@@ -6,6 +6,9 @@ import { errorMessage, hasStatus } from '../api/errors';
 import { displayName } from '../keys/keyNames';
 import { formatTtl } from './format';
 import { invalidateKey } from './keyQueries';
+import { ListValueView } from './collection/ListValueView';
+import { SetValueView } from './collection/SetValueView';
+import { ZSetValueView } from './collection/ZSetValueView';
 import { StringValueView } from './StringValueView';
 
 /** The selected key: its name, type, time to live and size, and the view of its value */
@@ -48,14 +51,26 @@ export function KeyDetails(props: { connectionId: string; name: KeyName }) {
               </Text>
             )}
           </Group>
-          {info.data.type === 'string' ? (
-            <StringValueView keyRef={keyRef} />
-          ) : (
-            // TODO: the other types (Phase 5 items "Lists, sets, sorted sets", "Hashes, streams", "ReJSON")
-            <Text c="dimmed">The values of type {info.data.type} cannot be shown yet.</Text>
-          )}
+          <ValueView type={info.data.type} keyRef={keyRef} />
         </>
       )}
     </Stack>
   );
+}
+
+/** The view of the value of a key by its type */
+function ValueView({ type, keyRef }: { type: string; keyRef: KeyRef }) {
+  switch (type) {
+    case 'string':
+      return <StringValueView keyRef={keyRef} />;
+    case 'list':
+      return <ListValueView keyRef={keyRef} />;
+    case 'set':
+      return <SetValueView keyRef={keyRef} />;
+    case 'zset':
+      return <ZSetValueView keyRef={keyRef} />;
+    default:
+      // TODO: the other types (Phase 5 items "Hashes, streams", "ReJSON")
+      return <Text c="dimmed">The values of type {type} cannot be shown yet.</Text>;
+  }
 }
