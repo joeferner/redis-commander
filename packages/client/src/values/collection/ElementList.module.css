@@ -1,0 +1,49 @@
+.table {
+  border: 1px solid var(--mantine-color-default-border);
+  border-radius: var(--mantine-radius-sm);
+  overflow: hidden;
+}
+
+.header {
+  display: grid;
+  gap: var(--mantine-spacing-sm);
+  padding: 4px var(--mantine-spacing-xs);
+  border-bottom: 1px solid var(--mantine-color-default-border);
+  background: var(--mantine-color-default);
+  font-size: var(--mantine-font-size-xs);
+  font-weight: 600;
+  color: var(--mantine-color-dimmed);
+}
+
+.scroll {
+  max-height: 60vh;
+  overflow: auto;
+}
+
+.rows {
+  position: relative;
+}
+
+.row {
+  position: absolute;
+  top: 0;
+  left: 0;
+  display: grid;
+  gap: var(--mantine-spacing-sm);
+  align-items: center;
+  width: 100%;
+  height: 30px;
+  padding: 0 var(--mantine-spacing-xs);
+  font-family: var(--mantine-font-family-monospace);
+  font-size: var(--mantine-font-size-sm);
+}
+
+.row:hover {
+  background: var(--mantine-color-default-hover);
+}
+
+.cell {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
