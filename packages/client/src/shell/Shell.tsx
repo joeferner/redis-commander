@@ -20,6 +20,7 @@ import type { Connection, KeyName, UiConfig } from '../api/api.gen';
 import { useConfigGetUiConfig, useConnectionsListConnections } from '../api/api.hooks.gen';
 import { useAuth } from '../auth/AuthContext';
 import { ApiErrorAlert } from '../components/ApiErrorAlert';
+import { CliConsole } from '../cli/CliConsole';
 import { AddConnectionDialog } from '../connections/AddConnectionDialog';
 import { connectionName } from '../connections/connectionName';
 import { RemoveConnectionDialog } from '../connections/RemoveConnectionDialog';
@@ -205,11 +206,11 @@ function Layout({ config }: { config: UiConfig }) {
             {cliOpen ? 'Close' : 'Open'}
           </Text>
         </UnstyledButton>
-        {/* TODO: CLI console (Phase 5 item "CLI console with command history and autocomplete") */}
-        {cliOpen && (
-          <Text c="dimmed" size="sm" px="md">
-            Commands for the selected connection.
-          </Text>
+        {/* kept while closed: the output and the line stay */}
+        {connection && (
+          <Box h={cliHeight - CLI_BAR_HEIGHT} display={cliOpen ? undefined : 'none'}>
+            <CliConsole connection={connection} active={cliOpen} />
+          </Box>
         )}
       </AppShell.Footer>
 
