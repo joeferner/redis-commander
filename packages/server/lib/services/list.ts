@@ -2,7 +2,9 @@
  * Keys of type list.
  */
 
+import { randomBytes } from 'node:crypto';
 import type { RedisConnection } from '../types.js';
+import { execMulti } from './keyBytes.js';
 import { logged } from './logged.js';
 
 /** value set at the index of an element before all elements with this value are removed */
@@ -53,4 +55,62 @@ export async function removeListValue(redis: RedisConnection, key: string, index
   // otherwise all list elements with the same value would be removed
   await setListValue(redis, key, index, REMOVED_MARKER);
   await logged('removeListValue', redis.lrem(key, 0, REMOVED_MARKER));
+}
+
+/** a part of a list as bytes and the length of the whole list */
+export interface ListPageBytes {
+  items: Buffer[];
+  length: number;
+}
+
+/** count elements of the list as bytes starting at index start */
+export async function getListPageBytes(
+  redis: RedisConnection,
+  key: Buffer,
+  start: number,
+  count: number,
+): Promise<ListPageBytes> {
+  const [items, length] = await Promise.all([redis.lrangeBuffer(key, start, start + count - 1), redis.llen(key)]);
+  return { items, length };
+}
+
+/** adds the element at the head or the tail of an existing list, false if the key does not exist */
+export async function pushListItem(
+  redis: RedisConnection,
+  key: Buffer,
+  value: Buffer,
+  position: 'head' | 'tail',
+): Promise<boolean> {
+  const length = position === 'head' ? await redis.lpushx(key, value) : await redis.rpushx(key, value);
+  return length > 0;
+}
+
+/** true for the error of Redis for an index outside of the list */
+function isIndexOutOfRange(err: unknown): boolean {
+  return err instanceof Error && /index out of range/i.test(err.message);
+}
+
+/** replaces the element at the index (negative: from the end), false if there is no element at the index */
+export async function setListItem(redis: RedisConnection, key: Buffer, index: number, value: Buffer): Promise<boolean> {
+  try {
+    await redis.lset(key, index, value);
+    return true;
+  } catch (err) {
+    if (isIndexOutOfRange(err)) return false;
+    throw err;
+  }
+}
+
+/** removes the element at the index (negative: from the end), false if there is no element at the index */
+export async function removeListItem(redis: RedisConnection, key: Buffer, index: number): Promise<boolean> {
+  // Redis removes elements by value only: the element is replaced by a marker no other element has, then the marker
+  // is removed, in one transaction
+  const marker = Buffer.concat([Buffer.from('redis-commander-removed:'), randomBytes(16)]);
+  try {
+    await execMulti(redis.multi().lset(key, index, marker).lrem(key, 1, marker));
+    return true;
+  } catch (err) {
+    if (isIndexOutOfRange(err)) return false;
+    throw err;
+  }
 }

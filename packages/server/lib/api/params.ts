@@ -1,6 +1,6 @@
 // Parameter decorators of the controllers for the state of the app (app.locals, set by lib/app.ts)
 
-import { CovenixError, createParamDecorator } from 'covenix';
+import { CovenixError, QueryParam, createParamDecorator } from 'covenix';
 import type { ConnectionWrapper } from '../connections.js';
 import { appLocals } from '../express/middlewares.js';
 import type { SaveConfig } from '../services/connections.js';
@@ -29,3 +29,8 @@ export const ConnectionOfPath = createParamDecorator<RedisConnection>(({ req }) 
 
 /** true in read-only mode (redis.readOnly) */
 export const ReadOnlyMode = createParamDecorator<boolean>(({ req }) => appLocals(req.app).redisReadOnly);
+
+/** injects the whole query string parsed by @Query (covenix does it without a name, its typings require one)
+ *  TODO: use @QueryParam() once its name is optional: https://github.com/joeferner/covenix/issues/63
+ */
+export const QueryObject = QueryParam as unknown as () => ParameterDecorator;

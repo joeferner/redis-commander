@@ -13,7 +13,6 @@ import {
   Post,
   Put,
   Query,
-  QueryParam,
   Returns,
   ReturnsProblem,
   Route,
@@ -27,7 +26,7 @@ import { connectionById, redisCommand } from '../redis.js';
 import * as keyBytes from '../../services/keyBytes.js';
 import type { RedisConnection } from '../../types.js';
 import { fromBytes, toBytes } from '../binary.js';
-import { RedisConnections } from '../params.js';
+import { QueryObject, RedisConnections } from '../params.js';
 import {
   CreateKeyRequest,
   DeletePrefixRequest,
@@ -44,11 +43,6 @@ import {
   type NewKeyValue,
 } from '../schemas/index.js';
 import { Authenticated, Writes } from '../security.js';
-
-/** injects the whole query string parsed by @Query (covenix does it without a name, its typings require one)
- *  TODO: use @QueryParam() once its name is optional: https://github.com/joeferner/covenix/issues/63
- */
-const QueryObject = QueryParam as unknown as () => ParameterDecorator;
 
 /** the value of a new key as bytes */
 function newValueBytes(value: NewKeyValue): keyBytes.NewValueBytes {

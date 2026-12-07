@@ -4,7 +4,7 @@
  */
 
 import config from 'config';
-import { Cluster, type Redis } from 'ioredis';
+import { Cluster, type ChainableCommander, type Redis } from 'ioredis';
 import type { RedisConnection } from '../types.js';
 
 /** escapes the glob characters of SCAN/KEYS patterns (* ? [ ] \), the bytes match themselves */
@@ -257,8 +257,14 @@ export async function createKey(
       break;
   }
   if (ttl) multi.expire(key, ttl);
+  await execMulti(multi);
+  return true;
+}
+
+/** runs the transaction, throws the first error of its commands; returns the replies */
+export async function execMulti(multi: ChainableCommander): Promise<unknown[]> {
   const results = (await multi.exec()) ?? [];
   const failed = results.find(([err]) => err);
   if (failed?.[0]) throw failed[0];
-  return true;
+  return results.map(([, reply]) => reply);
 }

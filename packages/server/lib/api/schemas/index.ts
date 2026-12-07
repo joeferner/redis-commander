@@ -4,7 +4,20 @@
 export { AuthStatus, SessionTokens, SignInRequest, SsoSignInRequest } from './auth.js';
 export { JsonViewType, UiConfig } from './config.js';
 export { ClusterNode, ServerInfo } from './server.js';
-export { SetJsonRequest, SetStringRequest } from './valueRequests.js';
+export {
+  AddListItemRequest,
+  AddSetMemberRequest,
+  AddZSetMemberRequest,
+  ListItemQuery,
+  MemberQuery,
+  RangeQuery,
+  ReplaceSetMemberRequest,
+  ScanQuery,
+  SetJsonRequest,
+  SetListItemRequest,
+  SetStringRequest,
+  UpdateZSetMemberRequest,
+} from './valueRequests.js';
 export { Encoding, isBase64, checkBase64Fields } from './encoding.js';
 export {
   Connection,
