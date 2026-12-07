@@ -7,6 +7,7 @@ import {
   Center,
   Group,
   Loader,
+  Stack,
   Text,
   Title,
   Tooltip,
@@ -15,11 +16,13 @@ import {
   useMantineColorScheme,
 } from '@mantine/core';
 import { useState } from 'react';
-import type { UiConfig } from '../api/api.gen';
+import type { Connection, UiConfig } from '../api/api.gen';
 import { useConfigGetUiConfig, useConnectionsListConnections } from '../api/api.hooks.gen';
 import { useAuth } from '../auth/AuthContext';
 import { ApiErrorAlert } from '../components/ApiErrorAlert';
+import { AddConnectionDialog } from '../connections/AddConnectionDialog';
 import { connectionName } from '../connections/connectionName';
+import { RemoveConnectionDialog } from '../connections/RemoveConnectionDialog';
 import { ConnectionSelect } from './ConnectionSelect';
 import classes from './Shell.module.css';
 import { UiConfigContext } from './UiConfigContext';
@@ -68,6 +71,8 @@ function Layout({ config }: { config: UiConfig }) {
   const [selectedId, setSelectedId] = useState<string | null>(null);
   // the first connection until the user picks one, and again if the picked one is removed
   const connection = connections.data?.find((item) => item.id === selectedId) ?? connections.data?.[0];
+  const [adding, setAdding] = useState(false);
+  const [removing, setRemoving] = useState<Connection | null>(null);
   const [cliOpen, setCliOpen] = useState(config.cliOpen);
   const [sidebarWidth, sidebarHandle] = useResize({
     initial: config.sidebarWidth,
@@ -108,6 +113,17 @@ function Layout({ config }: { config: UiConfig }) {
             />
           )}
           {connections.isPending && <Loader size="sm" aria-label="Loading the connections" />}
+          {/* adding and removing connections changes no data in Redis: allowed in read-only mode too */}
+          <Group gap={4} wrap="nowrap">
+            <Button variant="subtle" size="compact-sm" onClick={() => setAdding(true)}>
+              Add
+            </Button>
+            {connection && (
+              <Button variant="subtle" color="gray" size="compact-sm" onClick={() => setRemoving(connection)}>
+                Remove
+              </Button>
+            )}
+          </Group>
           <Box flex={1} />
           {config.readOnly && (
             <Tooltip label="Data cannot be changed (redis.readOnly)">
@@ -141,7 +157,10 @@ function Layout({ config }: { config: UiConfig }) {
           />
         )}
         {connections.isSuccess && connections.data.length === 0 && (
-          <Text c="dimmed">No Redis server is configured.</Text>
+          <Stack align="flex-start">
+            <Text c="dimmed">No Redis server is configured.</Text>
+            <Button onClick={() => setAdding(true)}>Add a connection</Button>
+          </Stack>
         )}
         {/* TODO: details of the selected key (Phase 5 item "Value views and editors per type") */}
         {connection && <Text c="dimmed">Select a key in the tree to see its value.</Text>}
@@ -170,6 +189,13 @@ function Layout({ config }: { config: UiConfig }) {
           </Text>
         )}
       </AppShell.Footer>
+
+      <AddConnectionDialog
+        opened={adding}
+        onClose={() => setAdding(false)}
+        onAdded={(added) => setSelectedId(added.id)}
+      />
+      <RemoveConnectionDialog connection={removing} onClose={() => setRemoving(null)} />
     </AppShell>
   );
 }
