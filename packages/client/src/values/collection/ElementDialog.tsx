@@ -1,4 +1,4 @@
-import { Alert, Button, Group, Modal, Stack, Text } from '@mantine/core';
+import { Alert, Button, Group, Input, Modal, Stack, Text } from '@mantine/core';
 import { useState, type ReactNode } from 'react';
 import type { Encoding } from '../../api/api.gen';
 import { escapeBytes, toBytes } from '../../api/bytes';
@@ -12,8 +12,8 @@ export interface ElementValue {
 }
 
 /**
- * Shows, adds or changes an element of a list, set or sorted set: its value in the editor, other fields (score,
- * position) as `fields`. A binary value (not UTF-8) is shown with \xNN escapes and not edited: Save then sends null
+ * Shows, adds or changes an element of a list, set, sorted set or hash: its value in the editor, other fields (score,
+ * position, field name) as `fields`. A binary value (not UTF-8) is shown with \xNN escapes and not edited: Save then sends null
  * as the value, so the other fields can still change. Delete asks first.
  */
 export function ElementDialog(props: {
@@ -22,8 +22,12 @@ export function ElementDialog(props: {
   value: ElementValue | null;
   readOnly: boolean;
   fields?: ReactNode;
+  /** shows the other fields above the value (a hash field name) instead of below */
+  fieldsFirst?: boolean;
   /** false while the other fields are not valid */
   fieldsValid?: boolean;
+  /** false if a new element may have an empty value (a hash field), default true */
+  requireValue?: boolean;
   onSave: (text: string | null) => void;
   onDelete?: () => void;
   pending: boolean;
@@ -38,6 +42,12 @@ export function ElementDialog(props: {
   return (
     <Modal opened onClose={props.onClose} title={props.title} size="xl">
       <Stack>
+        {props.fieldsFirst && (
+          <>
+            {props.fields}
+            <Input.Label mb={-12}>Value</Input.Label>
+          </>
+        )}
         <LazyCodeEditor
           label="Value"
           value={shown}
@@ -51,7 +61,7 @@ export function ElementDialog(props: {
             The value is not UTF-8 text: it is shown with \xNN escapes and cannot be edited as text.
           </Text>
         )}
-        {props.fields}
+        {!props.fieldsFirst && props.fields}
         {props.error !== null && props.error !== undefined && (
           <Alert color="red" title="Not saved">
             {errorMessage(props.error)}
@@ -83,7 +93,9 @@ export function ElementDialog(props: {
             {!props.readOnly && (
               <Button
                 loading={props.pending && !confirmDelete}
-                disabled={props.fieldsValid === false || (props.value === null && text === '')}
+                disabled={
+                  props.fieldsValid === false || (props.value === null && props.requireValue !== false && text === '')
+                }
                 onClick={() => props.onSave(binary ? null : text)}
               >
                 {props.value === null ? 'Add' : 'Save'}
