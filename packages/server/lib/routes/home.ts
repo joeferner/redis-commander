@@ -1,7 +1,7 @@
 import * as myUtils from '../util.js';
 import config from 'config';
 import * as connectionService from '../services/connections.js';
-import express, { type Request, type Response, type Router } from 'express';
+import express, { type Request, type RequestHandler, type Response, type Router } from 'express';
 import type { ConnectionOptions } from 'tls';
 import { appLocals, bodyOf } from '../express/middlewares.js';
 import type { ConnectionConfig } from '../types.js';
@@ -31,14 +31,15 @@ function customTLS(body: Record<string, unknown>, prefix: string): ConnectionOpt
   return tls;
 }
 
-export default function (): Router {
+/** @param deprecation middleware marking the routes as deprecated (replaced by the API v3) */
+export default function (deprecation: RequestHandler): Router {
   const router = express.Router();
 
-  router.get('/connections', getConnections);
-  router.post('/login', postLogin);
-  router.post('/login/detectDb', postLoginDetectDb);
-  router.get('/config', getConfig);
-  router.post('/logout/:connectionId', postLogout);
+  router.get('/connections', deprecation, getConnections);
+  router.post('/login', deprecation, postLogin);
+  router.post('/login/detectDb', deprecation, postLoginDetectDb);
+  router.get('/config', deprecation, getConfig);
+  router.post('/logout/:connectionId', deprecation, postLogout);
 
   function getConnections(req: Request, res: Response): void {
     res.json({

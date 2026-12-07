@@ -7,6 +7,7 @@ import crypto from 'crypto';
 import { createRequire } from 'module';
 import config from 'config';
 import routes from './routes/index.js';
+import { deprecated } from './express/deprecation.js';
 import { packageDir } from './packageDir.js';
 import { appLocals } from './express/middlewares.js';
 import { jwtVerify, signSessionTokens } from './express/sessionTokens.js';
@@ -102,7 +103,8 @@ export default function createApp(redisConnections: ConnectionWrapper): express.
     await signinSso(req, res, urlPrefix);
   });
 
-  app.post(`${urlPrefix}/${locals.signinPath}`, signin);
+  // deprecated, replaced by POST /api/v3/auth/signin
+  app.post(`${urlPrefix}/${locals.signinPath}`, deprecated(urlPrefix), signin);
 
   // API v3 (covenix) and its docs UI: the API routes declare their own security, not behind the session check of the
   // legacy routes; the OpenAPI document and the docs are public (they describe the open source API, no data)
