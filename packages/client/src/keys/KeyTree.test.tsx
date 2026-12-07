@@ -5,6 +5,9 @@ import { useState } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 import type { Connection, KeyTreeNode, KeyTreePage } from '../api/api.gen';
 import { json, problem, renderWithServer, type FakeRequest, type FakeServer } from '../test/renderApp';
+import { UiConfigContext } from '../shell/UiConfigContext';
+import { TEST_UI_CONFIG } from '../test/uiConfig';
+import type { KeyAction } from './actions/KeyActionDialog';
 import { KeyTree, type SelectedKey } from './KeyTree';
 import { nameBytes, nameOf } from './keyNames';
 
@@ -67,13 +70,14 @@ function compare(a: Uint8Array, b: Uint8Array): number {
 
 const text = (...keys: string[]) => keys.map((key) => new TextEncoder().encode(key));
 
-function Tree(props: { pageSize?: number }) {
+function Tree(props: { pageSize?: number; onAction?: (action: KeyAction) => void; readOnly?: boolean }) {
   const [selected, setSelected] = useState<SelectedKey | null>(null);
+  const { readOnly = false, ...rest } = props;
   return (
-    <>
-      <KeyTree connection={connection} selected={selected?.name ?? null} onSelect={setSelected} {...props} />
+    <UiConfigContext value={{ ...TEST_UI_CONFIG, readOnly }}>
+      <KeyTree connection={connection} selected={selected?.name ?? null} onSelect={setSelected} {...rest} />
       <output>{selected ? `selected ${selected.name.key} (${selected.name.keyEncoding})` : 'none'}</output>
-    </>
+    </UiConfigContext>
   );
 }
 

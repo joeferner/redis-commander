@@ -7,7 +7,7 @@ import type { CodeEditorProps } from '../../components/CodeEditor';
 import { UiConfigContext } from '../../shell/UiConfigContext';
 import { json, problem, renderWithServer, type FakeRequest, type FakeServer } from '../../test/renderApp';
 import { KeyDetails } from '../KeyDetails';
-import { STREAM_ID_PATTERN } from './StreamValueView';
+import { STREAM_ID_PATTERN } from './preview';
 
 // CodeMirror needs a layout jsdom does not have: a text area stands in for it
 vi.mock('../../components/CodeEditor', () => ({

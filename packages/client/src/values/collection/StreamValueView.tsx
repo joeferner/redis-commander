@@ -15,11 +15,8 @@ import { formatBytes } from '../format';
 import classes from './StreamValueView.module.css';
 import { ElementList } from './ElementList';
 import { PAGE_SIZE } from './ListValueView';
-import { previewText } from './preview';
+import { previewText, STREAM_ID_PATTERN } from './preview';
 import { useElementChanges } from './useElementChanges';
-
-/** An entry id XADD takes: "*" (Redis makes one), a time ("5"), a time and a sequence ("5-1") or "5-*" */
-export const STREAM_ID_PATTERN = /^(?:\*|\d+(?:-(?:\d+|\*))?)$/;
 
 /** The name=value pairs of an entry on one line */
 function entryPreview(entry: StreamEntry): string {

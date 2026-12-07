@@ -2,9 +2,11 @@ import { Box, Button, Group, Loader, Menu, Text, UnstyledButton } from '@mantine
 import { useQueryClient } from '@tanstack/react-query';
 import { useVirtualizer } from '@tanstack/react-virtual';
 import { useEffect, useId, useRef, useState, type KeyboardEvent, type MouseEvent } from 'react';
-import type { Connection, KeyName, KeyTreeNode } from '../api/api.gen';
+import type { Connection, KeyName } from '../api/api.gen';
 import { errorMessage } from '../api/errors';
 import { connectionName } from '../connections/connectionName';
+import { useReadOnly } from '../shell/UiConfigContext';
+import type { KeyAction } from './actions/KeyActionDialog';
 import classes from './KeyTree.module.css';
 import { ROOT, startsWith } from './keyNames';
 import { isTreeQuery } from './keyTreeQueries';
@@ -15,7 +17,6 @@ import { PAGE_SIZE, useKeyTreeLevels, type LevelRequest } from './useKeyTreeLeve
 export interface SelectedKey {
   connectionId: string;
   name: KeyName;
-  node: KeyTreeNode;
 }
 
 const ROW_HEIGHT = 28;
@@ -33,10 +34,14 @@ export function KeyTree(props: {
   connection: Connection;
   selected: KeyName | null;
   onSelect: (key: SelectedKey) => void;
+  /** add, rename, delete, TTL: left out (or read-only mode) for none */
+  onAction?: (action: KeyAction) => void;
   /** entries per request of a level */
   pageSize?: number;
 }) {
   const { connection } = props;
+  const readOnly = useReadOnly();
+  const onAction = readOnly ? undefined : props.onAction;
   const queryClient = useQueryClient();
   const domId = useId();
   const scrollRef = useRef<HTMLDivElement>(null);
@@ -103,7 +108,7 @@ export function KeyTree(props: {
   };
 
   const select = (row: NodeRow) => {
-    if (row.kind === 'key') props.onSelect({ connectionId: connection.id, name: row.name, node: row.node });
+    if (row.kind === 'key') props.onSelect({ connectionId: connection.id, name: row.name });
   };
 
   const activate = (row: TreeRow) => {
@@ -193,7 +198,7 @@ export function KeyTree(props: {
   return (
     <Box className={classes.root}>
       <Group justify="space-between" px="md" py="xs" wrap="nowrap">
-        <Text fw={600}>
+        <Text fw={600} style={{ whiteSpace: 'nowrap' }}>
           Keys{' '}
           {rootTotal !== undefined && (
             <Text span c="dimmed" fw={400}>
@@ -201,9 +206,16 @@ export function KeyTree(props: {
             </Text>
           )}
         </Text>
-        <Button variant="subtle" size="compact-sm" color="gray" onClick={() => refresh(() => true)}>
-          Refresh
-        </Button>
+        <Group gap={4} wrap="nowrap">
+          {onAction && (
+            <Button variant="subtle" size="compact-sm" onClick={() => onAction({ kind: 'add', prefix: '' })}>
+              Add key
+            </Button>
+          )}
+          <Button variant="subtle" size="compact-sm" color="gray" onClick={() => refresh(() => true)}>
+            Refresh
+          </Button>
+        </Group>
       </Group>
       {rootTotal === 0 && (
         <Text c="dimmed" size="sm" px="md">
@@ -280,12 +292,41 @@ export function KeyTree(props: {
               >
                 {menu.row.kind === 'folder' ? 'Copy prefix' : 'Copy name'}
               </Menu.Item>
-              {/* TODO: add, rename, delete (Phase 5 item "Key actions"), export (item "Import/export dialogs") */}
+              {onAction && <RowActions row={menu.row} onAction={onAction} />}
+              {/* TODO: export (Phase 5 item "Import/export dialogs") */}
             </>
           )}
         </Menu.Dropdown>
       </Menu>
     </Box>
+  );
+}
+
+/** The items of the context menu that change keys */
+function RowActions({ row, onAction }: { row: NodeRow; onAction: (action: KeyAction) => void }) {
+  const { name } = row;
+  if (row.kind === 'folder') {
+    return (
+      <>
+        <Menu.Divider />
+        <Menu.Item onClick={() => onAction({ kind: 'add', prefix: name.keyEncoding === 'utf8' ? name.key : '' })}>
+          Add key here…
+        </Menu.Item>
+        <Menu.Item color="red" onClick={() => onAction({ kind: 'deletePrefix', prefix: name })}>
+          Delete folder…
+        </Menu.Item>
+      </>
+    );
+  }
+  return (
+    <>
+      <Menu.Divider />
+      <Menu.Item onClick={() => onAction({ kind: 'rename', name })}>Rename…</Menu.Item>
+      <Menu.Item onClick={() => onAction({ kind: 'ttl', name })}>Time to live…</Menu.Item>
+      <Menu.Item color="red" onClick={() => onAction({ kind: 'delete', name })}>
+        Delete…
+      </Menu.Item>
+    </>
   );
 }
 
