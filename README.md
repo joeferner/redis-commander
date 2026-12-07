@@ -485,7 +485,9 @@ pick up changes there. Run `npm run build` only if the browserified client depen
 The Vite dev server of the web client (`npm run dev:client`, http://localhost:5173) needs the server
 started with `npm run dev`. Vite reloads the page on changes and forwards the `/api` requests to the
 server on port 8081; set `REDIS_COMMANDER_URL` (e.g. `REDIS_COMMANDER_URL=http://localhost:8082 npm run
-dev:client`) for a server elsewhere.
+dev:client`) for a server elsewhere. The proxy gives the requests of the page the server as `Origin`, so the
+cross-origin check of the server lets them through also when the dev server is opened by an address other than
+localhost.
 
 The web client is built on these libraries; use them instead of adding others for the same purpose:
 
@@ -501,7 +503,8 @@ The web client is built on these libraries; use them instead of adding others fo
   only the visible lines, so large values stay fast. Monaco and xterm.js are too heavy for this.
 
 Run the tests with `npm test`: the [vitest](https://vitest.dev) tests of `packages/shared`
-(`test/`, type checked by `tsc -b` too), of the web client (`packages/client/src/**/*.test.ts`) and of the
+(`test/`, type checked by `tsc -b` too), of the web client (`packages/client/src/**/*.test.{ts,tsx}`; the component
+tests render the app in jsdom against a fake server, see `src/test/renderApp.tsx`) and of the
 server (`packages/server/test/`). The integration tests of the server start the app as a separate process on a free
 port and need Redis (the one started above): they use database 15 and flush it before each test.
 In the dev container run `REDIS_TEST_HOST=172.17.0.1 npm test`. Set `REDIS_TEST_HOST`,

@@ -1,0 +1,204 @@
+import {
+  ActionIcon,
+  AppShell,
+  Badge,
+  Box,
+  Button,
+  Center,
+  Group,
+  Loader,
+  Text,
+  Title,
+  Tooltip,
+  UnstyledButton,
+  useComputedColorScheme,
+  useMantineColorScheme,
+} from '@mantine/core';
+import { useState } from 'react';
+import type { UiConfig } from '../api/api.gen';
+import { useConfigGetUiConfig, useConnectionsListConnections } from '../api/api.hooks.gen';
+import { useAuth } from '../auth/AuthContext';
+import { ApiErrorAlert } from '../components/ApiErrorAlert';
+import { connectionName } from '../connections/connectionName';
+import { ConnectionSelect } from './ConnectionSelect';
+import classes from './Shell.module.css';
+import { UiConfigContext } from './UiConfigContext';
+import { useResize } from './useResize';
+
+const HEADER_HEIGHT = 52;
+/** Height of the bar of the CLI when it is closed */
+const CLI_BAR_HEIGHT = 36;
+
+/**
+ * The layout of the app: the connections in the header, the key tree on the left, the details of the selected key in
+ * the middle and the CLI at the bottom. The tree and the CLI can be resized; their sizes at the start and whether the
+ * CLI is open come from the settings of the server (ui.sidebarWidth, ui.cliHeight, ui.cliOpen).
+ */
+export function Shell() {
+  // the settings do not change while the server runs
+  const config = useConfigGetUiConfig(undefined, { staleTime: Infinity });
+
+  if (config.isPending) {
+    return (
+      <Center mih="100vh">
+        <Loader aria-label="Loading" />
+      </Center>
+    );
+  }
+  if (config.isError) {
+    return (
+      <Center mih="100vh" p="md">
+        <ApiErrorAlert
+          title="The settings could not be loaded"
+          error={config.error}
+          onRetry={() => void config.refetch()}
+        />
+      </Center>
+    );
+  }
+  return (
+    <UiConfigContext value={config.data}>
+      <Layout config={config.data} />
+    </UiConfigContext>
+  );
+}
+
+function Layout({ config }: { config: UiConfig }) {
+  const connections = useConnectionsListConnections();
+  const [selectedId, setSelectedId] = useState<string | null>(null);
+  // the first connection until the user picks one, and again if the picked one is removed
+  const connection = connections.data?.find((item) => item.id === selectedId) ?? connections.data?.[0];
+  const [cliOpen, setCliOpen] = useState(config.cliOpen);
+  const [sidebarWidth, sidebarHandle] = useResize({
+    initial: config.sidebarWidth,
+    min: 160,
+    max: () => window.innerWidth - 240,
+    axis: 'x',
+    direction: 1,
+    label: 'Width of the key tree',
+  });
+  const [cliHeight, cliHandle] = useResize({
+    initial: config.cliHeight,
+    min: 80,
+    max: () => window.innerHeight - HEADER_HEIGHT - 120,
+    axis: 'y',
+    direction: -1,
+    label: 'Height of the CLI',
+  });
+
+  return (
+    <AppShell
+      header={{ height: HEADER_HEIGHT }}
+      navbar={{ width: sidebarWidth, breakpoint: 0 }}
+      footer={{ height: cliOpen ? cliHeight : CLI_BAR_HEIGHT }}
+      padding="md"
+      // no animation of the sizes: the panels follow the resize handles at once
+      transitionDuration={0}
+    >
+      <AppShell.Header>
+        <Group h="100%" px="md" gap="md" wrap="nowrap">
+          <Title order={1} size="h4" style={{ whiteSpace: 'nowrap' }}>
+            Redis Commander
+          </Title>
+          {connections.isSuccess && (
+            <ConnectionSelect
+              connections={connections.data}
+              value={connection}
+              onChange={(picked) => setSelectedId(picked.id)}
+            />
+          )}
+          {connections.isPending && <Loader size="sm" aria-label="Loading the connections" />}
+          <Box flex={1} />
+          {config.readOnly && (
+            <Tooltip label="Data cannot be changed (redis.readOnly)">
+              <Badge color="gray" variant="outline">
+                Read-only
+              </Badge>
+            </Tooltip>
+          )}
+          <ColorSchemeToggle />
+          <SignOutButton />
+        </Group>
+      </AppShell.Header>
+
+      <AppShell.Navbar p="md" aria-label="Keys">
+        <Text fw={600} mb="xs">
+          Keys
+        </Text>
+        {/* TODO: key tree (Phase 5 item "Key tree") */}
+        <Text c="dimmed" size="sm">
+          {connection ? `The keys of ${connectionName(connection)}.` : 'No connection selected.'}
+        </Text>
+        <Box className={classes.handleX} {...sidebarHandle} />
+      </AppShell.Navbar>
+
+      <AppShell.Main>
+        {connections.isError && (
+          <ApiErrorAlert
+            title="The connections could not be loaded"
+            error={connections.error}
+            onRetry={() => void connections.refetch()}
+          />
+        )}
+        {connections.isSuccess && connections.data.length === 0 && (
+          <Text c="dimmed">No Redis server is configured.</Text>
+        )}
+        {/* TODO: details of the selected key (Phase 5 item "Value views and editors per type") */}
+        {connection && <Text c="dimmed">Select a key in the tree to see its value.</Text>}
+      </AppShell.Main>
+
+      <AppShell.Footer component="section" aria-label="CLI">
+        {cliOpen && <Box className={classes.handleY} {...cliHandle} />}
+        <UnstyledButton
+          className={classes.cliBar}
+          h={CLI_BAR_HEIGHT}
+          px="md"
+          aria-expanded={cliOpen}
+          onClick={() => setCliOpen(!cliOpen)}
+        >
+          <Text fw={600} size="sm">
+            CLI {connection ? `· ${connectionName(connection)}` : ''}
+          </Text>
+          <Text c="dimmed" size="sm" ml="auto">
+            {cliOpen ? 'Close' : 'Open'}
+          </Text>
+        </UnstyledButton>
+        {/* TODO: CLI console (Phase 5 item "CLI console with command history and autocomplete") */}
+        {cliOpen && (
+          <Text c="dimmed" size="sm" px="md">
+            Commands for the selected connection.
+          </Text>
+        )}
+      </AppShell.Footer>
+    </AppShell>
+  );
+}
+
+function ColorSchemeToggle() {
+  const { setColorScheme } = useMantineColorScheme();
+  const dark = useComputedColorScheme('light') === 'dark';
+  const label = dark ? 'Light colors' : 'Dark colors';
+
+  return (
+    <Tooltip label={label}>
+      <ActionIcon
+        variant="subtle"
+        color="gray"
+        aria-label={label}
+        onClick={() => setColorScheme(dark ? 'light' : 'dark')}
+      >
+        {dark ? '☀' : '☾'}
+      </ActionIcon>
+    </Tooltip>
+  );
+}
+
+function SignOutButton() {
+  const auth = useAuth();
+  if (!auth.signInRequired) return null;
+  return (
+    <Button variant="subtle" color="gray" size="compact-sm" onClick={auth.signOut}>
+      Sign out
+    </Button>
+  );
+}

@@ -1,0 +1,38 @@
+/* the handles of the resizable panels: a thin line at the edge, wider to grab than to see */
+.handleX,
+.handleY {
+  position: absolute;
+  z-index: 1;
+  touch-action: none;
+  outline-offset: -2px;
+}
+
+.handleX {
+  top: 0;
+  right: -3px;
+  bottom: 0;
+  width: 6px;
+  cursor: col-resize;
+}
+
+.handleY {
+  top: -3px;
+  right: 0;
+  left: 0;
+  height: 6px;
+  cursor: row-resize;
+}
+
+.handleX:hover,
+.handleY:hover,
+.handleX:focus-visible,
+.handleY:focus-visible {
+  background: var(--mantine-primary-color-filled);
+}
+
+.cliBar {
+  display: flex;
+  align-items: center;
+  width: 100%;
+  border-bottom: 1px solid var(--app-shell-border-color);
+}
