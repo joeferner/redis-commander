@@ -66,6 +66,12 @@ jobs:
           npm run build
           git diff --exit-code -- packages/server/web/static/scripts/vendor.js \
             || { echo "::error::packages/server/web/static/scripts/vendor.js is out of date, run 'npm run build' and commit it"; exit 1; }
+      # after the build above: the generator reads the controllers from packages/server/build
+      - name: Check committed API client is up to date
+        run: |
+          npm run generate:client -s -- --check \
+            || { echo "::error::packages/client/src/api/api.gen.ts is out of date, run 'npm run build:server -w packages/server && npm run generate:client' and commit it"; exit 1; }
+          npx tsc -p packages/client
       - name: Audit production dependencies
         run: npm audit --omit=dev
       # the release workflow attaches it to the GitHub Release, fail here instead of during a release

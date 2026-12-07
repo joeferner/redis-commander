@@ -86,6 +86,7 @@
     "build": "npm run build:server && npm run build:client",
     "build:server": "tsc -b && node build-server.js",
     "bench:validation": "node bench/responseValidation.js",
+    "generate:client": "node scripts/generateClient.js",
     "build:client": "esbuild web/client/vendor.js --tsconfig-raw={} --bundle --minify --target=es2017 --alias:util=./web/client/shims/util.js --outfile=web/static/scripts/vendor.js",
     "dev": "tsx watch --conditions=redis-commander-source --include config --exclude 'config/local*.json' lib/cli.ts",
     "healthcheck": "./bin/healthcheck.js",

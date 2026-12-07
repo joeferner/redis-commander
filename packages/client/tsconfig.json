@@ -1,0 +1,17 @@
+{
+  // the web client (Phase 5 of the modernization: React). For now only the generated client of the API v3,
+  // src/api/api.gen.ts (npm run generate:client), type-checked in CI
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    "module": "esnext",
+    "moduleResolution": "bundler",
+    "lib": ["ES2022", "DOM"],
+    "noEmit": true,
+    "declaration": false,
+    "declarationMap": false,
+    "sourceMap": false
+    // TODO: "exactOptionalPropertyTypes": true once the generated client compiles with it:
+    // https://github.com/joeferner/covenix/issues/83
+  },
+  "include": ["src"]
+}

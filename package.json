@@ -28,6 +28,7 @@
   },
   "scripts": {
     "build": "npm run build -w packages/server",
+    "generate:client": "npm run generate:client -w packages/server --",
     "dev": "npm run dev -w packages/server --",
     "healthcheck": "npm run healthcheck -w packages/server --",
     "test": "npm test -w packages/shared -w packages/server",
