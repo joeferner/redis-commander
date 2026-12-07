@@ -205,6 +205,9 @@ Do not use `proxy_pass http://redis-commander:8081/;` (with a path). nginx then 
 matched location with a decoded and normalized path, e.g. `//` becomes `/`. To serve Redis Commander
 at a sub path, set `server.urlPrefix` to that path instead of letting the proxy rewrite it.
 
+All routes are below `server.urlPrefix`: the old web UI at `/rc/`, the new web UI (preview) at `/rc/ui/`, the
+API at `/rc/api/v3/` and its docs at `/rc/api/docs`.
+
 Set `server.trustProxy` (`TRUST_PROXY`) to `true` to log the real client IP from the
 `X-Forwarded-For` header.
 

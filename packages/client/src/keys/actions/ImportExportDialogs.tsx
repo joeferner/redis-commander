@@ -4,6 +4,7 @@ import { useState } from 'react';
 import type { ExportType, ImportResult } from '../../api/api.gen';
 import { useImportExportImportKeys } from '../../api/api.hooks.gen';
 import { errorMessage } from '../../api/errors';
+import { urlPrefix } from '../../api/urlPrefix';
 import { useAuth } from '../../auth/AuthContext';
 import { invalidateConnection } from '../keyTreeQueries';
 
@@ -28,11 +29,11 @@ export function exportUrl(
   type: ExportType,
   keyPrefix: string,
   token: string | undefined,
+  prefix = urlPrefix(),
 ): string {
   const query = new URLSearchParams({ connectionId, type, keyPrefix });
   if (token !== undefined) query.set('token', token);
-  // TODO: prefix with server.urlPrefix (Phase 5 item "Respect urlPrefix"), like the API client
-  return `/api/v3/export?${query.toString()}`;
+  return `${prefix}/api/v3/export?${query.toString()}`;
 }
 
 /** Starts the download of a url in the browser (streamed to a file, not kept in the page) */
