@@ -11,6 +11,7 @@ import { ListValueView } from './collection/ListValueView';
 import { SetValueView } from './collection/SetValueView';
 import { StreamValueView } from './collection/StreamValueView';
 import { ZSetValueView } from './collection/ZSetValueView';
+import { ReJsonValueView } from './ReJsonValueView';
 import { StringValueView } from './StringValueView';
 
 /** The selected key: its name, type, time to live and size, and the view of its value */
@@ -75,8 +76,10 @@ function ValueView({ type, keyRef }: { type: string; keyRef: KeyRef }) {
       return <HashValueView keyRef={keyRef} />;
     case 'stream':
       return <StreamValueView keyRef={keyRef} />;
+    case 'ReJSON-RL':
+      return <ReJsonValueView keyRef={keyRef} />;
     default:
-      // TODO: the other types (Phase 5 item "ReJSON")
-      return <Text c="dimmed">The values of type {type} cannot be shown yet.</Text>;
+      // types of other modules (e.g. TimeSeries, Bloom filters)
+      return <Text c="dimmed">Values of type {type} cannot be shown.</Text>;
   }
 }
