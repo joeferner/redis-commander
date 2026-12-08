@@ -9,6 +9,7 @@ import {
   Delete,
   Description,
   Get,
+  Paginate,
   Post,
   Put,
   Query,
@@ -48,6 +49,7 @@ export class HashController {
       'or more are left out (0: no limit), read them with GET /hashes/fields.',
   )
   @Query(ScanQuery)
+  @Paginate({ param: 'cursor', next: 'cursor', end: '0' })
   @Returns(200, HashValue)
   @ReturnsProblem(404, { description: 'No connection with this id, or no such key' })
   @ReturnsProblem(409, { description: 'The key is not a hash' })

@@ -7,6 +7,7 @@ import {
   CovenixError,
   Delete,
   Get,
+  Paginate,
   Post,
   Put,
   Query,
@@ -33,6 +34,7 @@ export class ListController {
   @Get('')
   @Summary('Elements of a list key, by index')
   @Query(RangeQuery)
+  @Paginate({ param: 'start' })
   @Returns(200, ListValue)
   @ReturnsProblem(404, { description: 'No connection with this id, or no such key' })
   @ReturnsProblem(409, { description: 'The key is not a list' })

@@ -52,8 +52,8 @@ describe('deprecation of the legacy routes', function () {
     }
   });
 
-  it('does not mark the API v3, the UI and its forms', async function () {
-    for (const path of ['/api/v3/auth/status', '/api/v3/openapi.json', '/', '/tools/forms/export']) {
+  it('does not mark the API v3, the UI and the healthcheck', async function () {
+    for (const path of ['/api/v3/auth/status', '/api/v3/openapi.json', '/', '/healthcheck']) {
       const res = await app.fetch(path);
       await res.arrayBuffer();
       expect(res.headers.get('deprecation'), path).to.equal(null);

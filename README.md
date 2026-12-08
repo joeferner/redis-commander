@@ -119,10 +119,10 @@ served at `/api/v3/openapi.json` and the API docs, listing all endpoints, at `/a
 returned `bearerToken` as `Authorization: Bearer <token>` (or in the header set by `server.httpAuthHeaderName`);
 it is valid for 60 seconds, renew it with `POST /api/v3/auth/token`.
 
-The legacy routes `/apiv1` and `/apiv2`, and the JSON routes of the old web UI (`/connections`, `/login`,
+The legacy routes `/apiv1` and `/apiv2`, and the JSON routes the old web UI used (`/connections`, `/login`,
 `/config`, `/logout`, `/tools/export`, `/tools/import`, the sign-in at `server.signinPath`) are deprecated: they
 answer with a `Deprecation` header (RFC 9745) and a `Link` to the API docs. They will be removed in the next major
-version, together with the old web UI. Use the API v3 instead.
+version. Use the API v3 instead.
 
 ## Configuration
 
@@ -449,17 +449,26 @@ To use the stock Node.js image builder do the following.
    The dev container uses the host's Docker daemon, so Redis is not on `localhost` inside the
    container; `172.17.0.1` is the default Docker bridge gateway. When running outside the dev
    container, use `npm run dev` (defaults to `localhost:6379`).
-1. Click on http://127.0.0.1:8081 in the terminal
+1. Click on http://127.0.0.1:8081 in the terminal (the current UI)
+1. For the new web client (work in progress) start the Vite dev server in a second terminal and open
+   http://localhost:5173:
+   ```bash
+   npm run dev:client
+   ```
 1. Stop Redis when done with `docker stop redis-dev`
 
 The repository is an npm workspace. The published npm package `redis-commander` is
 `packages/server` (server, the current web UI in `web/`, config and the server tests); the root holds
 the shared tooling (ESLint, Prettier, Playwright, TypeScript), the e2e tests, Docker and Helm files
 and the docs. `packages/shared` (TypeScript) holds code for both the server and the web client; it
-may only use the JavaScript standard library, no Node.js or browser APIs. Run all `npm` commands
-from the root, they run the scripts of the packages. `npm run build` type checks with `npx tsc -b`
-(and builds `packages/shared` to its `dist/`), builds the server with esbuild to
-`packages/server/build/` and builds the browser bundle. `packages/shared` is not published to npm:
+may only use the JavaScript standard library, no Node.js or browser APIs. `packages/client` is the new
+web client (React, TypeScript, [Vite](https://vite.dev)), work in progress on the `ui-refactor` branch; it
+talks to the server only through the API v3: components use the [TanStack Query](https://tanstack.com/query)
+hooks of `src/api/api.hooks.gen.ts` on the client of `src/api/api.gen.ts`, both generated from the controllers
+(`npm run build:server -w packages/server && npm run generate:client`, CI checks they are up to date). Run all
+`npm` commands from the root, they run the scripts of the packages. `npm run build` type checks with
+`npx tsc -b` (and builds `packages/shared` to its `dist/`), builds the server with esbuild to
+`packages/server/build/`, and builds the web client to `packages/client/dist/`. `packages/shared` is not published to npm:
 the server build contains it as `build/shared/index.js`, the files in `build/lib/` keep the structure
 of `lib/`. The server is still JavaScript until its files are converted to TypeScript. The npm
 package and the Docker image contain the build, not the source; the commands in
@@ -468,13 +477,34 @@ from the repository. `npm test` and `npm run test:e2e` build first.
 
 In dev mode (`tsx watch`, runs the source in `packages/server/lib/` and `packages/shared/src/`
 without a build) the server restarts automatically when its files, the files of `packages/shared` or
-the files in `config/` change (except the `local*.json` files the app writes itself). Frontend files (`packages/server/web/static/`) and server views
-(`packages/server/web/views/`) are read from disk on each request, so a browser refresh is enough to
-pick up changes there. Run `npm run build` only if the browserified client dependencies
-(`readline-browserify`, `cmdparser`, `lossless-json`) change.
+the files in `config/` change (except the `local*.json` files the app writes itself). It serves the web client
+from `packages/client/dist/` (run `npm run build -w packages/client` after changes), or use the Vite dev server
+below.
+
+The Vite dev server of the web client (`npm run dev:client`, http://localhost:5173) needs the server
+started with `npm run dev`. Vite reloads the page on changes and forwards the `/api` requests to the
+server on port 8081; set `REDIS_COMMANDER_URL` (e.g. `REDIS_COMMANDER_URL=http://localhost:8082 npm run
+dev:client`) for a server elsewhere. The proxy gives the requests of the page the server as `Origin`, so the
+cross-origin check of the server lets them through also when the dev server is opened by an address other than
+localhost.
+
+The web client is built on these libraries; use them instead of adding others for the same purpose:
+
+- [Mantine](https://mantine.dev) (`@mantine/core`, `@mantine/hooks`) for all components (layout, dialogs,
+  forms, notifications), themed in `src/theme.ts`. It styles with CSS modules, with no styling at runtime;
+  the color scheme follows the operating system, so take colors from the theme, not fixed values.
+- [TanStack Virtual](https://tanstack.com/virtual) for long lists: the key tree (our own tree component:
+  each folder is loaded lazily and in pages, which tree libraries handle badly), long values and the hex view.
+- [react-json-view-lite](https://github.com/AnyRoad/react-json-view-lite) for the collapsible tree view of
+  JSON values.
+- [CodeMirror 6](https://codemirror.net) (`@uiw/react-codemirror`, `@codemirror/lang-json`) for the text
+  view and the editors of values and for the CLI input (history, autocomplete of the commands). It renders
+  only the visible lines, so large values stay fast. Monaco and xterm.js are too heavy for this.
 
 Run the tests with `npm test`: the [vitest](https://vitest.dev) tests of `packages/shared`
-(`test/`, type checked by `tsc -b` too) and of the server (`packages/server/test/`). The integration tests of the server start the app as a separate process on a free
+(`test/`, type checked by `tsc -b` too), of the web client (`packages/client/src/**/*.test.{ts,tsx}`; the component
+tests render the app in jsdom against a fake server, see `src/test/renderApp.tsx`) and of the
+server (`packages/server/test/`). The integration tests of the server start the app as a separate process on a free
 port and need Redis (the one started above): they use database 15 and flush it before each test.
 In the dev container run `REDIS_TEST_HOST=172.17.0.1 npm test`. Set `REDIS_TEST_HOST`,
 `REDIS_TEST_PORT` and `REDIS_TEST_DB` to use another server or database; the tests refuse to flush
@@ -482,14 +512,16 @@ a database that contains keys they did not create. `npm run coverage` runs them 
 [c8](https://github.com/bcoe/c8) and writes a coverage report of the server code to `packages/server/coverage/`
 (open its `index.html`); CI adds it to the summary of the test job.
 
-The end-to-end tests in `e2e/` drive the web UI in Chromium with [Playwright](https://playwright.dev),
-against the same Redis database. Install the browser once with
+The end-to-end tests in `e2e/` drive the web client (`packages/client`) in Chromium with
+[Playwright](https://playwright.dev), against the same Redis database. They find elements by their role and
+accessible name, as a user sees them. Install the browser once with
 `npx playwright install --with-deps chromium`, then run `npm run test:e2e` (in the dev container
 `REDIS_TEST_HOST=172.17.0.1 npm run test:e2e`). Failed tests keep a trace in `test-results/`, open it
 with `npx playwright show-trace <path to trace.zip>`; in CI the report is attached to the workflow run.
 
 Before committing, run `npm run lint` and `npm run format` (Prettier); CI checks both. ESLint
-checks TypeScript files with the type-checked rules of [typescript-eslint](https://typescript-eslint.io). The dev
+checks TypeScript files with the strict type-checked rules of [typescript-eslint](https://typescript-eslint.io);
+warnings fail the lint too. The dev
 container formats files on save. To hide the bulk reformatting commit from `git blame`, run
 `git config blame.ignoreRevsFile .git-blame-ignore-revs` once.
 

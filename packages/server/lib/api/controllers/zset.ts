@@ -8,6 +8,7 @@ import {
   CovenixError,
   Delete,
   Get,
+  Paginate,
   Post,
   Put,
   Query,
@@ -34,6 +35,7 @@ export class ZSetController {
   @Get('')
   @Summary('Members of a sorted set key with their scores, by index, highest score first')
   @Query(RangeQuery)
+  @Paginate({ param: 'start' })
   @Returns(200, ZSetValue)
   @ReturnsProblem(404, { description: 'No connection with this id, or no such key' })
   @ReturnsProblem(409, { description: 'The key is not a sorted set' })

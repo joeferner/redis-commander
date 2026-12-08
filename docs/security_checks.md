@@ -36,6 +36,11 @@ either via HTTP GET or HTTP POST:
 
 example: `HTTP GET https://<ip>:<port>/sso?access_token=dfgfdg.token...`
 
+`/sso` passes the token on to the web client in the fragment of the url (`/#sso_token=...`), which browsers do not
+send to servers and which is not logged. The web client removes it from the url at once and signs in with it
+(`POST /api/v3/auth/sso`), where the token is validated. Each token is accepted once. A token that is refused shows
+its reason above the sign-in with username and password.
+
 The parameters to validate the jwt are configured in the config file below the
 `sso` config object. Tokens signed with a shared secret (HS256, HS384, HS512) as well as tokens
 signed with a private key (RS256, PS256, ES256, ...) are supported. For the latter the public key

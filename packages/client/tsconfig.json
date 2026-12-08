@@ -1,17 +1,6 @@
 {
-  // the web client (Phase 5 of the modernization: React). For now only the generated client of the API v3,
-  // src/api/api.gen.ts (npm run generate:client), type-checked in CI
-  "extends": "../../tsconfig.base.json",
-  "compilerOptions": {
-    "module": "esnext",
-    "moduleResolution": "bundler",
-    "lib": ["ES2022", "DOM"],
-    "noEmit": true,
-    "declaration": false,
-    "declarationMap": false,
-    "sourceMap": false,
-    "exactOptionalPropertyTypes": true,
-    "erasableSyntaxOnly": true
-  },
-  "include": ["src"]
+  // the web client: src/ runs in the browser (tsconfig.app.json), vite.config.ts in Node.js
+  // (tsconfig.node.json); Vite bundles, tsc only type checks
+  "files": [],
+  "references": [{ "path": "./tsconfig.app.json" }, { "path": "./tsconfig.node.json" }]
 }

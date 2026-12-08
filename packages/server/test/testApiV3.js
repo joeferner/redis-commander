@@ -174,6 +174,19 @@ describe('API v3', function () {
       for (const p of Object.keys(doc.paths)) expect(p.startsWith('/api/v3/')).to.equal(true);
     });
 
+    it('serves the web client below the prefix', async function () {
+      // relative asset urls need the trailing slash; the preview of the client was at /rc/ui/
+      for (const [from, to] of [
+        ['/rc', '/rc/'],
+        ['/rc/ui/', '/rc/'],
+      ]) {
+        const res = await prefixed.fetch(from, { redirect: 'manual' });
+        expect(res.status, from).to.equal(301);
+        expect(res.headers.get('location'), from).to.equal(to);
+      }
+      expect(await (await prefixed.fetch('/rc/healthcheck')).text()).to.equal('ok\n');
+    });
+
     it('answers unknown API routes below the prefix with Problem Details', async function () {
       await expectProblem(await prefixed.fetch('/rc/api/v3/nope'), 404);
     });

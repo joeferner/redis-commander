@@ -135,10 +135,10 @@ describe('api: auth', function () {
         expect(await redis.exists('k')).to.equal(0);
       });
 
-      it('serves the index page, static files and the healthcheck', async function () {
-        expect((await get(app, '/')).status).to.equal(200);
-        expect((await get(app, '/healthcheck')).status).to.equal(200);
-        expect((await get(app, '/scripts/redisCommander.js')).status).to.equal(200);
+      it('serves the web client and the healthcheck', async function () {
+        // public; 404 when the client is not built (the server tests do not build it)
+        expect((await get(app, '/')).status).to.be.oneOf([200, 404]);
+        expect(await get(app, '/healthcheck')).to.deep.equal({ status: 200, text: 'ok\n' });
       });
     });
 
@@ -358,7 +358,11 @@ describe('api: auth', function () {
     });
     const authArgs = ['--http-auth-username', USER, '--http-auth-password', PASSWORD];
 
-    /** GET or POST /sso, returns the session tokens written by the page, or the redirect location */
+    /**
+     * GET or POST /sso, which passes the token on to the web client in the fragment of the redirect; signs in with
+     * it like the client (POST /api/v3/auth/sso). Returns the status of the sign-in (or of /sso without a token in
+     * the redirect), the redirect location without its fragment and the session token.
+     */
     async function sso(targetApp, token, { method = 'GET' } = {}) {
       const res =
         method === 'GET'
@@ -369,9 +373,22 @@ describe('api: auth', function () {
               headers: { 'content-type': 'application/x-www-form-urlencoded' },
               body: new URLSearchParams({ access_token: token }).toString(),
             });
-      const text = await res.text();
-      const bearer = text.match(/'redisCommanderBearerToken', '([^']+)'/);
-      return { status: res.status, location: res.headers.get('location'), bearerToken: bearer && bearer[1] };
+      const location = res.headers.get('location');
+      if (res.status !== 303) return { status: res.status, location, bearerToken: null };
+      const passed = new URLSearchParams(new URL(location, 'http://localhost').hash.slice(1)).get('sso_token');
+      if (passed === null) return { status: res.status, location, bearerToken: null };
+      expect(passed).to.equal(token);
+      const signIn = await targetApp.fetch('/api/v3/auth/sso', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ accessToken: passed }),
+      });
+      const body = await signIn.json();
+      return {
+        status: signIn.status,
+        location: location.replace(/#.*/, ''),
+        bearerToken: signIn.ok ? body.bearerToken : null,
+      };
     }
 
     afterEach(async function () {
@@ -388,7 +405,7 @@ describe('api: auth', function () {
       expect((await get(app, '/connections', res.bearerToken)).status).to.equal(200);
       expect(app.log()).to.include('remote sso login for user "user-1" (user@example.com, <name not set>)');
 
-      expect(await sso(app, token)).to.deep.equal({ status: 302, location: '/', bearerToken: null });
+      expect(await sso(app, token)).to.deep.equal({ status: 401, location: '/', bearerToken: null });
     });
 
     it('accepts the SSO token in a POST body', async function () {
@@ -401,10 +418,11 @@ describe('api: auth', function () {
       expect((await sso(app, ssoToken(), { method: 'PUT' })).status).to.equal(415);
     });
 
-    it('redirects to the index page for invalid SSO tokens', async function () {
+    it('refuses invalid SSO tokens', async function () {
       app = await startApp({ args: authArgs, env: ssoEnv() });
+      // without a token /sso only opens the web client
+      expect(await sso(app, '')).to.deep.equal({ status: 303, location: '/', bearerToken: null });
       const tokens = {
-        missing: '',
         garbage: 'not.a.token',
         expired: ssoToken({}, { expiresIn: -10 }),
         'other secret': ssoToken({}, {}, 'other-secret'),
@@ -415,14 +433,14 @@ describe('api: auth', function () {
         'session token': sessionToken(),
       };
       for (const [name, token] of Object.entries(tokens)) {
-        expect(await sso(app, token), name).to.deep.equal({ status: 302, location: '/', bearerToken: null });
+        expect(await sso(app, token), name).to.deep.equal({ status: 401, location: '/', bearerToken: null });
       }
     });
 
     it('checks audience and subject if configured', async function () {
       app = await startApp({ args: authArgs, env: ssoEnv({ SSO_AUDIENCE: 'redis-commander', SSO_SUBJECT: 'user-1' }) });
-      expect((await sso(app, ssoToken({}, { audience: 'other' }))).status).to.equal(302);
-      expect((await sso(app, ssoToken({}, { audience: 'redis-commander', subject: 'user-2' }))).status).to.equal(302);
+      expect((await sso(app, ssoToken({}, { audience: 'other' }))).status).to.equal(401);
+      expect((await sso(app, ssoToken({}, { audience: 'redis-commander', subject: 'user-2' }))).status).to.equal(401);
       expect((await sso(app, ssoToken({}, { audience: 'redis-commander' }))).status).to.equal(200);
     });
 
@@ -440,17 +458,17 @@ describe('api: auth', function () {
       // the public key must not be usable as HMAC secret
       expect(
         (await sso(app, ssoToken({}, {}, publicKey.export({ type: 'spki', format: 'pem' })).toString())).status,
-      ).to.equal(302);
+      ).to.equal(401);
     });
 
-    it('redirects if SSO is disabled', async function () {
+    it('refuses the sign-in if SSO is disabled', async function () {
       app = await startApp({ args: authArgs, env: ssoEnv({ SSO_ENABLED: 'false' }) });
-      expect((await sso(app, ssoToken())).status).to.equal(302);
+      expect((await sso(app, ssoToken())).status).to.equal(403);
     });
 
-    it('returns session tokens without SSO token if http auth is disabled', async function () {
+    it('redirects to the web client without a token', async function () {
       app = await startApp({ env: ssoEnv({ SSO_ENABLED: 'false' }) });
-      expect((await sso(app, '')).status).to.equal(200);
+      expect(await sso(app, '')).to.deep.equal({ status: 303, location: '/', bearerToken: null });
     });
   });
 
@@ -515,15 +533,9 @@ describe('api: auth', function () {
       expect((await get(app, `/tools/export?connection=${connPath}`)).status).to.equal(200);
     });
 
-    it('hides the edit buttons in the UI', async function () {
-      const page = (await get(app, '/')).text;
-      expect(page).to.include('const redisReadOnly = true;');
-      const writable = await startApp();
-      try {
-        expect((await get(writable, '/')).text).to.include('const redisReadOnly = false;');
-      } finally {
-        await writable.stop();
-      }
+    it('tells the web client, which hides the edit buttons', async function () {
+      const settings = await app.fetch('/api/v3/config');
+      expect((await settings.json()).readOnly).to.equal(true);
     });
   });
 });

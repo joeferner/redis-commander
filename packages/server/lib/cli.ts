@@ -499,10 +499,10 @@ function createConnectionObjectFromArgs(argList: Args): ConnectionConfig | null 
   };
   const checkDbIndexInvalid = function (dbString: number | undefined, paramName: string): boolean {
     if (dbString) {
-      if (Number.isNaN(dbString) || !Number.isInteger(Number(dbString))) {
+      if (Number.isNaN(dbString) || !Number.isInteger(dbString)) {
         console.error(`value given for "${paramName}" is invalid - must be an integer number`);
         return true;
-      } else if (Number(dbString) < 0) {
+      } else if (dbString < 0) {
         console.error(`value given for "${paramName}" is invalid - must be an positiv integer number`);
         return true;
       }
@@ -765,11 +765,8 @@ function startWebApp(): void {
     }
     console.log(`listening on ${config.get<string>('server.address')}:${config.get<number>('server.port')}`);
 
-    let msg = `access with browser at http://${browserAddress()}:${config.get<number>('server.port')}`;
-    if (urlPrefix) {
-      console.log(`using url prefix ${urlPrefix}`);
-      msg += urlPrefix;
-    }
-    console.log(msg);
+    if (urlPrefix) console.log(`using url prefix ${urlPrefix}`);
+    const url = `http://${browserAddress()}:${config.get<number>('server.port')}${urlPrefix}`;
+    console.log(`access with browser at ${url}`);
   });
 }

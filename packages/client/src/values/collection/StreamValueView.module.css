@@ -1,0 +1,8 @@
+/* a value in full: its new lines kept, long words broken */
+.entry td {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  vertical-align: top;
+  font-family: var(--mantine-font-family-monospace);
+  font-size: var(--mantine-font-size-sm);
+}

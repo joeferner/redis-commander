@@ -5,25 +5,20 @@ import net from 'node:net';
 import type { NextFunction, Request, RequestHandler, Response } from 'express';
 
 /** the Content-Security-Policy of the pages.
- *  The current UI needs 'unsafe-inline' (inline scripts, event handler attributes and styles of the EJS
- *  templates) and 'unsafe-eval' (ejs compiles its templates in the browser with new Function()). The policy
- *  still keeps scripts, styles and requests on the own origin, blocks plugins and <base> injection, and
- *  allows the redis.io command reference in the iframe of the CLI help only. Web workers may be created
- *  from blob: urls (jstree), only scripts already running in the page can create them.
+ *  Scripts, styles, fonts, images and requests only of the own origin: the web client is built with Vite into module
+ *  scripts and style sheets, no inline scripts and no eval. Styles also inline ('unsafe-inline'): Mantine and
+ *  CodeMirror set style attributes and add style elements. Plugins and <base> injection are blocked.
  *
  *  @param frameAncestors value of the frame-ancestors directive: who may show redis commander in a frame
  */
 function contentSecurityPolicy(frameAncestors: string): string {
   return [
     "default-src 'self'",
-    "script-src 'self' 'unsafe-inline' 'unsafe-eval'",
+    "script-src 'self'",
     "style-src 'self' 'unsafe-inline'",
     "img-src 'self' data:",
     "font-src 'self'",
     "connect-src 'self'",
-    // jstree parses the tree data in a web worker created from a blob: url
-    "worker-src 'self' blob:",
-    'frame-src https://redis.io',
     "object-src 'none'",
     "base-uri 'self'",
     "form-action 'self'",

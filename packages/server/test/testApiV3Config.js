@@ -27,6 +27,7 @@ describe('API v3 config', function () {
       maxHashFieldSize: 0,
       readOnly: false,
       defaultSentinelGroup: 'mymaster',
+      flushOnImport: false,
     });
   });
 

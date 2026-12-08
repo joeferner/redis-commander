@@ -22,7 +22,7 @@ describe('integration test setup', function () {
   it('starts the app on a free port with its own config dir', async function () {
     expect(app.port).to.be.above(0);
     expect(fs.existsSync(app.configDir)).to.equal(true);
-    const res = await app.fetch('/');
+    const res = await app.fetch('/healthcheck');
     expect(res.status).to.equal(200);
   });
 

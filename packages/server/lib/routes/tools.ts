@@ -4,7 +4,6 @@
  * @author Dmitriy Yurchenko <feedback@evildev.ru>
  */
 
-import config from 'config';
 import express, { type NextFunction, type Request, type RequestHandler, type Response, type Router } from 'express';
 import { once } from 'events';
 import * as importExport from '../services/importExport.js';
@@ -92,32 +91,6 @@ export default function (deprecation: RequestHandler): Router {
 
   router.get('/export', deprecation, _findConnection, exportData);
   router.post('/import', deprecation, middlewares.checkReadOnlyMode, _findConnection, importData);
-
-  /**
-   * Export form.
-   *
-   * connections - list of all redis connections for drop-down
-   */
-  router.get('/forms/export', function (req, res) {
-    res.render('tools/exportData.ejs', {
-      connections: middlewares.appLocals(req.app).redisConnections.convertConnectionsInfoForUI(),
-      layout: false,
-    });
-  });
-
-  /**
-   * Import form.
-   *
-   * connections - list of all redis connections for drop-down
-   * flushOnImport - default state of checkbox flushdb (either checked or nothing (=unchecked))
-   */
-  router.get('/forms/import', middlewares.checkReadOnlyMode, function (req, res) {
-    res.render('tools/importData.ejs', {
-      connections: middlewares.appLocals(req.app).redisConnections.convertConnectionsInfoForUI(),
-      flushOnImport: config.get<boolean>('redis.flushOnImport') ? 'checked' : '',
-      layout: false,
-    });
-  });
 
   return router;
 }

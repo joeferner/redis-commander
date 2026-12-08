@@ -417,13 +417,17 @@ function validateConfig(): void {
         case 'number':
           return;
         case 'string':
-          if (isNaN(Number(value)))
-            return hasError(`Config key "${key}" has invalid value (current: ${value}). Value must be a number!`);
+          if (isNaN(Number(value))) {
+            hasError(`Config key "${key}" has invalid value (current: ${value}). Value must be a number!`);
+            return;
+          }
 
           configUtil.setPath(c, key.split('.'), Number(value));
           break;
-        default:
-          return hasError(`Config key "${key}" has invalid value (current: ${String(value)}). Value must be a number!`);
+        default: {
+          hasError(`Config key "${key}" has invalid value (current: ${String(value)}). Value must be a number!`);
+          return;
+        }
       }
     }
   };
@@ -431,11 +435,13 @@ function validateConfig(): void {
   const validateNumbers = function (key: string, isInteger: boolean, minValue: number, maxValue: number): void {
     if (c.has(key)) {
       const value = c.get<number>(key);
-      if (isInteger && !Number.isInteger(value))
-        return hasError(`Config key "${key}" value (current: ${value}) must be an integer number!`);
+      if (isInteger && !Number.isInteger(value)) {
+        hasError(`Config key "${key}" value (current: ${value}) must be an integer number!`);
+        return;
+      }
 
       if (value < minValue || value > maxValue)
-        return hasError(`Config key "${key}" value (current: ${value}) must be in range ${minValue} - ${maxValue}!`);
+        hasError(`Config key "${key}" value (current: ${value}) must be in range ${minValue} - ${maxValue}!`);
     }
   };
 
@@ -444,8 +450,10 @@ function validateConfig(): void {
       switch (c.get<unknown>(key)) {
         case '&':
         case '?':
-        case '*':
-          return hasError(`Characters &, ? and * are not allowed for config key ${key}`);
+        case '*': {
+          hasError(`Characters &, ? and * are not allowed for config key ${key}`);
+          return;
+        }
       }
     }
   };

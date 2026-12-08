@@ -1,0 +1,16 @@
+.value {
+  overflow-wrap: anywhere;
+}
+
+/* the fields of "info": names and values in the monospace font, long values broken */
+.fields td {
+  font-family: var(--mantine-font-family-monospace);
+  font-size: var(--mantine-font-size-sm);
+  overflow-wrap: anywhere;
+  vertical-align: top;
+}
+
+.key {
+  width: 40%;
+  color: var(--mantine-color-dimmed);
+}
