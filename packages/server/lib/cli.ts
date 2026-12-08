@@ -499,10 +499,10 @@ function createConnectionObjectFromArgs(argList: Args): ConnectionConfig | null 
   };
   const checkDbIndexInvalid = function (dbString: number | undefined, paramName: string): boolean {
     if (dbString) {
-      if (Number.isNaN(dbString) || !Number.isInteger(Number(dbString))) {
+      if (Number.isNaN(dbString) || !Number.isInteger(dbString)) {
         console.error(`value given for "${paramName}" is invalid - must be an integer number`);
         return true;
-      } else if (Number(dbString) < 0) {
+      } else if (dbString < 0) {
         console.error(`value given for "${paramName}" is invalid - must be an positiv integer number`);
         return true;
       }

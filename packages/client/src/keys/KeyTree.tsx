@@ -306,7 +306,12 @@ export function KeyTree(props: {
               <Menu.Item onClick={() => refreshRow(menu.row)}>Refresh</Menu.Item>
               <Menu.Item
                 disabled={menu.row.name.keyEncoding !== 'utf8'}
-                onClick={() => void navigator.clipboard?.writeText(menu.row.name.key).catch(() => undefined)}
+                // no clipboard in insecure contexts (http on another host than localhost)
+                onClick={() =>
+                  void (navigator.clipboard as Clipboard | undefined)
+                    ?.writeText(menu.row.name.key)
+                    .catch(() => undefined)
+                }
               >
                 {menu.row.kind === 'folder' ? 'Copy prefix' : 'Copy name'}
               </Menu.Item>

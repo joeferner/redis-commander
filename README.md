@@ -520,7 +520,8 @@ accessible name, as a user sees them. Install the browser once with
 with `npx playwright show-trace <path to trace.zip>`; in CI the report is attached to the workflow run.
 
 Before committing, run `npm run lint` and `npm run format` (Prettier); CI checks both. ESLint
-checks TypeScript files with the type-checked rules of [typescript-eslint](https://typescript-eslint.io). The dev
+checks TypeScript files with the strict type-checked rules of [typescript-eslint](https://typescript-eslint.io);
+warnings fail the lint too. The dev
 container formats files on save. To hide the bulk reformatting commit from `git blame`, run
 `git config blame.ignoreRevsFile .git-blame-ignore-revs` once.
 
