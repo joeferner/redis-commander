@@ -4,7 +4,8 @@ Releases are published by GitHub Actions ([release.yml](../.github/workflows/rel
 version tag is pushed. A release publishes:
 
 - Docker images to `ghcr.io/joeferner/redis-commander` (tags `<version>`, `<major.minor>`, `<major>`
-  and `latest`; prereleases only get `<version>`), with SBOM and provenance attestations
+  and `latest`; prereleases only get `<version>`), with SBOM and provenance attestations. `latest` moves only
+  with releases: pushes to `master` publish the `master` tag
 - the npm package `redis-commander` (`packages/server`, with `README.md` and `LICENSE` of the root copied in), with
   [trusted publishing](https://docs.npmjs.com/trusted-publishers) and provenance (no npm token is stored)
 - a GitHub Release, with the version's `CHANGELOG.md` section as release notes and the SBOM of the npm

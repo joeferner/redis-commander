@@ -15,7 +15,8 @@ Installation via `yarn` is currently not supported. Please use `npm` as package 
 
 Or run Redis Commander as Docker image `ghcr.io/joeferner/redis-commander` ~~rediscommander/redis-commander~~ (instructions see below).
 
-Multi-Arch images built are available at `ghcr.io/joeferner/redis-commander:latest`.
+Multi-Arch images built are available at `ghcr.io/joeferner/redis-commander:latest` (the latest release; the tag
+`master` has the current state of the `master` branch).
 (https://github.com/joeferner/redis-commander/pkgs/container/redis-commander)
 
 _Remark: new version are not published to Dockerhub right now._
