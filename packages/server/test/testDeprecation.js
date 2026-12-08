@@ -7,7 +7,7 @@ import { closeTestRedis, flushTestDb, redisTestConfig } from './helpers/redis.js
 
 const connectionId = `R:${redisTestConfig.host}:${redisTestConfig.port}:${redisTestConfig.db}`;
 // 2026-12-07
-const DEPRECATION = '@1796601600';
+const DEPRECATION = '@1796688000';
 
 /** expects the deprecation headers, the Link points to the API docs below the url prefix */
 function expectDeprecated(res, urlPrefix = '') {

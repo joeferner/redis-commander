@@ -122,7 +122,7 @@ it is valid for 60 seconds, renew it with `POST /api/v3/auth/token`.
 
 The legacy routes `/apiv1` and `/apiv2`, and the JSON routes the old web UI used (`/connections`, `/login`,
 `/config`, `/logout`, `/tools/export`, `/tools/import`, the sign-in at `server.signinPath`) are deprecated: they
-answer with a `Deprecation` header (RFC 9745) and a `Link` to the API docs. They will be removed in the next major
+answer with a `Deprecation` header (RFC 9745) and a `Link` to the API docs. They will be removed in a later major
 version. Use the API v3 instead.
 
 ## Configuration

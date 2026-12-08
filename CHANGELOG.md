@@ -1,7 +1,10 @@
 # Redis-Commander CHANGELOG
 
 ## Next Version
+
+## Version 1.0.0-beta.1
 #### Upgrade notes
+* Docker: the `latest` image tag moves only with releases, not with prereleases such as this one; images of the `master` branch are tagged `master` instead of `latest`
 * the old web UI is removed, with its pages `/tools/forms/export` and `/tools/forms/import` and the static files it loaded (`/scripts/...`, `/jstree/...`, ...); the new web UI is at the same url
 * the SSO sign-in at `/sso` redirects to the web client instead of rendering a page; identity providers keep calling `/sso` with `access_token` as before
 * `/healthcheck` answers `ok` from a route instead of a static file, at the same url
@@ -23,7 +26,7 @@
 * the SSO sign-in (`/sso`) passes the token of the identity provider to the web client in the url fragment, which signs in with `POST /api/v3/auth/sso`
 * the Content-Security-Policy no longer allows inline scripts and `eval`
 * `redis.flushOnImport` and `ui.locked` are used by the new UI (`GET /api/v3/config`)
-* deprecated: `/apiv1`, `/apiv2` and the JSON routes of the old UI (`/connections`, `/login`, `/config`, `/logout`, `/tools/export`, `/tools/import`, the sign-in at `server.signinPath`), replaced by the API v3; they answer with a `Deprecation` header (RFC 9745) and a `Link` to the API docs, and will be removed in the next major version
+* deprecated: `/apiv1`, `/apiv2` and the JSON routes of the old UI (`/connections`, `/login`, `/config`, `/logout`, `/tools/export`, `/tools/import`, the sign-in at `server.signinPath`), replaced by the API v3; they answer with a `Deprecation` header (RFC 9745) and a `Link` to the API docs, and will be removed in a later major version
 
 ## Version 0.12.0
 #### Upgrade notes
