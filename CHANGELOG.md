@@ -1,6 +1,8 @@
 # Redis-Commander CHANGELOG
 
 ## Next Version
+#### Enhancements
+* jsonwebtoken 9.0.2 → 9.0.3 (jws 3 → 4), used to check the tokens of the SSO sign-in
 
 ## Version 1.0.0-beta.1
 #### Upgrade notes
