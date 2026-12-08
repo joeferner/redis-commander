@@ -1,7 +1,7 @@
 name: Docker publish
 
 # Publishes images to ghcr.io:
-# - push to master: "latest"
+# - push to master: "master" (the current development state, "latest" only moves with releases)
 # - called from release.yml for a version tag: "<version>", "<major.minor>", "<major>" and "latest"
 #   (prerelease versions such as 1.0.0-beta.1 only get the "<version>" tag)
 # Each image has SBOM and provenance attestations, see docs/releasing.md.
@@ -81,7 +81,7 @@ jobs:
               TAGS="${IMAGE}:latest,${IMAGE}:${VERSION},${IMAGE}:${VERSION_MINOR},${IMAGE}:${VERSION_MAJOR}"
             fi
           else
-            TAGS="${IMAGE}:latest"
+            TAGS="${IMAGE}:master"
           fi
           echo "Image tags: ${TAGS}"
           echo "tags=${TAGS}" >> "$GITHUB_OUTPUT"
