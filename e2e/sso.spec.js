@@ -1,6 +1,7 @@
 // sign-in with the token of an identity provider (SSO): the provider redirects to /sso, which passes the token to the
 // web client in the fragment of the url; the client signs in with it and removes it from the url
 
+import { randomUUID } from 'node:crypto';
 import jwt from 'jsonwebtoken';
 import { test, expect, treeNode, keyTree } from './fixtures.js';
 
@@ -12,12 +13,14 @@ test.use({
   appEnv: { SSO_ENABLED: 'true', SSO_JWT_SECRET: SSO_SECRET, SSO_ISSUER },
 });
 
-/** a token of the identity provider */
+/** a token of the identity provider; unique (jwtid): tokens signed in the same second would be equal, and the server
+ *  refuses a token used before */
 function ssoToken(options = {}) {
   return jwt.sign({ email: 'user@example.com' }, SSO_SECRET, {
     issuer: SSO_ISSUER,
     subject: 'user-1',
     expiresIn: 60,
+    jwtid: randomUUID(),
     algorithm: 'HS256',
     ...options,
   });
