@@ -69,7 +69,8 @@ export async function getServerInfo(redisConnection: RedisConnection): Promise<S
   }
 
   try {
-    let isCluster = false;
+    // set in the callback below: `as boolean` keeps TypeScript from narrowing it to false
+    let isCluster = false as boolean;
     const info = await redisConnection.info();
     const infoEntries = info.split('\n').map(function (line) {
       const parts = line.trim().split(':');

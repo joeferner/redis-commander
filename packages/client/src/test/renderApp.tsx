@@ -39,11 +39,13 @@ if (!('scrollIntoView' in Element.prototype)) {
 }
 // jsdom has no layout: elements are 600 pixels high for the virtual lists (TanStack Virtual reads clientHeight)
 Object.defineProperty(HTMLElement.prototype, 'clientHeight', { configurable: true, get: () => 600 });
-globalThis.ResizeObserver ??= class {
-  observe() {}
-  unobserve() {}
-  disconnect() {}
-};
+// jsdom has no ResizeObserver (its type says there is one)
+if (!('ResizeObserver' in globalThis))
+  globalThis.ResizeObserver = class {
+    observe() {}
+    unobserve() {}
+    disconnect() {}
+  };
 
 afterEach(cleanup);
 

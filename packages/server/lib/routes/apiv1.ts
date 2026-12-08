@@ -466,7 +466,8 @@ async function withBodyConnection(
   work: () => Promise<void>,
 ): Promise<void> {
   const connectionId: unknown = middlewares.bodyOf(req)[connectionField];
-  let found = false;
+  // set by the callback: `as boolean` keeps TypeScript from narrowing it to false
+  let found = false as boolean;
   middlewares.findConnection(
     req,
     res,

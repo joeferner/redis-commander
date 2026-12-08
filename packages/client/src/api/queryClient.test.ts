@@ -29,8 +29,8 @@ describe('createQueryClient', () => {
     let unauthorized = 0;
     const client = createQueryClient({ onUnauthorized: () => unauthorized++ });
     const fail = (error: Error) => () => Promise.reject(error);
-    await client.fetchQuery({ queryKey: ['a'], queryFn: fail(answer(401)) }).catch(() => undefined);
-    await client.fetchQuery({ queryKey: ['b'], queryFn: fail(answer(404)) }).catch(() => undefined);
+    await client.query({ queryKey: ['a'], queryFn: fail(answer(401)) }).catch(() => undefined);
+    await client.query({ queryKey: ['b'], queryFn: fail(answer(404)) }).catch(() => undefined);
     await client
       .getMutationCache()
       .build(client, { mutationFn: fail(answer(401)) })

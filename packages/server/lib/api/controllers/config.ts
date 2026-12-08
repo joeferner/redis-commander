@@ -7,6 +7,12 @@ import { JsonViewType, UiConfig } from '../schemas/index.js';
 import { Authenticated } from '../security.js';
 
 /** the types of ui.jsonViewAsDefault: "none", "all" or a comma separated list of types */
+/** a setting that should be a string, '' if it is not */
+function stringSetting(key: string): string {
+  const value = config.get<unknown>(key);
+  return typeof value === 'string' ? value : '';
+}
+
 export function jsonViewTypes(setting: string): JsonViewType[] {
   const items = setting.split(',').map((item) => item.trim().toLowerCase());
   if (items.includes('all')) return [...JsonViewType.options];
@@ -28,7 +34,7 @@ export class ConfigController {
       cliHeight: config.get<number>('ui.cliHeight'),
       cliOpen: config.get<boolean>('ui.cliOpen'),
       foldingChar: config.get<string>('ui.foldingChar'),
-      jsonViewAsDefault: jsonViewTypes(String(config.get<string>('ui.jsonViewAsDefault') ?? '')),
+      jsonViewAsDefault: jsonViewTypes(stringSetting('ui.jsonViewAsDefault')),
       binaryAsHex: config.get<boolean>('ui.binaryAsHex'),
       maxHashFieldSize: config.get<number>('ui.maxHashFieldSize'),
       readOnly: config.get<boolean>('redis.readOnly'),

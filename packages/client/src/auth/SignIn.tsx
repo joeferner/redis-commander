@@ -1,5 +1,5 @@
 import { Alert, Button, Center, Paper, PasswordInput, Stack, Text, TextInput, Title } from '@mantine/core';
-import { useState, type FormEvent } from 'react';
+import { useState, type SubmitEvent } from 'react';
 import { useAuthSignIn } from '../api/api.hooks.gen';
 import { errorMessage } from '../api/errors';
 import { isUnauthorized } from '../api/queryClient';
@@ -16,7 +16,7 @@ export function SignIn(props: { store: SessionStore; sessionHeader: string; ssoE
     onSuccess: (tokens) => props.store.set({ headerName: props.sessionHeader, tokens }),
   });
 
-  const submit = (event: FormEvent) => {
+  const submit = (event: SubmitEvent<HTMLFormElement>) => {
     event.preventDefault();
     signIn.mutate({ body: { username, password } });
   };

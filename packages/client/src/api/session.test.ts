@@ -10,7 +10,7 @@ function memoryStorage(initial: Record<string, string> = {}): SessionStorageLike
       data[key] = value;
     },
     removeItem: (key) => {
-      delete data[key];
+      Reflect.deleteProperty(data, key);
     },
   };
 }

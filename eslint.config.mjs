@@ -37,11 +37,18 @@ export default [
   },
   // TypeScript: recommended rules including the ones that need type information, each file checked with
   // the tsconfig.json it belongs to (project service)
-  ...tseslint.configs.recommendedTypeChecked.map((config) => ({ ...config, files: tsFiles })),
+  ...tseslint.configs.strictTypeChecked.map((config) => ({ ...config, files: tsFiles })),
   {
     files: tsFiles,
     languageOptions: {
       parserOptions: { projectService: true, tsconfigRootDir: import.meta.dirname },
+    },
+    rules: {
+      // event handlers like `() => setOpen(false)`: the shorthand is clearer than a block
+      '@typescript-eslint/no-confusing-void-expression': ['error', { ignoreArrowShorthand: true }],
+      // numbers print as expected in strings (sizes, counts, ports)
+      '@typescript-eslint/restrict-template-expressions': ['error', { allowNumber: true }],
+      '@typescript-eslint/restrict-plus-operands': ['error', { allowNumberAndString: true }],
     },
   },
   {
