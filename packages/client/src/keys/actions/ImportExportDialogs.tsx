@@ -20,6 +20,7 @@ import { useImportExportImportKeys } from '../../api/api.hooks.gen';
 import { errorMessage } from '../../api/errors';
 import { urlPrefix } from '../../api/urlPrefix';
 import { useAuth } from '../../auth/AuthContext';
+import { useUiConfig } from '../../shell/UiConfigContext';
 import { invalidateConnection } from '../keyTreeQueries';
 
 const EXPORT_TYPES: { value: ExportType; label: string; description: string }[] = [
@@ -128,7 +129,8 @@ export function ImportDialog(props: { connectionId: string; onDone: () => void; 
   const [source, setSource] = useState<'file' | 'text'>('file');
   const [file, setFile] = useState<File | null>(null);
   const [text, setText] = useState('');
-  const [clear, setClear] = useState(false);
+  // checked at start by redis.flushOnImport, like the import form of the old UI
+  const [clear, setClear] = useState(useUiConfig().flushOnImport);
   const [result, setResult] = useState<ImportResult | null>(null);
   const importKeys = useImportExportImportKeys({
     onSuccess: async (data) => {

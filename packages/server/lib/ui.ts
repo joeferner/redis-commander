@@ -1,4 +1,4 @@
-// The React client (packages/client) at {urlPrefix}/ui/, next to the old UI at {urlPrefix}/ until that is removed.
+// The web client (packages/client) at {urlPrefix}/.
 //
 // The client is built with relative asset urls (Vite base "./"), so the same build works below any url prefix. Its
 // index.html gets the url prefix in a meta tag: the client sends its API requests to {urlPrefix}/api/v3/...
@@ -12,8 +12,8 @@ import path from 'path';
 import express, { type Express, type Request, type Response } from 'express';
 import { packageDir } from './packageDir.js';
 
-/** the path of the client below the url prefix */
-export const UI_PATH = '/ui';
+/** the path the preview of the client was served at (before the old UI was removed), redirected to the client */
+const PREVIEW_PATH = '/ui';
 
 /** the name of the meta tag with the url prefix, read by the client (packages/client/src/api/urlPrefix.ts) */
 const URL_PREFIX_META = 'redis-commander-url-prefix';
@@ -34,26 +34,34 @@ export function injectUrlPrefix(html: string, urlPrefix: string): string {
   return html.replace(/<head>/i, (head) => `${head}\n    ${meta}`);
 }
 
+/** the query string of the request, with its "?", or "" */
+function queryOf(req: Request): string {
+  const start = req.originalUrl.indexOf('?');
+  return start >= 0 ? req.originalUrl.slice(start) : '';
+}
+
 /**
- * serves the client at {urlPrefix}/ui/; without a build (uiDir null) the path answers 404 with a hint
+ * serves the client at {urlPrefix}/; without a build (uiDir null) the page answers 404 with a hint
  *
  * @param uiDir the directory of the client build, default the one found by findUiDir()
  */
 export function mountUi(app: Express, urlPrefix: string, uiDir: string | null = findUiDir() ?? null): void {
-  const base = `${urlPrefix}${UI_PATH}`;
+  const root = `${urlPrefix}/`;
 
-  // relative asset urls need the trailing slash: {urlPrefix}/ui -> {urlPrefix}/ui/
-  app.get(base, (req: Request, res: Response, next) => {
-    if (req.path.endsWith('/')) {
-      next();
-      return;
-    }
-    const query = req.originalUrl.indexOf('?');
-    res.redirect(301, `${base}/${query >= 0 ? req.originalUrl.slice(query) : ''}`);
+  // relative asset urls need the trailing slash: {urlPrefix} -> {urlPrefix}/
+  if (urlPrefix) {
+    app.get(urlPrefix, (req: Request, res: Response, next) => {
+      if (req.path.endsWith('/')) next();
+      else res.redirect(301, `${root}${queryOf(req)}`);
+    });
+  }
+  // the preview of the client was at {urlPrefix}/ui/ (links and bookmarks)
+  app.get([`${urlPrefix}${PREVIEW_PATH}`, `${urlPrefix}${PREVIEW_PATH}/`], (req: Request, res: Response) => {
+    res.redirect(301, `${root}${queryOf(req)}`);
   });
 
   if (!uiDir) {
-    app.use(base, (_req: Request, res: Response) => {
+    app.get([root, `${root}index.html`], (_req: Request, res: Response) => {
       res.status(404).type('text').send('The web client is not built: run "npm run build" in the workspace root.');
     });
     return;
@@ -66,11 +74,12 @@ export function mountUi(app: Express, urlPrefix: string, uiDir: string | null = 
     res.setHeader('Cache-Control', 'no-cache');
     res.type('html').send(index);
   };
-  app.get([`${base}/`, `${base}/index.html`], sendIndex);
+  app.get([root, `${root}index.html`], sendIndex);
   // the asset names contain a hash of their content: cached for long
   app.use(
-    `${base}/assets`,
+    `${urlPrefix}/assets`,
     express.static(path.join(uiDir, 'assets'), { immutable: true, maxAge: '1y', index: false }),
   );
-  app.use(base, express.static(uiDir, { index: false }));
+  // other files of the build (e.g. the icon); requests of no file go on to the other routes
+  app.use(root, express.static(uiDir, { index: false }));
 }

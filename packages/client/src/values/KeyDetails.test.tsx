@@ -33,6 +33,7 @@ const config: UiConfig = {
   maxHashFieldSize: 0,
   readOnly: false,
   defaultSentinelGroup: 'mymaster',
+  flushOnImport: false,
 };
 
 /** A server with one string key "greeting" holding the value */

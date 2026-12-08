@@ -1,6 +1,11 @@
 # Redis-Commander CHANGELOG
 
 ## Next Version
+#### Upgrade notes
+* the old web UI is removed, with its pages `/tools/forms/export` and `/tools/forms/import` and the static files it loaded (`/scripts/...`, `/jstree/...`, ...); the new web UI is at the same url
+* the SSO sign-in at `/sso` redirects to the web client instead of rendering a page; identity providers keep calling `/sso` with `access_token` as before
+* `/healthcheck` answers `ok` from a route instead of a static file, at the same url
+
 #### Enhancements
 * start of the REST API v3 built with covenix: OpenAPI document at `/api/v3/openapi.json`, API docs (Scalar) at `/api/docs`, errors as RFC 9457 Problem Details
 * API v3 sign-in: auth status, sign-in with username and password or an SSO token, renewal of the session token (`/api/v3/auth`); the session token is sent as `Bearer` token, read-only mode answers write requests with 403
@@ -14,7 +19,10 @@
 * API v3 CLI (`POST /api/v3/exec`): runs a command line, the reply of Redis as a tree (strings, binary as base64, integers, nil, errors, arrays); an error reply of Redis is a reply, read-only mode answers write commands with 403
 * API v3 export as a file download (`GET /api/v3/export`, with http auth a browser sends the single use token in the query parameter `token`) and import of an uploaded file of Redis commands (`POST /api/v3/import`, at most `server.clientMaxBodySize`)
 * typed client of the API v3 generated from its controllers (`npm run generate:client`, `packages/client/src/api/api.gen.ts`): types and zod validators of all requests and responses; CI fails if the committed client is out of date
-* preview of the new web UI (React) at `/ui/`, below `server.urlPrefix` if set; the npm package and the Docker image contain it; the old UI stays at `/` until it is removed
+* new web UI (React, TypeScript) replaces the old one (jQuery, Bootstrap 2, jstree, EJS): key tree with lazy loading, value views and editors of every type (JSON tree, hex view, "Decode as" gzip/deflate/brotli/base64/hex), key actions, CLI with history and completion of command and key names, import and export, server info; `/ui/` (where it was previewed) redirects to it
+* the SSO sign-in (`/sso`) passes the token of the identity provider to the web client in the url fragment, which signs in with `POST /api/v3/auth/sso`
+* the Content-Security-Policy no longer allows inline scripts and `eval`
+* `redis.flushOnImport` and `ui.locked` are used by the new UI (`GET /api/v3/config`)
 * deprecated: `/apiv1`, `/apiv2` and the JSON routes of the old UI (`/connections`, `/login`, `/config`, `/logout`, `/tools/export`, `/tools/import`, the sign-in at `server.signinPath`), replaced by the API v3; they answer with a `Deprecation` header (RFC 9745) and a `Link` to the API docs, and will be removed in the next major version
 
 ## Version 0.12.0

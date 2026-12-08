@@ -75,7 +75,6 @@ export type ConfigWithConnections = Config & { connections: ConnectionConfig[] }
 
 /** the app.locals of the Express app (lib/app.ts), also available in the views */
 export interface AppLocals {
-  layoutFilename: string;
   /** all Redis connections */
   redisConnections: ConnectionWrapper;
   rootPattern: string;
@@ -87,6 +86,4 @@ export interface AppLocals {
   httpAuthHeaderName: string;
   /** read-only mode: no commands that modify data */
   redisReadOnly: boolean;
-  /** set when the index page is rendered */
-  sentinelDefaultGroupName?: string;
 }

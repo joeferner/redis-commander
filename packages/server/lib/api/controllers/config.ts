@@ -33,6 +33,7 @@ export class ConfigController {
       maxHashFieldSize: config.get<number>('ui.maxHashFieldSize'),
       readOnly: config.get<boolean>('redis.readOnly'),
       defaultSentinelGroup: config.get<string>('redis.defaultSentinelGroup'),
+      flushOnImport: config.get<boolean>('redis.flushOnImport'),
     };
   }
 }

@@ -62,11 +62,7 @@ jobs:
             !packages/server/coverage/tmp/
           retention-days: 14
       # npm run build also type checks and builds the web client (packages/client)
-      - name: Check committed browser bundle is up to date
-        run: |
-          npm run build
-          git diff --exit-code -- packages/server/web/static/scripts/vendor.js \
-            || { echo "::error::packages/server/web/static/scripts/vendor.js is out of date, run 'npm run build' and commit it"; exit 1; }
+      - run: npm run build
       # after the build above: the generator reads the controllers from packages/server/build
       - name: Check committed API client is up to date
         run: |
@@ -139,9 +135,9 @@ jobs:
             curl -sf http://127.0.0.1:8081/healthcheck > /dev/null && break
             sleep 1
           done
-          curl -sf http://127.0.0.1:8081/ | grep -q 'scripts/vendor.js'
-          curl -sf http://127.0.0.1:8081/scripts/vendor.js > /dev/null
-          curl -sf http://127.0.0.1:8081/json-viewer/jquery.json-viewer.js > /dev/null
+          curl -sf http://127.0.0.1:8081/healthcheck | grep -qx 'ok'
+          # the web client, with the url prefix for its API requests
+          curl -sf http://127.0.0.1:8081/ | grep -q 'redis-commander-url-prefix'
           curl -sf http://127.0.0.1:8081/apiv2/server/info | grep -q '"connectionId"'
       - name: Show app log
         if: always()
@@ -166,8 +162,9 @@ jobs:
             curl -sf http://127.0.0.1:8081/healthcheck > /dev/null && break
             sleep 1
           done
-          curl -sf http://127.0.0.1:8081/ | grep -q 'scripts/vendor.js'
-          curl -sf http://127.0.0.1:8081/json-viewer/jquery.json-viewer.js > /dev/null
+          curl -sf http://127.0.0.1:8081/healthcheck | grep -qx 'ok'
+          # the web client, with the url prefix for its API requests
+          curl -sf http://127.0.0.1:8081/ | grep -q 'redis-commander-url-prefix'
           curl -sf http://127.0.0.1:8081/apiv2/server/info | grep -q '"connectionId"'
           docker exec rc /redis-commander/bin/healthcheck.js
       - name: Show container log

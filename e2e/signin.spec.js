@@ -17,13 +17,13 @@ test.describe('sign-in', () => {
 
   test('asks for credentials before showing the keys', async ({ page, redis }) => {
     await redis.set('secret-key', 'v');
-    await page.goto('./ui/');
+    await page.goto('./');
     await expect(page.getByRole('button', { name: 'Sign in' })).toBeVisible();
     await expect(treeNode(page, 'secret-key')).toHaveCount(0);
   });
 
   test('refuses a wrong password', async ({ page }) => {
-    await page.goto('./ui/');
+    await page.goto('./');
     await signIn(page, 'wrong');
     await expect(page.getByRole('alert')).toHaveText('Wrong username or password');
     await expect(page.getByRole('button', { name: 'Sign in' })).toBeVisible();
@@ -31,7 +31,7 @@ test.describe('sign-in', () => {
 
   test('shows the keys after sign-in, values can be viewed and edited', async ({ page, redis }) => {
     await redis.set('str', 'old');
-    await page.goto('./ui/');
+    await page.goto('./');
     await signIn(page);
     await expect(keyTree(page)).toBeVisible();
 
@@ -53,7 +53,7 @@ test.describe('sign-in', () => {
 
   test('export and import work with the single use query tokens', async ({ page, redis }) => {
     await redis.set('k', 'v');
-    await page.goto('./ui/');
+    await page.goto('./');
     await signIn(page);
     await expect(treeNode(page, 'k')).toBeVisible();
 

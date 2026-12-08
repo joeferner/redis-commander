@@ -67,8 +67,8 @@ export function problem(status: number, title: string) {
 }
 
 /** Renders the App against the fake server; returns the requests it made and its session store */
-export function renderApp(server: FakeServer, store = new SessionStore(undefined)) {
-  return renderWithServer(<App store={store} />, server, store);
+export function renderApp(server: FakeServer, store = new SessionStore(undefined), ssoToken?: string) {
+  return renderWithServer(<App store={store} ssoToken={ssoToken} />, server, store);
 }
 
 /** Renders a part of the app with the providers of the app against the fake server */

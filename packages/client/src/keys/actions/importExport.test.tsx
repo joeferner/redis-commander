@@ -19,7 +19,7 @@ const connection: Connection = {
 };
 
 /** A server with the folder "user:" and the key "other"; the import reports one failed command */
-function server(options: { signInRequired?: boolean; readOnly?: boolean } = {}) {
+function server(options: { signInRequired?: boolean; readOnly?: boolean; flushOnImport?: boolean } = {}) {
   const imports: FormData[] = [];
   let renewals = 0;
   const fake: FakeServer = (request) => {
@@ -38,7 +38,13 @@ function server(options: { signInRequired?: boolean; readOnly?: boolean } = {}) 
       const tokens: SessionTokens = { bearerToken: `b${renewals}`, queryToken: `q${renewals}` };
       return json(tokens);
     }
-    if (route === 'GET /api/v3/config') return json({ ...TEST_UI_CONFIG, readOnly: options.readOnly ?? false });
+    if (route === 'GET /api/v3/config') {
+      return json({
+        ...TEST_UI_CONFIG,
+        readOnly: options.readOnly ?? false,
+        flushOnImport: options.flushOnImport ?? false,
+      });
+    }
     if (route === 'GET /api/v3/connections') return json([connection]);
     if (route === 'GET /api/v3/keys/tree') {
       const page: KeyTreePage = {
@@ -153,6 +159,18 @@ describe('import', () => {
     expect(await within(dialog).findByText('2 commands ran, 1 failed.')).toBeDefined();
     expect(imports[0]?.get('clear')).toBe('false');
     expect(await (imports[0]?.get('file') as File).text()).toBe('SET a "x y"');
+  });
+
+  it('deletes all keys first by default with redis.flushOnImport', async () => {
+    const user = userEvent.setup();
+    const { fake } = server({ flushOnImport: true });
+    renderApp(fake);
+    await user.click(within(await moreMenu(user)).getByRole('menuitem', { name: 'Import…' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Import keys' });
+    expect(within(dialog).getByRole('checkbox', { name: 'Delete all keys of the database first' })).toHaveProperty(
+      'checked',
+      true,
+    );
   });
 
   it('is not offered in read-only mode, export is', async () => {

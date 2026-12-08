@@ -18,11 +18,6 @@ export default [
       'packages/shared/dist/',
       'packages/server/build/',
       'packages/client/dist/',
-      // vendored third-party code and the generated browser bundle
-      'packages/server/web/static/bootstrap/',
-      'packages/server/web/static/scripts/jquery-*.js',
-      'packages/server/web/static/scripts/jquery.*.js',
-      'packages/server/web/static/scripts/vendor.js',
     ],
   },
   js.configs.recommended,
@@ -39,45 +34,6 @@ export default [
     // pm2 loads its config file with require()
     files: ['**/*.cjs'],
     languageOptions: { ecmaVersion: 2022, sourceType: 'commonjs', globals: { ...globals.node } },
-  },
-  {
-    // esbuild entry for the browser bundle
-    files: ['packages/server/web/client/**/*.js'],
-    languageOptions: { globals: { ...globals.browser } },
-  },
-  {
-    // classic browser scripts loaded by packages/server/web/views/layout.ejs, sharing globals with each other
-    files: ['packages/server/web/static/scripts/*.js'],
-    languageOptions: {
-      sourceType: 'script',
-      globals: {
-        ...globals.browser,
-        ...globals.jquery,
-        require: 'readonly', // provided by vendor.js
-        ejs: 'readonly',
-        ClipboardJS: 'readonly',
-        dateFormat: 'readonly',
-        redisReadOnly: 'readonly', // inline script in web/views/home/home.ejs
-        signinPath: 'readonly', // inline script in web/views/home/home.ejs
-      },
-    },
-  },
-  {
-    files: ['packages/server/web/static/scripts/redisCommander.js'],
-    languageOptions: { globals: { BinaryView: 'readonly' } }, // web/static/scripts/binaryView.js
-  },
-  {
-    // Code-quality findings in the legacy browser scripts are warnings until the React rewrite
-    // (Phase 5) replaces them. Everywhere else (server, tests, tooling) these rules are errors.
-    files: ['packages/server/web/static/scripts/*.js'],
-    rules: {
-      'no-unused-vars': 'warn',
-      'no-useless-assignment': 'warn',
-      'no-useless-escape': 'warn',
-      'no-prototype-builtins': 'warn',
-      'no-case-declarations': 'warn',
-      'preserve-caught-error': 'warn',
-    },
   },
   // TypeScript: recommended rules including the ones that need type information, each file checked with
   // the tsconfig.json it belongs to (project service)

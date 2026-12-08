@@ -175,9 +175,16 @@ describe('API v3', function () {
     });
 
     it('serves the web client below the prefix', async function () {
-      const res = await prefixed.fetch('/rc/ui', { redirect: 'manual' });
-      expect(res.status).to.equal(301);
-      expect(res.headers.get('location')).to.equal('/rc/ui/');
+      // relative asset urls need the trailing slash; the preview of the client was at /rc/ui/
+      for (const [from, to] of [
+        ['/rc', '/rc/'],
+        ['/rc/ui/', '/rc/'],
+      ]) {
+        const res = await prefixed.fetch(from, { redirect: 'manual' });
+        expect(res.status, from).to.equal(301);
+        expect(res.headers.get('location'), from).to.equal(to);
+      }
+      expect(await (await prefixed.fetch('/rc/healthcheck')).text()).to.equal('ok\n');
     });
 
     it('answers unknown API routes below the prefix with Problem Details', async function () {
