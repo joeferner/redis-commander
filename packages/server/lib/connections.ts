@@ -103,6 +103,16 @@ function isSameAddress(a: Partial<ServerAddress>, b: Partial<ServerAddress>): bo
   return a.host?.toLowerCase() === b.host?.toLowerCase() && a.port == b.port;
 }
 
+/**
+ * What to do with a standalone connection after "info cluster": 'switch' to a cluster client if the server has cluster
+ * mode enabled; 'keep-db' if it has but the connection uses another database than 0, which a cluster does not have
+ * (e.g. Dragonfly reports cluster_enabled:1 and still supports SELECT, #606); 'none' without cluster mode
+ */
+function clusterAutoDetection(infoCluster: string, db: number): 'switch' | 'keep-db' | 'none' {
+  if (infoCluster.match(/cluster_enabled:(\d)/)?.[1] !== '1') return 'none';
+  return db === 0 ? 'switch' : 'keep-db';
+}
+
 /** true if the db of element (dbIndex of a config item, db of ioredis client options) is the dbIndex of object */
 function isSameDb(element: ConnectionIdentity, object: ConnectionIdentity): boolean {
   return (
@@ -313,8 +323,12 @@ class ConnectionWrapper {
 
         // check if it is a standalone or cluster setup if not started as explicit cluster (auto-detect)
         if (p[2].status === 'fulfilled' && typeof p[2].value === 'string') {
-          const matchAnswer = p[2].value.match(/cluster_enabled:(\d)/);
-          if (matchAnswer?.[1] === '1') {
+          const decision = clusterAutoDetection(p[2].value, redisOpt.db ?? 0);
+          if (decision === 'keep-db') {
+            console.log(
+              `${opt.connectionId} reports cluster mode but uses Redis DB #${redisOpt.db}, stays a standalone connection (a cluster only has DB 0)`,
+            );
+          } else if (decision === 'switch') {
             console.log(`Auto-detected active cluster on ${opt.connectionId}, reconnect with cluster mode`);
             const newConnection: ConnectionConfig = {
               isCluster: true,
@@ -361,6 +375,7 @@ class ConnectionWrapper {
 
 export {
   redisOptionsOf,
+  clusterAutoDetection,
   getConnectionWrapper,
   setConnectionList,
   findConnection,

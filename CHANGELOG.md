@@ -4,6 +4,9 @@
 #### Enhancements
 * jsonwebtoken 9.0.2 → 9.0.3 (jws 3 → 4), used to check the tokens of the SSO sign-in
 
+#### Bugfixes
+* a connection to another database than 0 of a server that reports cluster mode (e.g. Dragonfly with `--cluster_mode=emulated`) is no longer switched to a cluster connection, which only has database 0: all such connections showed database 0 (#606)
+
 ## Version 1.0.0-beta.1
 #### Upgrade notes
 * Docker: the `latest` image tag moves only with releases, not with prereleases such as this one; images of the `master` branch are tagged `master` instead of `latest`
