@@ -164,7 +164,7 @@ tolerations: []
 # -- optional set pod affinity definitions for kubernetes
 affinity: {}
 
-# -- optional object to set the "local_production_json" property to let Helm render a "local-production.json"
+# -- optional object to set the "local_production_json" property to let Helm render a "local-production-docker.json"
 #  file from a configmap to preconfigure more complex configuration examples with connection data too
 #  without the need to set all parameter via environment variables (where available).
 #  For a working example see either file "example-values-as-json.yaml" where the file content is written as json

@@ -4,8 +4,8 @@ name: Lint and Test Charts
 # - lint-chart:    chart-testing (ct) lint: helm lint, yamllint and the values.schema.json
 # - lint-docs:     the chart README.md is up to date with values.yaml (helm-docs, .github/helm-docs.sh)
 # - kubeconform:   the rendered templates are valid for the supported Kubernetes versions (.github/kubeconform.sh)
-# - install-chart: installs the chart with a Redis on a kind cluster, checks the healthcheck, the Redis connection
-#                  and runs "helm test" (.github/chart-install-check.sh)
+# - install-chart: builds the Docker image, installs the chart with it and a Redis on a kind cluster, checks the
+#                  healthcheck, the Redis connections and runs "helm test" (.github/chart-install-check.sh)
 # The published chart of a release is checked by .github/workflows/helm-publish.yml.
 
 on:
@@ -17,6 +17,8 @@ on:
       - '.github/helm-docs.sh'
       - '.github/kubeconform.sh'
       - '.github/chart-install-check.sh'
+      - 'Dockerfile'
+      - 'docker/**'
   push:
     branches-ignore:
       - 'gh-pages'
@@ -27,6 +29,8 @@ on:
       - '.github/helm-docs.sh'
       - '.github/kubeconform.sh'
       - '.github/chart-install-check.sh'
+      - 'Dockerfile'
+      - 'docker/**'
   workflow_dispatch:
 
 permissions:
@@ -91,6 +95,9 @@ jobs:
     needs:
       - lint-chart
       - kubeconform
+    env:
+      # the image built from the checkout and loaded into the kind cluster
+      IMAGE_ARGS: --set image.repository=redis-commander --set image.tag=ci --set image.pullPolicy=Never
     strategy:
       fail-fast: false
       matrix:
@@ -113,24 +120,35 @@ jobs:
           version: v0.33.0
           node_image: ${{ matrix.node_image }}
 
+      - name: Build the image and load it into the kind cluster
+        run: |
+          docker build -t redis-commander:ci .
+          kind load docker-image redis-commander:ci --name chart-testing
+
       - name: Start Redis (with password)
         run: |
           kubectl apply -f k8s/redis/deployment-with-password.yaml -f k8s/redis/service.yaml
           kubectl rollout status deployment/redis --timeout=180s
 
-      # the chart of a git checkout deploys the image "latest" (appVersion), a published chart the image of its release
       - name: Install chart (single Redis host)
         run: |
-          helm install rc "$CHART_DIR" --wait --timeout 5m \
+          helm install rc "$CHART_DIR" --wait --timeout 5m $IMAGE_ARGS \
             --set redis.host=redis --set redis.password=SECRET
           .github/chart-install-check.sh rc
 
       - name: Upgrade chart (REDIS_HOSTS, read-only root filesystem, service account)
         run: |
-          helm upgrade rc "$CHART_DIR" --wait --timeout 5m \
+          helm upgrade rc "$CHART_DIR" --wait --timeout 5m $IMAGE_ARGS \
             --set redis.host= --set redis.hosts=local:redis:6379:0:SECRET \
             --set securityContext.readOnlyRootFilesystem=true --set serviceAccount.create=true
           .github/chart-install-check.sh rc
+
+      # local-production-docker.json, loaded with NODE_APP_INSTANCE=docker (#565)
+      - name: Upgrade chart (connections from connections.local_production_json)
+        run: |
+          helm upgrade rc "$CHART_DIR" --wait --timeout 5m $IMAGE_ARGS --set redis.host= \
+            --set-json 'connections.local_production_json={"connections":[{"label":"from-json","host":"redis","port":6379,"password":"SECRET","dbIndex":0}]}'
+          .github/chart-install-check.sh rc from-json
 
       - name: Show cluster state
         if: failure()

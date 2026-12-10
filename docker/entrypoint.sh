@@ -11,8 +11,9 @@ umask 0027
 DEFAULT_CONFIG_DIR=${HOME}/config
 RUNTIME_CONFIG_DIR=${RUNTIME_CONFIG_DIR:-/tmp/redis-commander/config}
 
-# set default instance for node config ("docker") but allow overwriting via docker env vars
-NODE_APP_INSTANCE=${NODE_APP_INSTANCE:-docker}
+# default instance for node config ("docker", also set by the Dockerfile) but allow overwriting via docker env vars;
+# exported, so the config files "*-docker.json" (e.g. local-production-docker.json of the Helm chart) are loaded
+export NODE_APP_INSTANCE=${NODE_APP_INSTANCE:-docker}
 
 # when running in Kubernetes we need to wait a bit before exiting on SIGTERM
 # https://github.com/kubernetes/contrib/issues/1140#issuecomment-290836405
