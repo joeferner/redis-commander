@@ -1,6 +1,10 @@
 # Redis-Commander CHANGELOG
 
 ## Next Version
+
+## Version 1.0.0
+The new web UI (React) and the REST API v3, released as 1.0.0-beta.1: upgrading from 0.12, read the upgrade notes of [1.0.0-beta.1](https://github.com/joeferner/redis-commander/blob/master/CHANGELOG.md#version-100-beta1) too. The old web UI is removed; the legacy routes `/apiv1` and `/apiv2` are deprecated and will be removed in a later major version.
+
 #### Upgrade notes
 * connections given by env vars (`REDIS_HOSTS`, `REDIS_HOST`, `REDIS_PASSWORD`, ...) or command line parameters (`--redis-host`, `--redis-password`, ...) are kept in memory only and no longer saved to `local-<NODE_ENV>.json` (#602): they are created again on every start. A connection given only once on the command line is no longer remembered for later starts without it; add it in the UI or a config file instead. Copies saved by older versions are removed from the file at the next start
 
