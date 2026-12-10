@@ -5,6 +5,8 @@
 * jsonwebtoken 9.0.2 → 9.0.3 (jws 3 → 4), used to check the tokens of the SSO sign-in
 
 #### Bugfixes
+* Docker image and Helm chart: the config files `*-docker.json` are loaded, e.g. the connections of the Helm chart's `connections.local_production_json` (`local-production-docker.json`), which were ignored; the image sets `NODE_APP_INSTANCE=docker` for the app and the healthcheck (#565)
+* Helm chart: the liveness probe requested `/favicon.png`, which the new UI no longer has, so Kubernetes kept restarting the pod; it requests `/healthcheck` now
 * a connection to another database than 0 of a server that reports cluster mode (e.g. Dragonfly with `--cluster_mode=emulated`) is no longer switched to a cluster connection, which only has database 0: all such connections showed database 0 (#606)
 
 ## Version 1.0.0-beta.1

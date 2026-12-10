@@ -31,6 +31,10 @@ ARG REMOVE_APK=0
 ENV SERVICE_USER=redis
 ENV HOME=/redis-commander
 ENV NODE_ENV=production
+# node-config instance: config files "*-docker.json" (e.g. local-production-docker.json of the Helm chart) are loaded
+# by every process of the container, the app started by the entrypoint and the healthcheck
+# (the empty config/default-docker.json created below keeps node-config from warning that no file matches it)
+ENV NODE_APP_INSTANCE=docker
 
 # the files of the npm package of the server (packages/server) at /redis-commander:
 # /redis-commander/{bin,build,client,config}, with the docker scripts in /redis-commander/docker
@@ -52,6 +56,7 @@ RUN  apk update \
   && update-ca-certificates \
   && echo -e "\n---- Create runtime user and fix file access rights ----------" \
   && adduser "${SERVICE_USER}" -h "${HOME}" -G root -S -u 10000 \
+  && echo '{}' > "${HOME}/config/default-docker.json" \
   && chown -R root:root "${HOME}" \
   && chown -R "${SERVICE_USER}" "${HOME}/config" \
   && chmod g+w "${HOME}/config" \
