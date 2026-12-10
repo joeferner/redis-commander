@@ -1,10 +1,15 @@
 # Redis-Commander CHANGELOG
 
 ## Next Version
+#### Upgrade notes
+* connections given by env vars (`REDIS_HOSTS`, `REDIS_HOST`, `REDIS_PASSWORD`, ...) or command line parameters (`--redis-host`, `--redis-password`, ...) are kept in memory only and no longer saved to `local-<NODE_ENV>.json` (#602): they are created again on every start. A connection given only once on the command line is no longer remembered for later starts without it; add it in the UI or a config file instead. Copies saved by older versions are removed from the file at the next start
+
 #### Enhancements
 * jsonwebtoken 9.0.2 → 9.0.3 (jws 3 → 4), used to check the tokens of the SSO sign-in
 
 #### Bugfixes
+* passwords of connections given by env vars or command line parameters were written to disk: the Docker entrypoint wrote the connections of `REDIS_HOSTS` into `local-production.json`, and Redis Commander saved the connection of the command line and, on every change in the UI, all connections into it (#602); `REDIS_HOSTS` is read by Redis Commander itself now
+* adding a connection in the UI failed with 500 (`The "path" argument must be of type string`) without the env var `NODE_CONFIG_DIR`, e.g. in the Docker image with a writable config directory or with the npm package: the connections are saved to `./config` then, as node-config reads them from there
 * Docker image and Helm chart: the config files `*-docker.json` are loaded, e.g. the connections of the Helm chart's `connections.local_production_json` (`local-production-docker.json`), which were ignored; the image sets `NODE_APP_INSTANCE=docker` for the app and the healthcheck (#565)
 * Helm chart: the liveness probe requested `/favicon.png`, which the new UI no longer has, so Kubernetes kept restarting the pod; it requests `/healthcheck` now
 * a connection to another database than 0 of a server that reports cluster mode (e.g. Dragonfly with `--cluster_mode=emulated`) is no longer switched to a cluster connection, which only has database 0: all such connections showed database 0 (#606)

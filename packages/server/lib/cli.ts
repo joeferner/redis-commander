@@ -4,7 +4,6 @@ import { spawn } from 'child_process';
 import fs from 'fs';
 import type { ConnectionOptions } from 'tls';
 import { Redis } from 'ioredis';
-import isEqual from 'lodash.isequal';
 import opener from 'opener';
 import yargs from 'yargs';
 import { hideBin } from 'yargs/helpers';
@@ -675,37 +674,43 @@ function startAllConnections(): void {
     });
   }
 
-  // first connection from cli params (redis-host, redis-port, ...)
-  // second default connections from config object (to allow override of pw changed and so on)
+  // the connections of the env var REDIS_HOSTS and of the cli params (redis-host, redis-port, ...) are kept in memory
+  // only, never saved: their passwords are not written to disk (#602), they are created again on every start. A saved
+  // copy of one (older versions saved them) is replaced, the config is saved again without it.
+  // set in addInMemoryConnection(): `as boolean` keeps TypeScript from narrowing it to false
+  let savedCopyReplaced = false as boolean;
+  const addInMemoryConnection = (connection: ConnectionConfig): void => {
+    myUtils.keepInMemoryOnly(connection);
+    const saved = connectionWrapper.findConnection(config.connections, connection);
+    if (saved) {
+      connectionWrapper.replaceConnection(config.connections, saved, connection);
+      if (!myUtils.isInMemoryOnly(saved)) savedCopyReplaced = true;
+    } else {
+      config.connections.push(connection);
+    }
+  };
+
+  const redisHosts = process.env['REDIS_HOSTS'];
+  if (redisHosts) {
+    let hostConnections;
+    try {
+      hostConnections = myUtils.parseRedisHosts(redisHosts);
+    } catch (err) {
+      console.error(myUtils.errorMessage(err));
+      process.exit(1);
+    }
+    console.log(`Using ${hostConnections.length} connection(s) of REDIS_HOSTS`);
+    hostConnections.forEach(addInMemoryConnection);
+  }
+
+  // the connection of the cli params is connected first, then the ones of the config (startDefaultConnections())
   let client;
   const newDefault = createConnectionObjectFromArgs(args);
   if (newDefault) {
     client = myUtils.createRedisClient(newDefault);
     redisConnections.push(client);
     redisConnections.setUpConnection(client);
-
-    // now check if this one is already part of default connections
-    // update it if needed
-    let configChanged = false;
-    const oldDefault = connectionWrapper.findConnection(config.connections, newDefault);
-    if (!oldDefault) {
-      config.connections.push(newDefault);
-      configChanged = true;
-    } else {
-      // remove connectionId from newDefaults to allow comparison, otherwise non-equal every time
-      delete newDefault.connectionId;
-      if (!isEqual(oldDefault, newDefault)) {
-        connectionWrapper.replaceConnection(config.connections, oldDefault, newDefault);
-        configChanged = true;
-      }
-    }
-
-    if (configChanged && !config.get<boolean>('noSave')) {
-      myUtils.saveConnections(config).catch((err: unknown) => {
-        console.log('Problem saving connection config.');
-        console.error(err);
-      });
-    }
+    addInMemoryConnection(newDefault);
   } else if (config.connections.length === 0) {
     // fallback to localhost if nothing else configured
     client = myUtils.createRedisClient({
@@ -716,6 +721,13 @@ function startAllConnections(): void {
     });
     redisConnections.push(client);
     redisConnections.setUpConnection(client);
+  }
+
+  if (savedCopyReplaced && !config.get<boolean>('noSave')) {
+    myUtils.saveConnections(config).catch((err: unknown) => {
+      console.log('Problem saving connection config.');
+      console.error(err);
+    });
   }
 
   // now start all default connections (if not same as one given via command line)...

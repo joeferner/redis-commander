@@ -139,7 +139,9 @@ describe('API v3 connections', function () {
 
     it('saves the connection in the config dir', async function () {
       await post(app, '/api/v3/connections', newConnection({ username: ACL_USER, password: 'secret' }));
-      expect(savedConnections(app)[1]).to.deep.equal({
+      // without the connection of the command line, kept in memory only (#602)
+      expect(savedConnections(app)).to.have.length(1);
+      expect(savedConnections(app)[0]).to.deep.equal({
         label: 'second',
         host: redisTestConfig.host,
         port: redisTestConfig.port,
@@ -180,7 +182,7 @@ describe('API v3 connections', function () {
         expect(problem.errors.map((e) => e.path)).to.deep.include(errorPath, name);
       }
       expect(await connectionIds(app)).to.deep.equal([testConnId]);
-      expect(savedConnections(app).map((c) => c.label)).to.deep.equal(['local']);
+      expect(savedConnections(app)).to.equal(null, 'no file written');
     });
 
     it('answers 422 if Redis is not reachable and stops connecting', async function () {
@@ -242,7 +244,7 @@ describe('API v3 connections', function () {
       const res = await remove(app, otherConnId);
       expect(res.status).to.equal(204);
       expect(await connectionIds(app)).to.deep.equal([testConnId]);
-      expect(savedConnections(app).map((c) => c.label)).to.deep.equal(['local']);
+      expect(savedConnections(app)).to.deep.equal([]);
       await waitFor(async () => (await clientCount()) === before - 1);
     });
 
@@ -277,6 +279,60 @@ describe('API v3 connections', function () {
       });
       expect(res.status).to.equal(201);
     });
+  });
+});
+
+describe('connections of REDIS_HOSTS and the command line, kept in memory only (#602)', function () {
+  let app;
+  const { host, port, db } = redisTestConfig;
+
+  beforeAll(async function () {
+    await flushTestDb();
+  });
+
+  afterAll(async function () {
+    await closeTestRedis();
+  });
+
+  afterEach(async function () {
+    if (app) await app.stop();
+    app = null;
+  });
+
+  it('connects the connections of REDIS_HOSTS, writes no config file', async function () {
+    app = await startApp({
+      connect: false,
+      env: { REDIS_HOSTS: `env-a:${host}:${port}:${db},env-b:${host}:${port}:${OTHER_DB}` },
+    });
+    const res = await app.fetch('/api/v3/connections');
+    expect((await res.json()).map((c) => [c.label, c.id])).to.deep.equal([
+      ['env-a', testConnId],
+      ['env-b', otherConnId],
+    ]);
+    expect(savedConnections(app)).to.equal(null, 'no file written');
+  });
+
+  it('saves a connection added later without the ones of REDIS_HOSTS and the command line', async function () {
+    app = await startApp({ env: { REDIS_HOSTS: `env-b:${host}:${port}:${OTHER_DB}:env-secret` } });
+    expect(await connectionIds(app)).to.deep.equal([testConnId, otherConnId]);
+    const third = redisTestConfig.db === 12 ? 11 : 12;
+    expect((await post(app, '/api/v3/connections', newConnection({ label: 'third', db: third }))).status).to.equal(201);
+    expect(savedConnections(app).map((c) => c.label)).to.deep.equal(['third']);
+    expect(fs.readFileSync(path.join(app.configDir, 'local-test.json'), 'utf8')).not.to.contain('env-secret');
+  });
+
+  it('removes a copy of the command line connection saved by an older version from the config file', async function () {
+    const savedCopy = { label: 'local', host, port, dbIndex: db, password: 'old-secret' };
+    const kept = { label: 'kept', host, port, dbIndex: OTHER_DB, password: '' };
+    app = await startApp({ configFiles: { 'local-test.json': { connections: [savedCopy, kept] } } });
+    await waitFor(async () => JSON.stringify(savedConnections(app)) === JSON.stringify([kept]));
+    expect(await connectionIds(app)).to.deep.equal([testConnId, otherConnId]);
+  });
+
+  it('exits with an error for an invalid REDIS_HOSTS', async function () {
+    await expect(startApp({ connect: false, env: { REDIS_HOSTS: `a:${host}:notaport` } })).rejects.toThrow(
+      /REDIS_HOSTS: invalid port "notaport"/,
+    );
   });
 });
 

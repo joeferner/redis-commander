@@ -317,20 +317,63 @@ function createRedisClient(clientConfig: ConnectionConfig): RedisConnection {
 // functions related to new config files from node-config
 // ==========
 
+/**
+ * Connections given by the env var REDIS_HOSTS or the command line (e.g. --redis-host, --redis-password): kept in
+ * memory only, saveConnections() leaves them out, so their passwords are not written to disk (#602). They are created
+ * again from the env vars and parameters on every start.
+ */
+const inMemoryConnections = new WeakSet<ConnectionConfig>();
+
+/** marks a connection of config.connections as kept in memory only, saveConnections() leaves it out */
+function keepInMemoryOnly(connection: ConnectionConfig): void {
+  inMemoryConnections.add(connection);
+}
+
+/** true if the connection is kept in memory only (keepInMemoryOnly()) */
+function isInMemoryOnly(connection: ConnectionConfig): boolean {
+  return inMemoryConnections.has(connection);
+}
+
+/**
+ * Parses the env var REDIS_HOSTS of the Docker image: comma separated connections of the form
+ * `host`, `label:host`, `label:host:port`, `label:host:port:dbIndex` or `label:host:port:dbIndex:password`
+ * (defaults: label "default", port 6379, dbIndex 0, no password). Throws for an invalid port or dbIndex.
+ */
+function parseRedisHosts(redisHosts: string): ConnectionConfig[] {
+  return redisHosts
+    .split(',')
+    .map((entry) => entry.trim())
+    .filter((entry) => entry !== '')
+    .map((entry) => {
+      const parts = entry.split(':');
+      const [label, host, port = '6379', dbIndex = '0', password = ''] =
+        parts.length === 1 ? ['default', parts[0]] : parts;
+      if (!host) throw new Error(`REDIS_HOSTS: no host in "${entry}"`);
+      if (!/^\d+$/.test(port) || Number(port) < 1 || Number(port) > 65535) {
+        throw new Error(`REDIS_HOSTS: invalid port "${port}" for ${host}`);
+      }
+      if (!/^\d+$/.test(dbIndex)) throw new Error(`REDIS_HOSTS: invalid dbIndex "${dbIndex}" for ${host}`);
+      return { label: label || 'default', host, port: Number(port), password, dbIndex: Number(dbIndex) };
+    });
+}
+
 /** Helper to save all current connections defined inside config object into
- *  configuration file for connections
+ *  configuration file for connections, except the ones kept in memory only (keepInMemoryOnly())
  *
  *  @see getConfigPath
  *  @param configObject - config object to save configurations from
  */
 async function saveConnections(configObject: ConfigWithConnections): Promise<void> {
   // only save "connections" part, nothing else from config object
+  const keep = configObject.connections.map((c) => !inMemoryConnections.has(c));
   const connections = configObject.util.toObject(configObject.connections) as ConnectionConfig[];
   const saveCfg = {
-    connections: connections.map(function (c) {
-      delete c.connectionId;
-      return c;
-    }),
+    connections: connections
+      .filter((_c, idx) => keep[idx])
+      .map(function (c) {
+        delete c.connectionId;
+        return c;
+      }),
   };
   await fs.promises.writeFile(getConfigPath('connections'), JSON.stringify(saveCfg, null, 2));
 }
@@ -354,7 +397,9 @@ function getDeprecatedConfigPath(): string {
 
 /** file of the local config (config key "local") or of the saved connections ("connections") */
 function getConfigPath(configFile: 'local' | 'connections'): string {
-  const configPath = config.util.getEnv('NODE_CONFIG_DIR');
+  // getEnv() is undefined without the env var NODE_CONFIG_DIR, node-config reads ./config then
+  const configPath =
+    (config.util.getEnv('NODE_CONFIG_DIR') as string | undefined) ?? path.join(process.cwd(), 'config');
   if (configFile === 'local') {
     return path.join(configPath, 'local.json');
   } else {
@@ -785,6 +830,9 @@ export {
   deleteDeprecatedConfig,
   migrateDeprecatedConfig,
   saveConnections,
+  keepInMemoryOnly,
+  isInMemoryOnly,
+  parseRedisHosts,
   deleteConfig,
   validateConfig,
   getRedisSentinelGroupName,

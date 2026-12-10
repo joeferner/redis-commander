@@ -45,11 +45,15 @@ function createConfigDir() {
  * @param {object} [options.env] extra env vars, e.g. HTTP_USER / HTTP_PASSWORD
  * @param {boolean} [options.connect=true] connect to the test Redis database
  * @param {string} [options.urlPrefix] url prefix (--url-prefix), the startup check uses it too
+ * @param {Object<string, object>} [options.configFiles] more config files for the config dir, name and content
  * @returns {Promise<{port: number, baseUrl: string, configDir: string, fetch: Function, log: Function, stop: Function}>}
  */
 async function startApp(options = {}) {
   const port = await getFreePort();
   const configDir = createConfigDir();
+  for (const [name, content] of Object.entries(options.configFiles || {})) {
+    fs.writeFileSync(path.join(configDir, name), JSON.stringify(content));
+  }
   const args = [path.join(ROOT_DIR, 'bin', 'redis-commander.js'), '--address', '127.0.0.1', '--port', String(port)];
   if (options.connect !== false) {
     args.push(
