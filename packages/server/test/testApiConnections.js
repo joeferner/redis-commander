@@ -193,9 +193,10 @@ describe('api: connections', function () {
 
     it('saves the connection in the config dir, port and db as numbers', async function () {
       await login(app);
+      // without the connection of the command line, kept in memory only (#602)
       const saved = savedConnections(app);
-      expect(saved).to.have.length(2);
-      expect(saved[1]).to.deep.equal({
+      expect(saved).to.have.length(1);
+      expect(saved[0]).to.deep.equal({
         label: 'second',
         host: redisTestConfig.host,
         port: redisTestConfig.port,
@@ -232,7 +233,7 @@ describe('api: connections', function () {
     it('logs in with Redis username and password', async function () {
       const res = await login(app, { username: ACL_USER, password: 'secret', label: 'acl' });
       expect(res.body).to.deep.equal({ ok: true });
-      expect(savedConnections(app)[1]).to.include({ username: ACL_USER, password: 'secret' });
+      expect(savedConnections(app)[0]).to.include({ username: ACL_USER, password: 'secret' });
     });
 
     describe('invalid input', function () {
@@ -249,7 +250,7 @@ describe('api: connections', function () {
           // before: dbIndex "abc" was saved and crashed the server (unhandled "SELECT NaN")
           expect((await app.fetch('/healthcheck')).status).to.equal(200);
           expect(await connectionIds(app)).to.deep.equal([testConnId]);
-          expect(savedConnections(app).map((c) => c.label)).to.deep.equal(['local']);
+          expect(savedConnections(app)).to.equal(null, 'no file written');
         });
       }
 
@@ -267,7 +268,7 @@ describe('api: connections', function () {
         expect(res.body.ok).to.equal(false);
         expect(res.body.message).to.match(/^invalid login: connect ECONNREFUSED 127\.0\.0\.1:1$/);
         expect(await connectionIds(app)).to.deep.equal([testConnId]);
-        expect(savedConnections(app).map((c) => c.label)).to.deep.equal(['local']);
+        expect(savedConnections(app)).to.equal(null, 'no file written');
 
         // before: the client kept reconnecting every second
         await new Promise((resolve) => setTimeout(resolve, 2500));
@@ -355,7 +356,7 @@ describe('api: connections', function () {
       const before = await clientCount();
       expect(await logout(app, otherConnId)).to.deep.equal({ status: 200, text: 'OK' });
       expect(await connectionIds(app)).to.deep.equal([testConnId]);
-      expect(savedConnections(app).map((c) => c.label)).to.deep.equal(['local']);
+      expect(savedConnections(app)).to.deep.equal([]);
       await waitFor(async () => (await clientCount()) === before - 1);
     });
 

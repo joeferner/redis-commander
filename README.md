@@ -143,8 +143,9 @@ The order of precedence for all configuration values (from least to most importa
   as a list of redis connections to use at startup
 
   `local-<NODE_ENV>.json` - Do not add anything else than connections to this file! Redis Commander will overwrite this whenever a
-  connection is added or removed via user interface. Inside docker container this file is used to store
-  all connections parsed from REDIS_HOSTS env var.
+  connection is added or removed via user interface. The connections given by env vars (`REDIS_HOSTS`, `REDIS_HOST`, ...)
+  or command line parameters (`--redis-host`, ...) are not saved there: they are kept in memory only and created again
+  on every start, so their passwords are not written to disk.
   This file overwrites all connections defined inside `local.json`
 
   There are some more possible files available to use - please check the node-config Wiki
@@ -300,6 +301,9 @@ where each host should follow one of these templates:
 `label:hostname:port:dbIndex`
 
 `label:hostname:port:dbIndex:password`
+
+The connections of `REDIS_HOSTS` are kept in memory only, they are not written to a config file. An invalid port or
+dbIndex stops Redis Commander with an error.
 
 Connection strings defined with `REDIS_HOSTS` variable do not support TLS connections.
 If remote redis server needs TLS write all connections into a config file instead
