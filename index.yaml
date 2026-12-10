@@ -2,6 +2,25 @@ apiVersion: v1
 entries:
   redis-commander:
   - apiVersion: v2
+    appVersion: 1.0.0
+    created: "2026-12-10T16:17:46.518726516Z"
+    description: A Helm chart for redis-commander
+    digest: 201517f3b84287e7fed00cba760443616803ed836f9245c29852837612f8a3ca
+    home: https://joeferner.github.io/redis-commander
+    keywords:
+    - redis
+    maintainers:
+    - name: Joe Ferner
+      url: https://github.com/joeferner
+    - name: Stefan Seide
+    name: redis-commander
+    sources:
+    - https://github.com/joeferner/redis-commander
+    type: application
+    urls:
+    - https://github.com/joeferner/redis-commander/releases/download/v1.0.0/redis-commander-1.0.0.tgz
+    version: 1.0.0
+  - apiVersion: v2
     appVersion: 1.0.0-beta.1
     created: "2026-12-08T14:21:09.358226412Z"
     description: A Helm chart for redis-commander
@@ -96,4 +115,4 @@ entries:
     urls:
     - https://github.com/joeferner/redis-commander/releases/download/v0.10.0/redis-commander-0.10.0.tgz
     version: 0.10.0
-generated: "2026-12-10T14:20:12.799609266Z"
+generated: "2026-12-10T16:17:46.518151522Z"
