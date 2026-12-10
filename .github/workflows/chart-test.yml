@@ -146,7 +146,7 @@ jobs:
       # local-production-docker.json, loaded with NODE_APP_INSTANCE=docker (#565)
       - name: Upgrade chart (connections from connections.local_production_json)
         run: |
-          helm upgrade rc "$CHART_DIR" --wait --timeout 5m $IMAGE_ARGS --set redis.host= \
+          helm upgrade rc "$CHART_DIR" --wait --timeout 5m --reset-values $IMAGE_ARGS --set redis.host= \
             --set-json 'connections.local_production_json={"connections":[{"label":"from-json","host":"redis","port":6379,"password":"SECRET","dbIndex":0}]}'
           .github/chart-install-check.sh rc from-json
 
