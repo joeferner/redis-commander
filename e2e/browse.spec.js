@@ -66,4 +66,19 @@ test.describe('browse', () => {
     await expect(page.locator('#body tbody tr', { hasText: 'Redis version' })).toBeVisible();
     await expect(page.getByRole('button', { name: 'Disconnect' })).toBeVisible();
   });
+
+  test('shows key names with markup as text, does not run it', async ({ page, redis }) => {
+    const top = '<img src=x onerror="globalThis.xssRan=true">';
+    const nested = '<img src=y onerror="globalThis.xssRan=true">';
+    await redis.set(top, 'x');
+    await redis.set(`xss:${nested}`, 'x');
+
+    await openApp(page);
+    await expect(treeNode(page, top)).toBeVisible();
+    await treeNode(page, 'xss:* (1)').dblclick();
+    await expect(treeNode(page, nested)).toBeVisible();
+
+    await expect(page.locator('#keyTree img')).toHaveCount(0);
+    expect(await page.evaluate(() => globalThis.xssRan)).toBeUndefined();
+  });
 });

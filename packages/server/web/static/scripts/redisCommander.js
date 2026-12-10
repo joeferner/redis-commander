@@ -167,6 +167,8 @@ function loadTree() {
             .jstree({
               core: {
                 data: getJsTreeData,
+                // labels are key names and connection labels: show them as text, never parse them as HTML
+                force_text: true,
                 multiple: false,
                 check_callback: true,
                 //themes: {
@@ -255,11 +257,14 @@ function treeNodeSelected(event, data) {
               renderEjs('templates/serverInfo.ejs', instance, $('#body'), setupAddKeyButton);
             } else {
               setRootConnectionNetworkError(true, data.node);
-              var html =
-                '<h5>ERROR: ' +
-                (instance.error ? instance.error : 'Server not available - cannot query status information.') +
-                '</h5>';
-              $('#body').html(html);
+              $('#body')
+                .empty()
+                .append(
+                  $('<h5>').text(
+                    'ERROR: ' +
+                      (instance.error ? instance.error : 'Server not available - cannot query status information.'),
+                  ),
+                );
               setupAddKeyButton();
             }
             return true;
@@ -270,7 +275,9 @@ function treeNodeSelected(event, data) {
       .fail(function (error) {
         if (error.responseJSON) {
           if (error.responseJSON.message) {
-            $('#body').html('<h5>Got ERROR: ' + error.responseJSON + '</h5>');
+            $('#body')
+              .empty()
+              .append($('<h5>').text('Got ERROR: ' + error.responseJSON.message));
           } else {
             $('#body').html('<h5>Network ERROR calling server...</h5>');
           }
@@ -374,7 +381,9 @@ function loadKey(connectionId, key, index) {
   function errorHandler(error) {
     if (error.responseJSON) {
       if (error.responseJSON.message) {
-        $('#body').html('<h5>Got ERROR: ' + error.responseJSON.message + '</h5>');
+        $('#body')
+          .empty()
+          .append($('<h5>').text('Got ERROR: ' + error.responseJSON.message));
       } else {
         $('#body').html('<h5>Network ERROR calling server...</h5>');
       }
@@ -628,7 +637,7 @@ function renameExistingKey() {
       if (textStatus === 'success' && data.error && data.error.code === 'ERR_KEY_EXISTS') {
         modal
           .find('#renamedKeyName')
-          .after('<span class="text-error">' + data.error.title + '</span>')
+          .after($('<span class="text-error">').text(data.error.title))
           .closest('.control-group')
           .addClass('error');
       } else {
@@ -1109,7 +1118,9 @@ function showHashField(connectionId, key, field) {
   function errorHandler(error) {
     if (error.responseJSON) {
       if (error.responseJSON.message) {
-        $('#body').html('<h5>Got ERROR: ' + error.responseJSON.message + '</h5>');
+        $('#body')
+          .empty()
+          .append($('<h5>').text('Got ERROR: ' + error.responseJSON.message));
       } else {
         $('#body').html('<h5>Network ERROR calling server...</h5>');
       }

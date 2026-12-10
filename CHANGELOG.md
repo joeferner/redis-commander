@@ -2,6 +2,9 @@
 
 ## Next Version
 
+#### Bugfixes
+* key names and connection labels in the key tree are shown as text: a key name with HTML in it ran script in the browser of anyone browsing the Redis (stored XSS, GHSA-g77m-rfjj-qpfm); error messages shown in the page are escaped too
+
 ## Version 0.12.0
 #### Upgrade notes
 * Express 5: apps embedding redis-commander (`require("redis-commander")`) get an Express 5 app; query strings are parsed with the simple parser (`a[b]=1` is no longer an object)
