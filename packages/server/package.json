@@ -43,7 +43,7 @@
     "bcrypt": "~6.0.0"
   },
   "devDependencies": {
-    "@scalar/api-reference": "1.87.0",
+    "@scalar/api-reference": "1.88.0",
     "@types/bytes": "^3.1.7",
     "@types/express": "~5.0.6",
     "@types/jsonwebtoken": "~9.0.10",
@@ -52,7 +52,7 @@
     "@types/yargs": "~17.0.35",
     "c8": "^12.0.0",
     "esbuild": "^0.28.2",
-    "tsx": "^4.23.15",
+    "tsx": "^4.23.16",
     "vitest": "^5.1.2"
   },
   "engines": {
