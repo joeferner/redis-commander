@@ -32,7 +32,7 @@
     "covenix": "^0.5.0",
     "express": "5.3.0",
     "inflection": "3.0.2",
-    "ioredis": "6.1.1",
+    "ioredis": "6.2.0",
     "jsonwebtoken": "9.0.3",
     "opener": "1.5.2",
     "reflect-metadata": "0.2.2",
