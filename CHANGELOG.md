@@ -2,6 +2,9 @@
 
 ## Next Version
 
+#### Bugfixes
+* read-only mode with servers that do not list their commands (`COMMAND` fails, e.g. denied by an ACL or renamed): the built-in list of read-only commands now checks subcommands and no longer allows commands that change data, the connection or the server, or that read the server's configuration (`CONFIG GET`, `DEBUG OBJECT`); a warning is logged when read-only mode uses this list
+
 ## Version 1.0.0
 The new web UI (React) and the REST API v3, released as 1.0.0-beta.1: upgrading from 0.12, read the upgrade notes of [1.0.0-beta.1](https://github.com/joeferner/redis-commander/blob/master/CHANGELOG.md#version-100-beta1) too. The old web UI is removed; the legacy routes `/apiv1` and `/apiv2` are deprecated and will be removed in a later major version.
 
