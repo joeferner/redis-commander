@@ -8,6 +8,10 @@ updates:
       interval: 'weekly'
       day: 'wednesday'
     open-pull-requests-limit: 10
+    ignore:
+      # @types/node follows the oldest Node.js version we support (engines.node), not the latest
+      - dependency-name: '@types/node'
+        update-types: ['version-update:semver-major']
     groups:
       production-minor-patch:
         dependency-type: 'production'

@@ -454,7 +454,7 @@ function bodyFields<F extends string>(req: Request, res: Response, fields: F[]):
     res.status(400).json({ success: false, message: `Missing ${missing.map((f) => `"${f}"`).join(', ')}` });
     return undefined;
   }
-  return Object.fromEntries(fields.map((f) => [f, String(body[f] as string | number)])) as Record<F, string>;
+  return Object.fromEntries(fields.map((f) => [f, String(body[f])])) as Record<F, string>;
 }
 
 /** calls work with the connection given by the body field connectionField (routes without the parameter
