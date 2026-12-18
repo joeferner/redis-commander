@@ -2,6 +2,8 @@
 
 ## Next Version
 
+## Version 1.0.1
+
 #### Bugfixes
 * read-only mode with servers that do not list their commands (`COMMAND` fails, e.g. denied by an ACL or renamed): the built-in list of read-only commands now checks subcommands and no longer allows commands that change data, the connection or the server, or that read the server's configuration (`CONFIG GET`, `DEBUG OBJECT`); a warning is logged when read-only mode uses this list
 
