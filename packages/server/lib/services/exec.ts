@@ -19,17 +19,24 @@ export class CommandRefusedError extends Error {
 /** commands the CLI does not run: MULTI is not supported (yet), MONITOR (#424) */
 const UNSUPPORTED_COMMANDS = new Set(['multi', 'monitor']);
 
+/** a word of a command in the fallback list that is a subcommand (e.g. "GET" of "CONFIG GET parameter"),
+ *  not an argument placeholder (lower case, e.g. "key") or an optional part (e.g. "[section]") */
+const SUBCOMMAND = /^[A-Z][A-Z-]*$/;
+
 /** check if given command is a read-only command for the connection.
  *  If server supports listing all commands this list includes all commands the server
  *  understands (also plugin commands). If server does not support "command" commando
  *  this check is done again a hardcoded list of read-only commands, therefore may miss
  *  some legit commands for newer servers or servers with extra plugins enabled.
+ *  An entry of the hardcoded list with a subcommand (e.g. "CONFIG GET parameter") allows
+ *  only this subcommand, not the other ones of the command (e.g. "CONFIG SET").
  *
  *  @param command command name in lower case to check
+ *  @param args arguments of the command, the first one is the subcommand for commands having some
  *  @param connection active redis connection object with optional additional command list attached
  *  @return true if command does not modify state of server
  */
-export function isReadOnlyCommand(command: string, connection: RedisConnection): boolean {
+export function isReadOnlyCommand(command: string, args: readonly string[], connection: RedisConnection): boolean {
   // check dynamic command list for this connection if available
   const commandList = connection.options.commandList;
   if (commandList && commandList.ro.length > 0) {
@@ -37,9 +44,11 @@ export function isReadOnlyCommand(command: string, connection: RedisConnection):
   } else {
     // fallback hardcoded list
     const commandUpper = command.toUpperCase();
-    const commandSpace = commandUpper + ' ';
+    const subcommandUpper = (args[0] ?? '').toUpperCase();
     return redisCoreCmds.readCmds.some(function (roCmd) {
-      return roCmd === commandUpper || roCmd.startsWith(commandSpace);
+      const [name, second] = roCmd.split(' ');
+      if (name !== commandUpper) return false;
+      return second === undefined || !SUBCOMMAND.test(second) || second === subcommandUpper;
     });
   }
 }
@@ -50,15 +59,16 @@ export function isReadOnlyCommand(command: string, connection: RedisConnection):
 function checkedCommand(redis: RedisConnection, commandLine: string, readOnly: boolean): [string, string[]] {
   const parts = splitCommandLine(commandLine.trim());
   const commandName = (parts[0] ?? '').toLowerCase();
+  const args = parts.slice(1);
 
   // must be in our white list to be allowed in read only mode
-  if (readOnly && !isReadOnlyCommand(commandName, redis)) {
+  if (readOnly && !isReadOnlyCommand(commandName, args, redis)) {
     throw new CommandRefusedError('Command not read-only', 'readOnly');
   }
   if (UNSUPPORTED_COMMANDS.has(commandName)) {
     throw new CommandRefusedError(`Command ${commandName} not supported via web cli`, 'unsupported');
   }
-  return [commandName, parts.slice(1)];
+  return [commandName, args];
 }
 
 /** runs a command line of the web CLI (quoted like redis-cli does) and returns the reply of Redis.

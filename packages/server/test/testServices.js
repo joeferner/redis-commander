@@ -208,6 +208,35 @@ describe('services', function () {
       await expect(execService.runCommand(redis, 'monitor', false)).rejects.toThrow('Command monitor not supported');
     });
 
+    it('refuses writing subcommands and commands writing data with the built-in list', async function () {
+      // a plain client has no command list: the built-in list of read-only commands is used
+      const refused = [
+        'bitop and dest src',
+        'config set maxmemory 12345',
+        'CONFIG REWRITE',
+        'config',
+        'config get requirepass',
+        'CONFIG GET maxmemory',
+        'debug object somekey',
+        'debug segfault',
+        'client kill 127.0.0.1:1',
+        'client reply off',
+        'cluster reset',
+        'memory purge',
+        'xreadgroup GROUP g c STREAMS s >',
+        'subscribe ch',
+        'quit',
+        'auth x',
+        'exec',
+      ];
+      for (const cmd of refused) {
+        await expect(execService.runCommand(redis, cmd, true), cmd).rejects.toThrow('Command not read-only');
+      }
+      expect(await redis.exists('dest')).to.equal(0);
+      expect(await execService.runCommand(redis, 'memory usage nokey', true)).to.equal(null);
+      expect(await execService.runCommand(redis, 'client getname', true)).to.equal(null);
+    });
+
     it('passes on errors of Redis', async function () {
       await expect(execService.runCommand(redis, 'nosuchcommand', false)).rejects.toThrow(/unknown command/i);
     });

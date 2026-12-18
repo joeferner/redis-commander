@@ -308,6 +308,12 @@ class ConnectionWrapper {
           console.log(
             `redis command "command" not supported, cannot build dynamic command list for ${opt.connectionId}`,
           );
+          if (config.get<boolean>('redis.readOnly')) {
+            console.warn(
+              `Attention - read-only mode for ${opt.connectionId} uses the built-in list of read-only commands ` +
+                'as the server does not list its commands, commands of newer servers or modules may be refused',
+            );
+          }
         }
 
         // list of all modules installed
