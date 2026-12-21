@@ -70,6 +70,10 @@ and referenced by name, e.g. `SSO_JWT_PUBLIC_KEY=/run/secrets/sso-public-key.pem
 
 SSO JWT login must be enabled explicitly within the configuration and all values to check the
 token validity for should be set. SSO JWT login is disabled as default.
+
+SSO JWT login can be used alone or together with the HTTP Basic authentication above: enabling it
+requires a sign-in even without `HTTP_USER` and `HTTP_PASSWORD`. Without them the sign-in with
+username and password is refused and the web client asks to sign in through the identity provider.
 All configuration details can be found at [configuration.md](configuration.md).
 
 ### Cross-site requests (CSRF) and framing

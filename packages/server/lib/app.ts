@@ -9,7 +9,7 @@ import { deprecated } from './express/deprecation.js';
 import { packageDir } from './packageDir.js';
 import { appLocals } from './express/middlewares.js';
 import { jwtVerify, signSessionTokens } from './express/sessionTokens.js';
-import { checkCredentials } from './services/auth.js';
+import { checkCredentials, httpAuthEnabled } from './services/auth.js';
 import { allowedHostsProtection, crossOriginProtection, securityHeaders } from './express/security.js';
 import type { ConnectionWrapper } from './connections.js';
 import { createApi, mountApi } from './api/index.js';
@@ -49,9 +49,8 @@ export default function createApp(redisConnections: ConnectionWrapper): express.
     redisConnections,
     rootPattern: config.get<string>('redis.rootPattern'),
     noLogData: config.get<boolean>('noLogData'),
-    httpAuthDisabled:
-      !config.get<string>('server.httpAuth.username') ||
-      !(config.get<string>('server.httpAuth.passwordHash') || config.get<string>('server.httpAuth.password')),
+    // SSO alone enables the http auth too: it is an alternative to username and password, not an addition
+    httpAuthDisabled: !httpAuthEnabled(),
     jwtSecret: config.get<string>('server.httpAuth.jwtSecret') || crypto.randomBytes(20).toString('base64'),
     signinPath: config.get<string>('server.signinPath'),
     httpAuthHeaderName: config.get<string>('server.httpAuthHeaderName'),

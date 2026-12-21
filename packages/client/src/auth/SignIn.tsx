@@ -7,9 +7,15 @@ import type { SessionStore } from '../api/session';
 
 /**
  * The sign-in with username and password of the http auth; starts the session in the store. `ssoError`: why the
- * sign-in with the identity provider failed, shown above.
+ * sign-in with the identity provider failed, shown above. Without `passwordSignIn` (SSO only) it only tells to sign
+ * in through the identity provider: its address is not known here, the provider starts the sign-in.
  */
-export function SignIn(props: { store: SessionStore; sessionHeader: string; ssoError?: unknown }) {
+export function SignIn(props: {
+  store: SessionStore;
+  sessionHeader: string;
+  passwordSignIn: boolean;
+  ssoError?: unknown;
+}) {
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
   const signIn = useAuthSignIn({
@@ -21,21 +27,40 @@ export function SignIn(props: { store: SessionStore; sessionHeader: string; ssoE
     signIn.mutate({ body: { username, password } });
   };
 
+  const title = (
+    <div>
+      <Title order={1} size="h2">
+        Redis Commander
+      </Title>
+      <Text c="dimmed">Sign in to continue</Text>
+    </div>
+  );
+  const ssoErrorAlert = props.ssoError !== undefined && !signIn.isError && (
+    <Alert color="red" role="alert" title="The sign-in with your identity provider failed">
+      {errorMessage(props.ssoError)}
+    </Alert>
+  );
+
+  if (!props.passwordSignIn) {
+    return (
+      <Center mih="100vh" p="md">
+        <Paper withBorder shadow="sm" p="xl" w={360}>
+          <Stack>
+            {title}
+            {ssoErrorAlert}
+            <Text>This Redis Commander uses single sign-on. Open it from your identity provider to sign in.</Text>
+          </Stack>
+        </Paper>
+      </Center>
+    );
+  }
+
   return (
     <Center mih="100vh" p="md">
       <Paper component="form" withBorder shadow="sm" p="xl" w={360} onSubmit={submit}>
         <Stack>
-          <div>
-            <Title order={1} size="h2">
-              Redis Commander
-            </Title>
-            <Text c="dimmed">Sign in to continue</Text>
-          </div>
-          {props.ssoError !== undefined && !signIn.isError && (
-            <Alert color="red" role="alert" title="The sign-in with your identity provider failed">
-              {errorMessage(props.ssoError)}
-            </Alert>
-          )}
+          {title}
+          {ssoErrorAlert}
           {signIn.isError && (
             <Alert color="red" role="alert">
               {isUnauthorized(signIn.error) ? 'Wrong username or password' : errorMessage(signIn.error)}
