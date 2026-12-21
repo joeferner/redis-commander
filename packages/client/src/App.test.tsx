@@ -27,8 +27,11 @@ const findConnectionSelect = () => screen.findByLabelText('Connection', { select
 
 const tokens = { bearerToken: 'b1', queryToken: 'q1' };
 
-/** A server with http auth (user admin, password secret) or without; the session header is X-Auth */
-function server(options: { signInRequired: boolean; config?: Partial<UiConfig> }): FakeServer {
+/**
+ * A server with http auth (user admin, password secret; `ssoOnly`: no username and password, only the identity
+ * provider) or without; the session header is X-Auth
+ */
+function server(options: { signInRequired: boolean; ssoOnly?: boolean; config?: Partial<UiConfig> }): FakeServer {
   const signedIn = (request: FakeRequest) =>
     !options.signInRequired || request.headers.get('X-Auth')?.startsWith('Bearer b');
   return (request) => {
@@ -36,7 +39,8 @@ function server(options: { signInRequired: boolean; config?: Partial<UiConfig> }
     if (route === 'GET /api/v3/auth/status') {
       const status: AuthStatus = {
         signInRequired: options.signInRequired,
-        ssoEnabled: false,
+        ssoEnabled: options.ssoOnly ?? false,
+        passwordSignInEnabled: options.signInRequired && !options.ssoOnly,
         authenticated: false,
         sessionHeader: 'X-Auth',
       };
@@ -44,7 +48,7 @@ function server(options: { signInRequired: boolean; config?: Partial<UiConfig> }
     }
     if (route === 'POST /api/v3/auth/signin') {
       const body = request.body as { username: string; password: string };
-      return body.username === 'admin' && body.password === 'secret'
+      return !options.ssoOnly && body.username === 'admin' && body.password === 'secret'
         ? json(tokens)
         : problem(401, 'Wrong username or password');
     }
@@ -120,6 +124,23 @@ describe('App', () => {
     await user.type(screen.getByLabelText('Password'), 'secret');
     await user.click(screen.getByRole('button', { name: 'Sign in' }));
     expect(await findConnectionSelect()).toBeDefined();
+  });
+
+  it('shows no username and password with SSO only, signs in with the token of the identity provider', async () => {
+    const { store } = renderApp(server({ signInRequired: true, ssoOnly: true }), undefined, 'idp-token');
+    expect(await findConnectionSelect()).toBeDefined();
+    store.clear();
+    expect(await screen.findByText(/uses single sign-on/)).toBeDefined();
+    expect(screen.queryByLabelText('Username')).toBeNull();
+    expect(screen.queryByLabelText('Password')).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Sign in' })).toBeNull();
+  });
+
+  it('shows why the token of the identity provider was refused with SSO only', async () => {
+    renderApp(server({ signInRequired: true, ssoOnly: true }), undefined, 'used-token');
+    expect((await screen.findByRole('alert')).textContent).toContain('The sign-in with your identity provider failed');
+    expect(screen.getByText(/uses single sign-on/)).toBeDefined();
+    expect(screen.queryByLabelText('Username')).toBeNull();
   });
 
   it('shows the sign-in again when the session expired', async () => {

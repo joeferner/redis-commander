@@ -87,6 +87,7 @@ describe('API v3 auth', function () {
         expect(await res.json()).to.deep.equal({
           signInRequired: true,
           ssoEnabled: true,
+          passwordSignInEnabled: true,
           authenticated: false,
           sessionHeader: 'Authorization',
         });
@@ -221,6 +222,79 @@ describe('API v3 auth', function () {
     });
   });
 
+  // GHSA-ffqj-cp2f-gx9w: SSO without username and password left the http auth disabled
+  describe('with SSO only (no username and password)', function () {
+    let app;
+
+    beforeAll(async function () {
+      app = await startApp({ env: SSO_ENV });
+    });
+
+    afterAll(async function () {
+      if (app) await app.stop();
+    });
+
+    async function ssoSignIn() {
+      return expectTokens(await post(app, '/api/v3/auth/sso', { accessToken: ssoToken() }));
+    }
+
+    it('requires the sign-in', async function () {
+      expect(await (await get(app, '/api/v3/auth/status')).json()).to.deep.equal({
+        signInRequired: true,
+        ssoEnabled: true,
+        passwordSignInEnabled: false,
+        authenticated: false,
+        sessionHeader: 'Authorization',
+      });
+    });
+
+    it('refuses the API and the legacy routes without a session token', async function () {
+      await expectProblem(await get(app, '/api/v3/connections'), 401);
+      await expectProblem(await get(app, '/api/v3/connections', 'not.a.jwt'), 401);
+      expect((await get(app, '/apiv2/server/info')).status).to.equal(401);
+      expect((await app.fetch('/apiv2/server/info?redisCommanderQueryToken=x')).status).to.equal(401);
+    });
+
+    it('refuses invalid SSO tokens with 401', async function () {
+      for (const accessToken of [
+        'invalid.token.value',
+        ssoToken({ expiresIn: -10 }),
+        ssoToken({}, 'other-secret'),
+        ssoToken({ issuer: 'https://evil.example.com' }),
+      ]) {
+        const body = await expectProblem(await post(app, '/api/v3/auth/sso', { accessToken }), 401);
+        expect(body.detail).to.equal('SSO token invalid, expired or already used');
+      }
+    });
+
+    it('refuses every sign-in with username and password, also empty ones', async function () {
+      for (const credentials of [
+        { username: '', password: '' },
+        { username: 'undefined', password: 'undefined' },
+        { username: 'admin', password: 'admin' },
+      ]) {
+        const body = await expectProblem(await post(app, '/api/v3/auth/signin', credentials), 401);
+        expect(body.detail).to.equal('Wrong username or password');
+      }
+      expect(app.log()).to.include('no username and password configured');
+      // legacy sign-in, with and without credentials
+      for (const credentials of [{}, { username: '', password: '' }, { username: 'a', password: 'b' }]) {
+        const res = await post(app, '/signin', credentials);
+        expect(await res.json()).to.deep.equal({ ok: false });
+      }
+    });
+
+    it('exchanges a valid SSO token for session tokens, accepted by the API and the legacy routes', async function () {
+      const { bearerToken, queryToken } = await ssoSignIn();
+      expect((await get(app, '/api/v3/connections', bearerToken)).status).to.equal(200);
+      expect((await get(app, '/apiv2/server/info', bearerToken)).status).to.equal(200);
+      expect((await (await get(app, '/api/v3/auth/status', bearerToken)).json()).authenticated).to.equal(true);
+      expect((await post(app, '/api/v3/auth/token', undefined, bearerToken)).status).to.equal(200);
+      const url = `/apiv2/server/info?redisCommanderQueryToken=${encodeURIComponent(queryToken)}`;
+      expect((await app.fetch(url)).status).to.equal(200);
+    });
+  });
+
   describe('without http auth', function () {
     let app;
 
@@ -237,6 +311,7 @@ describe('API v3 auth', function () {
       expect(await res.json()).to.deep.equal({
         signInRequired: false,
         ssoEnabled: false,
+        passwordSignInEnabled: false,
         authenticated: false,
         sessionHeader: 'Authorization',
       });

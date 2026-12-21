@@ -36,7 +36,13 @@ function connectionServer(initial: Connection[]) {
   const server: FakeServer = (request) => {
     const route = `${request.method} ${request.path}`;
     if (route === 'GET /api/v3/auth/status') {
-      const status: AuthStatus = { signInRequired: false, ssoEnabled: false, authenticated: false, sessionHeader: 'A' };
+      const status: AuthStatus = {
+        signInRequired: false,
+        ssoEnabled: false,
+        passwordSignInEnabled: false,
+        authenticated: false,
+        sessionHeader: 'A',
+      };
       return json(status);
     }
     if (route === 'GET /api/v3/config') return json(uiConfig);

@@ -80,7 +80,12 @@ export function AuthGate(props: { store: SessionStore; ssoToken?: string | undef
         }}
       />
     ) : (
-      <SignIn store={store} sessionHeader={status.data.sessionHeader} ssoError={ssoError} />
+      <SignIn
+        store={store}
+        sessionHeader={status.data.sessionHeader}
+        passwordSignIn={status.data.passwordSignInEnabled}
+        ssoError={ssoError}
+      />
     );
   }
   return <AuthContext value={auth}>{props.children}</AuthContext>;

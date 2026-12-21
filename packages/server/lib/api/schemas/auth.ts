@@ -35,6 +35,10 @@ export const AuthStatus = z
   .object({
     signInRequired: z.boolean().meta({ description: 'true if http auth is configured' }),
     ssoEnabled: z.boolean().meta({ description: 'true if the sign-in with an identity provider (SSO) is enabled' }),
+    passwordSignInEnabled: z.boolean().meta({
+      description:
+        'true if the sign-in with username and password is configured; false with SSO only, the sign-in then starts at the identity provider',
+    }),
     authenticated: z.boolean().meta({ description: 'true if the request has a valid session token' }),
     sessionHeader: z
       .string()

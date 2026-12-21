@@ -38,17 +38,44 @@ function stringClaim(value: unknown): string | undefined {
   return typeof value === 'string' ? value : undefined;
 }
 
-/** true if username and password match server.httpAuth, the outcome is logged with the remote ip.
+/** a configured value of server.httpAuth as string, "" if not set. String(): username and password may be numbers in
+ *  the config
+ */
+function httpAuthValue(key: 'username' | 'password' | 'passwordHash'): string {
+  const value = config.get<string | number | null | undefined>(`server.httpAuth.${key}`);
+  return value === undefined || value === null ? '' : String(value);
+}
+
+/** true if the sign-in with username and password is configured: server.httpAuth.username and either password or
+ *  passwordHash
+ */
+export function passwordAuthConfigured(): boolean {
+  return httpAuthValue('username') !== '' && (httpAuthValue('passwordHash') !== '' || httpAuthValue('password') !== '');
+}
+
+/** true if any http auth is configured: the sign-in with username and password or with an identity provider (SSO).
+ *  Without it all requests pass.
+ */
+export function httpAuthEnabled(): boolean {
+  return passwordAuthConfigured() || ssoEnabled();
+}
+
+/** true if username and password match server.httpAuth, the outcome is logged with the remote ip. Always false if
+ *  no username and password are configured (e.g. SSO only): an empty username and password must not match.
  *  No fast exit on a wrong username: the time does not tell which usernames exist.
  */
 export function checkCredentials(username: string, password: string, remoteIp: string | undefined): boolean {
-  // String(): username and password may be numbers in the config
-  const validUser = comparePasswords(username, String(config.get<string | number>('server.httpAuth.username')));
+  if (!passwordAuthConfigured()) {
+    console.log(`Login failed from remote ip ${remoteIp}: no username and password configured`);
+    return false;
+  }
+  const validUser = comparePasswords(username, httpAuthValue('username'));
   let validPass: boolean;
-  if (config.get<string>('server.httpAuth.passwordHash')) {
-    validPass = bcrypt.compareSync(password, config.get<string>('server.httpAuth.passwordHash'));
+  const passwordHash = httpAuthValue('passwordHash');
+  if (passwordHash) {
+    validPass = bcrypt.compareSync(password, passwordHash);
   } else {
-    validPass = comparePasswords(password, String(config.get<string | number>('server.httpAuth.password')));
+    validPass = comparePasswords(password, httpAuthValue('password'));
   }
   // logged on sign-in only, all following requests use session tokens
   if (validUser && validPass) {

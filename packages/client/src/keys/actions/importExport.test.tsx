@@ -28,6 +28,7 @@ function server(options: { signInRequired?: boolean; readOnly?: boolean; flushOn
       const status: AuthStatus = {
         signInRequired: options.signInRequired ?? false,
         ssoEnabled: false,
+        passwordSignInEnabled: options.signInRequired ?? false,
         authenticated: false,
         sessionHeader: 'A',
       };

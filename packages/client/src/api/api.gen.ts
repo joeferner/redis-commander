@@ -10,6 +10,8 @@ export interface AuthStatus {
   signInRequired: boolean;
   /** true if the sign-in with an identity provider (SSO) is enabled */
   ssoEnabled: boolean;
+  /** true if the sign-in with username and password is configured; false with SSO only, the sign-in then starts at the identity provider */
+  passwordSignInEnabled: boolean;
   /** true if the request has a valid session token */
   authenticated: boolean;
   /** Header to send the session token in, as "Bearer <token>" (server.httpAuthHeaderName) */
@@ -1076,7 +1078,7 @@ export interface ImportRequest {
   clear: unknown;
 }
 
-const AuthStatus$schema: z.ZodType<AuthStatus> = z.object({ signInRequired: z.boolean(), ssoEnabled: z.boolean(), authenticated: z.boolean(), sessionHeader: z.string() });
+const AuthStatus$schema: z.ZodType<AuthStatus> = z.object({ signInRequired: z.boolean(), ssoEnabled: z.boolean(), passwordSignInEnabled: z.boolean(), authenticated: z.boolean(), sessionHeader: z.string() });
 const SessionTokens$schema: z.ZodType<SessionTokens> = z.object({ bearerToken: z.string(), queryToken: z.string() });
 const ProblemDetails$schema: z.ZodType<ProblemDetails> = z.object({ type: z.string(), title: z.string(), status: z.number().int(), detail: z.string().optional(), errors: z.array(z.object({ path: z.array(z.union([z.string(), z.number()])), message: z.string() })).optional() });
 const SignInRequest$schema: z.ZodType<SignInRequest> = z.object({ username: z.string().max(1024), password: z.string().max(1024) });
@@ -1416,7 +1418,7 @@ export interface Client {
     /**
      * Authentication settings and whether the request is signed in
      *
-     * Public. Tells the client whether to show the sign-in and if the SSO sign-in is available.
+     * Public. Tells the client whether to show the sign-in, with username and password or only with the identity provider (SSO).
      */
     getAuthStatus: { (args?: { headers?: Record<string, string> | undefined; signal?: AbortSignal | undefined }): Promise<AuthStatus>; raw(args?: { headers?: Record<string, string> | undefined; signal?: AbortSignal | undefined }): Promise<{ status: 200; body: AuthStatus; headers: Headers }> };
     /**
