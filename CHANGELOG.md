@@ -2,6 +2,11 @@
 
 ## Next Version
 
+## Version 1.0.2
+
+#### Security
+* SSO sign-in without username and password (`SSO_ENABLED` without `HTTP_USER` and `HTTP_PASSWORD`/`HTTP_PASSWORD_HASH`) left the http auth disabled: all routes were open without sign-in and every SSO token was accepted (GHSA-ffqj-cp2f-gx9w, affects 0.7.0 to 1.0.1). SSO alone now requires the sign-in; the sign-in with username and password is refused if none is configured, and the web client asks to sign in through the identity provider instead
+
 ## Version 1.0.1
 
 #### Bugfixes
