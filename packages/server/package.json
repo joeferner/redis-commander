@@ -43,7 +43,7 @@
     "bcrypt": "~6.0.0"
   },
   "devDependencies": {
-    "@scalar/api-reference": "1.88.1",
+    "@scalar/api-reference": "1.89.0",
     "@types/bytes": "^3.1.7",
     "@types/express": "~5.0.6",
     "@types/jsonwebtoken": "~9.0.10",
